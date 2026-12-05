@@ -1,0 +1,85 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.MainPage"
+             x:DataType="vm:WorkspaceViewModel"
+             BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
+    <Grid RowDefinitions="64,1,*" ColumnDefinitions="224,1,*">
+        <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="24"
+               Margin="24,0" VerticalOptions="Center" />
+        <Grid Grid.Column="2" ColumnDefinitions="*,44" Padding="24,0">
+            <Label Style="{StaticResource MutedLabel}" FontSize="14" Text="Sessies" VerticalOptions="Center">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding ShowsRecording}" Value="True">
+                        <Setter Property="Text" Value="Nieuwe opname" />
+                    </DataTrigger>
+                    <DataTrigger TargetType="Label" Binding="{Binding ShowsSettings}" Value="True">
+                        <Setter Property="Text" Value="Instellingen / Algemeen" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <ImageButton Grid.Column="1" Padding="10" HeightRequest="44" WidthRequest="44"
+                         VerticalOptions="Center" BackgroundColor="Transparent"
+                         Source="{AppThemeBinding Light=moon.png, Dark=sun.png}"
+                         SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
+                         ToolTipProperties.Text="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
+                         Command="{Binding ToggleThemeCommand}" />
+        </Grid>
+        <BoxView Grid.Row="1" Grid.ColumnSpan="3"
+                 Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+        <BoxView Grid.Column="1" Grid.RowSpan="3"
+                 Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+
+        <VerticalStackLayout Grid.Row="2" Padding="16,24" Spacing="8"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
+            <Button Text="Sessies" Style="{StaticResource MenuButton}"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Sessions}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsSessions}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Text="Nieuwe opname" Style="{StaticResource MenuButton}"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsRecording}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Text="Instellingen" Style="{StaticResource MenuButton}"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Settings}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsSettings}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="2" Grid.Column="2" Padding="56,32,56,32">
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsSessions}">
+                <VerticalStackLayout Spacing="24">
+                    <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Nog geen sessies" Style="{StaticResource MutedLabel}" />
+                </VerticalStackLayout>
+                <Button Grid.Row="1" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
+                        HorizontalOptions="End" Command="{Binding NavigateCommand}"
+                        CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+            </Grid>
+            <VerticalStackLayout Spacing="24" IsVisible="{Binding ShowsRecording}">
+                <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="Audio-opname is nog niet beschikbaar." Style="{StaticResource MutedLabel}" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="24" IsVisible="{Binding ShowsSettings}">
+                <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <VerticalStackLayout Spacing="8" HorizontalOptions="Start" WidthRequest="360">
+                    <Label Text="Weergave" FontFamily="OpenSansSemibold" />
+                    <Picker Title="Thema" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
+                            SemanticProperties.Description="Thema" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

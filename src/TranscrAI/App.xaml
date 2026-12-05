@@ -1,0 +1,52 @@
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="TranscrAI.App">
+    <Application.Resources>
+        <Color x:Key="LightBackground">#FAF7F9</Color>
+        <Color x:Key="DarkBackground">#211B21</Color>
+        <Color x:Key="LightSurface">#FFFFFF</Color>
+        <Color x:Key="DarkSurface">#2D242D</Color>
+        <Color x:Key="LightInk">#402535</Color>
+        <Color x:Key="DarkInk">#F3E7EE</Color>
+        <Color x:Key="LightMuted">#735A67</Color>
+        <Color x:Key="DarkMuted">#C5AAB9</Color>
+        <Color x:Key="LightTint">#F3E5ED</Color>
+        <Color x:Key="DarkTint">#452F3E</Color>
+        <Color x:Key="LightLine">#9E7C8D</Color>
+        <Color x:Key="DarkLine">#927B88</Color>
+        <Color x:Key="LightAccent">#972D5D</Color>
+        <Color x:Key="DarkAccent">#E6A0C2</Color>
+        <Color x:Key="DarkOnAccent">#321F2A</Color>
+
+        <Style x:Key="BodyLabel" TargetType="Label">
+            <Setter Property="FontFamily" Value="OpenSans" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
+        </Style>
+        <Style TargetType="Label" BasedOn="{StaticResource BodyLabel}" />
+        <Style x:Key="Heading" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="FontFamily" Value="CaladeaBold" />
+            <Setter Property="FontSize" Value="32" />
+        </Style>
+        <Style x:Key="MutedLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+        </Style>
+        <Style x:Key="WorkspaceButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="24,0" />
+        </Style>
+        <Style x:Key="MenuButton" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+    </Application.Resources>
+</Application>

@@ -59,4 +59,4 @@ Paginatitels zijn 32 px en transcripttekst 20 px, met behoud van Caladea/Open Sa
 
 De Productoverleg-fixture demonstreert de volledige opname-/document-/exportflow. Extra rijen in de opnamelijst openen eigen, correct benoemde leesfixtures om de lijst en navigatie te kunnen beoordelen; ze zijn geen afzonderlijk uitgewerkte AI-workflowsets.
 
-De oorspronkelijke stijlstudie staat onder **Archief — stijlstudie C**. Alleen **Schermen — Licht** en **Schermen — Donker** zijn de actuele navigatievoorstellen. Geen frontendcode of echte provider-/audio-/exportactie is uitgevoerd.
+De oorspronkelijke stijlstudie staat onder **Archief — stijlstudie C**. **Schermen — Licht** en **Schermen — Donker** zijn de goedgekeurde referentie voor de implementatie. De FigCraft-acties zelf gebruiken voorbeeldgegevens.

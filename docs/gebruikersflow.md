@@ -135,4 +135,4 @@ Het FigCraft-prototype moet ten minste de offline opnameflow, documentgeneratie 
 - Na handmatige correcties opnieuw genereren: het eerdere concept met correcties blijft beschikbaar. Transcript aanpassen markeert oudere concepten.
 - Word laten slagen en PDF laten mislukken: alleen PDF opnieuw exporteren, met dezelfde gecontroleerde inhoud en zonder nieuwe AI-aanvraag.
 
-Deze scenario's zijn nog niet uitgevoerd; er is nog geen appimplementatie.
+Deze volledige MVP-scenario's zijn nog niet uitgevoerd. De eerste MAUI-mijlpaal verifieert de werkruimte, navigatie en thema-instelling.
