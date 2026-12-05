@@ -56,6 +56,8 @@
                         <Button Text="Beschikbare modellen laden" Command="{Binding LoadModelsCommand}" />
                         <Picker Title="Model van deze koppeling" ItemsSource="{Binding Models}" SelectedItem="{Binding Model}"
                                 SemanticProperties.Description="OpenAI-model" />
+                        <Button Text="Gebruik beheren" Command="{Binding Settings.ManageUsageCommand}"
+                                IsVisible="{Binding ShowsChatGptUsage}" HorizontalOptions="Start" />
                     </VerticalStackLayout>
                 </Grid>
                 <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" />

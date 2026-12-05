@@ -2,13 +2,15 @@
 
 Onderzoek voor [issue #2](https://github.com/Nobonex/TranscrAI/issues/2), op basis van officiële documentatie geraadpleegd op 30 november 2026.
 
-**Status (5 december 2026):** beide routes zijn geïmplementeerd. Gesimuleerde Responses API-antwoorden zijn getest met de drie ingebouwde workflows en beide catalogusformaten. Interactieve aanmelding met een geschikt abonnement en modelaanroepen tegen OpenAI staan nog open.
+**Status (5 december 2026):** beide routes zijn geïmplementeerd. Gesimuleerde Responses API-antwoorden zijn getest met de drie ingebouwde workflows en beide catalogusformaten. De OAuth-proef met een lokale callback en gesimuleerde provider verifieerde state, PKCE, ondertekende identiteit, toestemming, refresh, intrekking en de beveiligde opslag op Windows. Interactieve aanmelding met een geschikt abonnement en modelaanroepen tegen OpenAI staan nog open.
 
 ## Conclusie
 
 OpenAI documenteert een directe route voor ChatGPT-abonnementsgebruik: de Windows-app meldt de gebruiker aan via de systeembrowser en roept daarna zelf de publieke Responses API aan. Een Codex-server, Codex CLI, OpenCode-installatie of eigen cloudbackend is hiervoor niet nodig. Die onderdelen worden geen afhankelijkheid van TranscrAI.
 
 De beschreven dynamische registratie is gericht op open-source en lokaal gehoste apps. Voor betaalde of op afstand gehoste apps verwijst OpenAI naar een interesseformulier. Omdat de distributie van TranscrAI nog niet vaststaat, zijn algemene beschikbaarheid en toelating nog niet vastgesteld. De benaming *legacy device code* uit OpenCode is alleen een referentie voor de gewenste gebruikservaring: TranscrAI kopieert geen client-ID's of inloggegevens uit een andere app en gebruikt geen ongedocumenteerde ChatGPT-endpoints.
+
+Voor de MVP-proef wordt de app lokaal en zonder eigen backend op Windows gestart. Dat bewijst geen toelating voor een toekomstige distributievorm.
 
 Beide routes blijven een MVP-eis. Als de abonnementsroute niet beschikbaar blijkt, is dat een blokkade om met de opdrachtgever op te lossen, geen toestemming om alleen de API-route op te leveren.
 

@@ -13,10 +13,18 @@ dotnet build TranscrAI.slnx
 
 Is de SDK projectlokaal in `.dotnet` geïnstalleerd, gebruik dan `.\.dotnet\dotnet.exe` in beide opdrachten, zodat de workload bij dezelfde SDK terechtkomt.
 
-## Huidige stand
+## Lokaal uitvoeren
 
-De MAUI-werkruimte bevat de vaste navigatie en een onthouden thema-instelling. In **Nieuwe opname** kun je de microfoon, systeemgeluid of beide kiezen, opnemen, pauzeren en hervatten. Bij een onderbreking kun je de bronnen opnieuw kiezen. Met **Audio bewaren** schrijft de app lokale WAV-fragmenten per bron en opname-interval; na stoppen kun je de opnamemap openen.
+Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
 
-**Sessies** toont bewaarde opnames ook na een herstart, met titelzoekfunctie en de opnamemap per opname. Beschikbare WAV-fragmenten zonder bruikbare metadata worden gemarkeerd als onvolledige opname.
+```powershell
+dotnet publish src/TranscrAI/TranscrAI.csproj -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
+```
 
-Transcriptie en terugluisteren in de app zijn nog niet beschikbaar. Als **Audio bewaren** uit staat, schrijft deze bouwversie geen audio naar schijf. Zie [BACKLOG.md](BACKLOG.md) voor de overige mijlpalen.
+Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Installeer bij het eerste gebruik **Whisper Small Q5_1** (circa 190 MB) via **Instellingen** of **Nieuwe opname**. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account.
+
+- **Nieuwe opname:** kies microfoon, systeemgeluid of beide. Als **Audio bewaren** uit staat, verwijdert de app tijdelijke audio na geslaagde transcriptie en opslag.
+- **Sessies:** open en corrigeer transcripties, luister bewaarde audio terug of herstel een onderbroken sessie.
+- **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
+
+Zie [MVP-acceptatie](docs/mvp.md) voor uitgevoerde proeven en de nog openstaande live validatie.

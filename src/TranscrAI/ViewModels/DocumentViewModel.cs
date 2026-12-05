@@ -27,6 +27,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         $"ChatGPT-abonnement · {(Settings.Account is { Connected: true } account ? account.Label : "niet gekoppeld")}";
     public bool ShowsChatGptConnection => Route == OpenAiRoute.ChatGpt && !RouteConnected;
     public bool ShowsKeyConnection => Route == OpenAiRoute.ApiKey && !RouteConnected;
+    public bool ShowsChatGptUsage => Route == OpenAiRoute.ChatGpt && RouteConnected;
     private bool RouteConnected => Route == OpenAiRoute.ChatGpt ? Settings.Account?.Connected == true : Settings.HasKey;
     public OpenAiRoute Route => RouteIndex == 1 ? OpenAiRoute.ApiKey : OpenAiRoute.ChatGpt;
     public bool RequiresChartReview => Draft?.Content.Chart is not null;
@@ -66,7 +67,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         sources?.ElementAtOrDefault(index) is { Length: > 0 } source ? source : "Geen geldige bron voor deze waarde.";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RouteLabel), nameof(ShowsChatGptConnection), nameof(ShowsKeyConnection))]
+    [NotifyPropertyChangedFor(nameof(RouteLabel), nameof(ShowsChatGptConnection), nameof(ShowsKeyConnection), nameof(ShowsChatGptUsage))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(LoadModelsCommand))]
     public partial int RouteIndex { get; set; }
 
@@ -188,6 +189,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         OnPropertyChanged(nameof(RouteLabel));
         OnPropertyChanged(nameof(ShowsChatGptConnection));
         OnPropertyChanged(nameof(ShowsKeyConnection));
+        OnPropertyChanged(nameof(ShowsChatGptUsage));
         LoadModelsCommand.NotifyCanExecuteChanged();
         GenerateCommand.NotifyCanExecuteChanged();
     }
@@ -261,7 +263,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         Model = models.FirstOrDefault();
         OnPropertyChanged(nameof(RouteLabel));
         Status = models.Length == 0 ? "Deze koppeling heeft geen beschikbare tekstmodellen." : "Modellen geladen.";
-    }, token);
+    }, token, refreshConnectionOnFailure: true);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private Task GenerateAsync(CancellationToken token) => RunAsync(async deadline =>
@@ -272,7 +274,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         await StoreAndOpenAsync(draft, deadline);
         Status = DocumentExport.CanRenderChart(draft) ? "Concept klaar voor controle." :
             "De grafiek bevat een waarde zonder geldige bron. Verwijder de grafiek of genereer een nieuw concept.";
-    }, token);
+    }, token, refreshConnectionOnFailure: true);
 
     [RelayCommand]
     private void CancelGeneration() => GenerateCommand.Cancel();
@@ -462,7 +464,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             Actions.Add(new EditableAction(action.Text, action.Owner ?? "", action.Deadline ?? ""));
     }
 
-    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token)
+    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token, bool refreshConnectionOnFailure = false)
     {
         if (Busy)
             return;
@@ -471,7 +473,12 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         deadline.CancelAfter(TimeSpan.FromMinutes(3));
         try { await action(deadline.Token); }
         catch (OperationCanceledException) { Status = token.IsCancellationRequested ? "Geannuleerd." : "De bewerking duurde te lang."; }
-        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (InvalidOperationException ex)
+        {
+            Status = ex.Message;
+            if (refreshConnectionOnFailure)
+                await Settings.ReloadAsync();
+        }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException or UnauthorizedAccessException
             or ArgumentException or KeyNotFoundException or FormatException or System.Runtime.InteropServices.COMException)
         { Status = "De bewerking kon niet worden voltooid. Het bestaande transcript en de concepten blijven behouden."; }

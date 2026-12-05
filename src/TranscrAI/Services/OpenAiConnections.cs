@@ -17,7 +17,7 @@ public sealed record ChatGptAccount(string ClientId, string Subject, string Labe
     public bool CanUsePlan => Scopes?.Contains(OpenAiConnections.PlanScope) == true;
 }
 
-public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
+public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, ILauncher launcher)
 {
     private const string Issuer = "https://auth.openai.com";
     private const string Resource = "https://api.openai.com/v1";
@@ -78,7 +78,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
                 args["prompt"] = "consent";
 
             var query = string.Join("&", args.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
-            if (!await Launcher.Default.OpenAsync(new Uri($"{Issuer}/api/accounts/authorize?{query}")))
+            if (!await launcher.OpenAsync(new Uri($"{Issuer}/api/accounts/authorize?{query}")))
                 throw new InvalidOperationException("De browser kon niet worden geopend.");
 
             string code;
@@ -148,12 +148,17 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
             // A second app process must not race the rotating refresh token.
             await using var mutex = await LockRefreshAsync(token);
             var account = (await AccountsAsync()).SingleOrDefault(item => item.ClientId == clientId);
-            if (account?.RefreshToken is null || account.AccessToken is null)
+            if (account?.AccessToken is null)
                 throw new InvalidOperationException("Meld je aan met ChatGPT.");
             if (!account.CanUsePlan)
                 throw new InvalidOperationException("Geef toestemming voor gebruik van je ChatGPT-abonnement.");
             if (account.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(2))
                 return account.AccessToken;
+            if (account.RefreshToken is null)
+            {
+                await ReplaceAsync(account with { AccessToken = null, ExpiresAt = default });
+                throw new InvalidOperationException("De ChatGPT-sessie is verlopen. Meld je opnieuw aan.");
+            }
 
             try
             {
@@ -264,10 +269,15 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
             if (fields["grant_type"] == "refresh_token" && (int)response.StatusCode is >= 400 and < 500)
             {
                 using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-                if (error.RootElement.TryGetProperty("error", out var value) && value.ValueKind == JsonValueKind.String &&
-                    value.GetString() is "invalid_grant" or "invalid_refresh_token" or "token_expired" or "refresh_token_expired" or
+                if (error.RootElement.ValueKind == JsonValueKind.Object &&
+                    error.RootElement.TryGetProperty("error", out var value) && value.ValueKind == JsonValueKind.String)
+                {
+                    if (value.GetString() is "invalid_grant" or "invalid_refresh_token" or "token_expired" or "refresh_token_expired" or
                         "refresh_token_invalidated" or "refresh_token_reused")
-                    throw new ExpiredRefreshTokenException();
+                        throw new ExpiredRefreshTokenException();
+                    if (value.GetString() == "invalid_client")
+                        throw new InvalidOperationException("ChatGPT accepteert de appregistratie niet.");
+                }
             }
             throw new InvalidOperationException(response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized
                 ? "ChatGPT-toegang is verlopen of geweigerd. Meld je opnieuw aan."
@@ -324,7 +334,10 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
         {
             token.ThrowIfCancellationRequested();
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) { await Task.Delay(150, token); }
+            catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
+            {
+                await Task.Delay(150, token);
+            }
         }
     }
 }

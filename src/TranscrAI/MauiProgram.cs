@@ -31,7 +31,7 @@ public static class MauiProgram
             AllowAutoRedirect = false
         }));
         builder.Services.AddSingleton(services => new OpenAiConnections(
-            services.GetRequiredKeyedService<HttpClient>("OpenAI"), services.GetRequiredService<ISecureStorage>()));
+            services.GetRequiredKeyedService<HttpClient>("OpenAI"), services.GetRequiredService<ISecureStorage>(), Launcher.Default));
         builder.Services.AddSingleton(services => new DocumentWorkflow(
             services.GetRequiredKeyedService<HttpClient>("OpenAI"), services.GetRequiredService<OpenAiConnections>()));
         builder.Services.AddSingleton<DocumentExport>();
