@@ -74,7 +74,8 @@
                         SemanticProperties.Description="Te versturen transcript" IsVisible="{OnPlatform Android=False, Default=True}" />
             </VerticalStackLayout>
         </ScrollView>
-        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap" Direction="{OnPlatform Android=Column, Default=Row}">
+        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="{OnPlatform Android=NoWrap, Default=Wrap}"
+                    Direction="{OnPlatform Android=Column, Default=Row}">
             <Button Text="Te versturen tekst bekijken" Command="{Binding ToggleSourceTextCommand}"
                     IsVisible="{OnPlatform Android=True, Default=False}" Margin="0,0,0,6" />
             <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
@@ -93,7 +94,8 @@
         <Grid Grid.Row="2" RowDefinitions="{OnPlatform Android='*,Auto', Default='Auto,*,Auto'}"
               RowSpacing="8" IsVisible="{Binding HasDraft}">
             <FlexLayout Grid.Row="{OnPlatform Android=1, Default=0}" Wrap="Wrap" IsVisible="{Binding ShowsDraftActions}">
-                <Button Text="Documenten" Command="{Binding BackToDocumentsCommand}" Margin="0,0,8,4" />
+                <Button Text="{OnPlatform Android='Terug naar documenten', Default=Documenten}"
+                        Command="{Binding BackToDocumentsCommand}" Margin="0,0,8,4" />
                 <Button Text="Tekst bewerken" Command="{Binding EditCommand}" Margin="0,0,8,4" />
                 <Button Text="Concept gecontroleerd" Command="{Binding ApproveCommand}" Margin="0,0,8,4" />
                 <Button Text="Exporteren" Command="{Binding ShowExportCommand}" Margin="0,0,8,4" />

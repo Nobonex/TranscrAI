@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using NAudio.Wave;
 
 namespace TranscrAI.Services;
 
@@ -149,7 +150,7 @@ public sealed class LocalRecordings
                 if (manifest is not null && !string.IsNullOrWhiteSpace(manifest.Title) && manifest.Intervals is not null)
                 {
                     var seconds = manifest.Intervals.Where(interval => interval is not null)
-                        .Sum(interval => interval.Duration.TotalSeconds);
+                        .Sum(interval => IntervalDuration(folder.FullName, interval).TotalSeconds);
                     var duration = TimeSpan.FromSeconds(Math.Clamp(seconds, 0, TimeSpan.MaxValue.TotalSeconds - 1));
                     var incomplete = !manifest.Finished ||
                         manifest.Intervals.Any(interval => interval?.Error is not null) ||
@@ -181,5 +182,31 @@ public sealed class LocalRecordings
         {
             return null;
         }
+    }
+
+    private static TimeSpan IntervalDuration(string folder, CaptureResult interval)
+    {
+        var duration = interval.Duration;
+        if (interval.Tracks is null)
+            return duration;
+
+        foreach (var track in interval.Tracks)
+        {
+            // An interrupted active interval has filenames but no finalized frame counts.
+            if (track is not { AudioFrames: 0, SampleRate: 0, File: { } file } || Path.GetFileName(file) != file)
+                continue;
+
+            try
+            {
+                using var wav = new WaveFileReader(Path.Combine(folder, file));
+                if (wav.TotalTime > duration)
+                    duration = wav.TotalTime;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException)
+            {
+                // Keep the manifest duration if a fragment is missing or unreadable.
+            }
+        }
+        return duration;
     }
 }

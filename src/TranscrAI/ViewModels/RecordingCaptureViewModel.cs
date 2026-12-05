@@ -211,6 +211,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             if (!await interval.Started)
             {
                 var result = await FinishIntervalAsync(interval, stop: false);
+                _capture.EndSession();
                 Message = result.Error ?? "De opname kon niet worden gestart.";
                 await SaveSessionAsync();
                 return;

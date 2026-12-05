@@ -7,10 +7,12 @@ De app is gebouwd in .NET 11 MAUI op basis van het [goedgekeurde Leesblad-ontwer
 - De Android-release-APK voor ARM64 en x64 is gebouwd. De Android-app is op een Android 16/x64-emulator geïnstalleerd; de Windows-doelvariant bouwt eveneens.
 - Met wifi en mobiele data uit zijn de Android-microfoonbron en de toegestane app-audiobron afzonderlijk en tegelijk geopend. Bij pauzeren en hervatten bleven aparte WAV-sporen met de juiste bronlabels beschikbaar. De microfoon van de emulator leverde geen menselijke testspraak.
 - Na een onderbroken sessie is Nederlandse voorbeeldspraak uit het bewaarde app-audiospoor hersteld. Een afzonderlijke Engelse opname van toegestane app-audio leverde het verwachte transcript met bronlabel op. Na normale afronding met **Audio bewaren** uit was de tijdelijke WAV verwijderd.
+- Een nagebootste opslagfout tijdens het starten gaf de app-audiotoestemming vrij en stopte de Android-opnameservice. Bij een onderbroken sessie met onvolledige metadata toonde de sessielijst de duur uit de WAV; herstel transcribeerde het bewaarde fragment.
 - Een testconcept met grafiek is geopend en goedgekeurd vanuit het Android-afdrukvoorbeeld. Via de echte Android-mapkiezer is Word opgeslagen terwijl een bestaand PDF-bestand werd geweigerd. Na expliciet overschrijven is alleen PDF herhaald; de SHA-256 van Word bleef gelijk. Beide documenten zijn gecontroleerd op de tekst en de grafiek.
 - De gedeelde OpenAI-client is tegen gesimuleerde Responses API-antwoorden gecontroleerd: alle drie workflows, beide betaalroutes en herstel van afgebroken streams. Op Android is ook de browseroverdracht getest: een lokale testbrowser stuurde de aanmelding als geweigerd terug naar de tijdelijke callback, die HTTP 200 gaf. Zie [OpenAI-koppeling](openai-integratie.md) voor de status van live toegang.
 
 ## Nog te verifiëren
 
 - Microfoonspraak in beide talen op een fysiek ARM64-toestel, herkenbare bronnen tegelijk, en realtime gedrag tijdens een opname van 60 minuten.
+- De ARM64-APK startte ook onder de ARM-vertaling van de x64-emulator. Die vertaling crashte tijdens de modelinstallatie, dus die proef geldt niet als verificatie van transcriptie op ARM64.
 - Directe ChatGPT-aanmelding en generatie met een geschikt abonnement, en generatie met een eigen API-sleutel. Toelating voor distributie via het abonnement is nog niet vastgesteld.

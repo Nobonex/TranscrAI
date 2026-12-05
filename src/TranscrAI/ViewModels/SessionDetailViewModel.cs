@@ -229,6 +229,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task OpenDocumentsAsync()
     {
+        if (OperatingSystem.IsAndroid() && ShowsDocuments)
+            return;
+
         await SaveAsync();
         if (Status?.StartsWith("Opslaan mislukt", StringComparison.Ordinal) == true)
             return;
