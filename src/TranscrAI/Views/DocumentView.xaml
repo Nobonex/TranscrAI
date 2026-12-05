@@ -1,27 +1,43 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:TranscrAI.Services"
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              x:Class="TranscrAI.Views.DocumentView" x:DataType="vm:DocumentViewModel">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
         <Label Text="Document maken" Style="{StaticResource Heading}" />
         <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
-        <ScrollView Grid.Row="2" IsVisible="{Binding ShowsSetup}">
+        <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding ShowsSetup}">
+        <ScrollView>
             <VerticalStackLayout Spacing="16">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Picker Title="Opgeslagen concepten" ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
+                    <Picker ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
                             SemanticProperties.Description="Opgeslagen concepten" />
                     <Button Grid.Column="1" Text="Concept openen" Command="{Binding OpenDraftCommand}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="Workflow" FontFamily="OpenSansSemibold" />
-                        <Picker ItemsSource="{Binding Workflows}" SelectedItem="{Binding SelectedWorkflow}"
-                                SemanticProperties.Description="Documentworkflow" />
+                <Grid x:Name="SetupFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                    <VerticalStackLayout x:Name="WorkflowFields" Spacing="8">
+                        <Label Text="Workflow" Style="{StaticResource Heading}" FontSize="24" />
+                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Workflows}"
+                                             RadioButtonGroup.GroupName="Documentworkflow"
+                                             RadioButtonGroup.SelectedValue="{Binding SelectedWorkflow, Mode=TwoWay}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="services:WorkflowChoice">
+                                    <VerticalStackLayout Spacing="0" Margin="0,0,0,6">
+                                        <RadioButton Value="{Binding .}" Content="{Binding Title}"
+                                                     TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
+                                                     FontFamily="OpenSansSemibold" FontSize="16"
+                                                     SemanticProperties.Description="{Binding Title}" />
+                                        <Label Text="{Binding Description}" Style="{StaticResource MutedLabel}"
+                                               FontSize="14" Margin="32,0,0,0" />
+                                    </VerticalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
                         <Label Text="Uitvoertaal" FontFamily="OpenSansSemibold" />
                         <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
                                 SemanticProperties.Description="Uitvoertaal" />
                     </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" Spacing="8">
+                    <VerticalStackLayout x:Name="ConnectionFields" Grid.Column="1" Spacing="8">
                         <Label Text="AI voor dit document" FontFamily="OpenSansSemibold" />
                         <Picker ItemsSource="{Binding ConnectionTypes}" SelectedIndex="{Binding RouteIndex}"
                                 SemanticProperties.Description="Betaalroute" />
@@ -45,13 +61,14 @@
                 <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" />
                 <Editor Text="{Binding SourceText, Mode=OneWay}" IsReadOnly="True" HeightRequest="128"
                         SemanticProperties.Description="Te versturen transcript" />
-                <FlexLayout JustifyContent="End" Wrap="Wrap">
-                    <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
-                            IsVisible="{Binding GenerateCommand.IsRunning}" Margin="0,0,8,4" />
-                    <Button Text="Concept genereren" Command="{Binding GenerateCommand}" Style="{StaticResource PrimaryButton}" />
-                </FlexLayout>
             </VerticalStackLayout>
         </ScrollView>
+        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap">
+            <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
+                    IsVisible="{Binding GenerateCommand.IsRunning}" Margin="0,0,8,4" />
+            <Button Text="Concept genereren" Command="{Binding GenerateCommand}" Style="{StaticResource PrimaryButton}" />
+        </FlexLayout>
+        </Grid>
 
         <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding HasDraft}">
             <FlexLayout Wrap="Wrap" IsVisible="{Binding ShowsPreview}">

@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace TranscrAI.Services;
 
-public sealed record WorkflowChoice(string Id, string Title, string Instructions)
+public sealed record WorkflowChoice(string Id, string Title, string Description, string Instructions)
 {
     public override string ToString() => Title;
 }
@@ -47,9 +47,12 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
 
     public static WorkflowChoice[] Choices { get; } =
     [
-        new("vergadernotulen", "Vergadernotulen", "Gebruik besproken onderwerpen, besluiten en acties; deelnemers alleen wanneer bekend."),
-        new("gespreksverslag", "Gespreksverslag", "Beschrijf aanleiding, besproken onderwerpen, bevindingen en afspraken."),
-        new("samenvatting", "Samenvatting met actiepunten", "Geef korte kernpunten en een expliciete actielijst.")
+        new("vergadernotulen", "Vergadernotulen", "Onderwerpen, besluiten en acties",
+            "Gebruik besproken onderwerpen, besluiten en acties; deelnemers alleen wanneer bekend."),
+        new("gespreksverslag", "Gespreksverslag", "Onderwerpen, bevindingen en afspraken",
+            "Beschrijf aanleiding, besproken onderwerpen, bevindingen en afspraken."),
+        new("samenvatting", "Samenvatting met actiepunten", "Kernpunten en opvolging",
+            "Geef korte kernpunten en een expliciete actielijst.")
     ];
 
     public static string Input(TranscriptDocument document) => string.Join("\n",

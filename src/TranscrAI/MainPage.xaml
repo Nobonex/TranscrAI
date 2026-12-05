@@ -5,7 +5,12 @@
              x:Class="TranscrAI.MainPage"
              x:DataType="vm:WorkspaceViewModel"
              BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
-    <Grid RowDefinitions="64,1,*" ColumnDefinitions="224,1,*">
+    <Grid RowDefinitions="64,1,*">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="MenuColumn" Width="224" />
+            <ColumnDefinition Width="1" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
         <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="24"
                Margin="24,0" VerticalOptions="Center" />
         <Grid Grid.Column="2" ColumnDefinitions="*,44" Padding="24,0">
@@ -18,12 +23,12 @@
                         <Setter Property="Text" Value="Instellingen / Algemeen" />
                     </DataTrigger>
                     <DataTrigger TargetType="Label" Binding="{Binding ShowsDetail}" Value="True">
-                        <Setter Property="Text" Value="Sessies / Opname" />
+                        <Setter Property="Text" Value="{Binding Detail.Breadcrumb}" />
                     </DataTrigger>
                 </Label.Triggers>
             </Label>
-            <ImageButton Grid.Column="1" Padding="10" HeightRequest="44" WidthRequest="44"
-                         VerticalOptions="Center" BackgroundColor="Transparent"
+             <ImageButton Grid.Column="1" Padding="10" HeightRequest="44" WidthRequest="44"
+                          VerticalOptions="Center" BackgroundColor="Transparent" BorderWidth="0"
                          Source="{AppThemeBinding Light=moon.png, Dark=sun.png}"
                          SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
                          ToolTipProperties.Text="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
@@ -36,7 +41,7 @@
 
         <VerticalStackLayout Grid.Row="2" Padding="16,24" Spacing="8"
                              BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
-            <Button Text="Sessies" Style="{StaticResource MenuButton}"
+            <Button Text="Sessies" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Sessions}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding SessionsSelected}" Value="True">
@@ -44,7 +49,7 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Text="Nieuwe opname" Style="{StaticResource MenuButton}"
+            <Button Text="Nieuwe opname" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding ShowsRecording}" Value="True">
@@ -52,7 +57,7 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Text="Instellingen" Style="{StaticResource MenuButton}"
+            <Button Text="Instellingen" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Settings}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding ShowsSettings}" Value="True">
@@ -60,12 +65,12 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" Margin="0,24,0,0"
+            <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText" Margin="0,24,0,0"
                     IsVisible="{Binding Capture.HasOpenRecording}" ToolTipProperties.Text="Opname openen"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
         </VerticalStackLayout>
 
-        <Grid Grid.Row="2" Grid.Column="2" Padding="56,32,56,32">
+        <Grid x:Name="WorkspaceContent" Grid.Row="2" Grid.Column="2" Padding="56,32">
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding ShowsSessions}">
                 <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -98,7 +103,7 @@
                             <DataTemplate x:DataType="vm:SavedSessionRow">
                                 <Grid ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
                                       Padding="8,0" HeightRequest="52">
-                                    <Button Text="{Binding Title}" Style="{StaticResource MenuButton}"
+                                    <Button Text="{Binding Title}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
                                             Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                             CommandParameter="{Binding .}" />
                                     <Label Grid.Column="1" Text="{Binding Date}" FontSize="14"
@@ -240,7 +245,8 @@
             <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsDetail}">
                 <views:SessionDetailView BindingContext="{Binding Detail}" />
                 <Button Grid.Row="1" Text="Sessie verwijderen" Style="{StaticResource MenuButton}"
-                        HorizontalOptions="Start" Command="{Binding DeleteSessionCommand}" />
+                        HorizontalOptions="Start" Command="{Binding DeleteSessionCommand}"
+                        IsVisible="{Binding Detail.ShowsTranscript}" />
             </Grid>
             <ScrollView IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="24">

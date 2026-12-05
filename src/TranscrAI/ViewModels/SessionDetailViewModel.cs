@@ -34,10 +34,12 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public bool CanRecover => !Busy && HasAudio && (!HasTranscript || HasInterruptions);
     public bool HasAudio => AudioFiles is { Length: > 0 };
     public bool ShowsTranscript => !ShowsDocuments;
+    public string Breadcrumb => $"Sessies / {Title ?? "Opname"} / {(ShowsDocuments ? "Documenten" : "Transcript")}";
     private bool HasInterruptions => _manifest is null || !_manifest.Finished ||
         _manifest.Intervals.Any(interval => interval.Error is not null);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Breadcrumb))]
     public partial string? Title { get; set; }
 
     [ObservableProperty]
@@ -47,7 +49,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public partial string? AudioStatus { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTranscript))]
+    [NotifyPropertyChangedFor(nameof(ShowsTranscript), nameof(Breadcrumb))]
     public partial bool ShowsDocuments { get; private set; }
 
     [ObservableProperty]
