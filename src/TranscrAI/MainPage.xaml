@@ -56,6 +56,9 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
+            <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" Margin="0,24,0,0"
+                    IsVisible="{Binding Capture.HasOpenRecording}" ToolTipProperties.Text="Opname openen"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
         </VerticalStackLayout>
 
         <Grid Grid.Row="2" Grid.Column="2" Padding="56,32,56,32">
@@ -68,47 +71,110 @@
                         HorizontalOptions="End" Command="{Binding NavigateCommand}"
                         CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
             </Grid>
-            <ScrollView IsVisible="{Binding ShowsRecording}">
-                <VerticalStackLayout Spacing="24" MaximumWidthRequest="840" HorizontalOptions="Start"
-                                     BindingContext="{Binding Recording, x:DataType=vm:WorkspaceViewModel}"
-                                     x:DataType="vm:RecordingSetupViewModel">
-                    <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                    <Grid ColumnDefinitions="3*,2*" ColumnSpacing="24">
-                        <VerticalStackLayout Spacing="8">
-                            <Label Text="Titel" FontFamily="OpenSansSemibold" />
-                            <Entry Text="{Binding Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Titel" />
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="8">
-                            <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
-                            <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
-                                    SemanticProperties.Description="Transcriptietaal" />
-                        </VerticalStackLayout>
+            <Grid IsVisible="{Binding ShowsRecording}">
+                <Grid BindingContext="{Binding Capture, x:DataType=vm:WorkspaceViewModel}"
+                      x:DataType="vm:RecordingCaptureViewModel">
+                    <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsSetup}">
+                        <ScrollView>
+                            <VerticalStackLayout Spacing="24" MaximumWidthRequest="840">
+                                <Label Text="{Binding Status}" IsVisible="{Binding IsSelectingSources}"
+                                       FontFamily="OpenSansSemibold" />
+                                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}"
+                                       TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                                <VerticalStackLayout Spacing="24" IsEnabled="{Binding CanEditSetup}">
+                                    <VerticalStackLayout Spacing="24"
+                                         BindingContext="{Binding Setup, x:DataType=vm:RecordingCaptureViewModel}"
+                                         x:DataType="vm:RecordingSetupViewModel">
+                                        <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1"
+                                               IsVisible="{Binding ShowsRecordingDetails}" />
+                                        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="24" IsVisible="{Binding ShowsRecordingDetails}">
+                                            <VerticalStackLayout Spacing="8">
+                                                <Label Text="Titel" FontFamily="OpenSansSemibold" />
+                                                <Entry Text="{Binding Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Titel" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="8">
+                                                <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
+                                                <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                                        SemanticProperties.Description="Transcriptietaal" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
+                                            <CheckBox IsChecked="{Binding UseMicrophone}" SemanticProperties.Description="Microfoon gebruiken" />
+                                            <Label Grid.Column="1" Text="Microfoon" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                            <Picker Grid.Row="1" Grid.Column="1" Title="Kies een invoerapparaat" ItemsSource="{Binding Microphones}"
+                                                    SelectedItem="{Binding Microphone}" IsEnabled="{Binding UseMicrophone}"
+                                                    SemanticProperties.Description="Invoerapparaat" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
+                                            <CheckBox IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken" />
+                                            <Label Grid.Column="1" Text="Systeemgeluid" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                            <Picker Grid.Row="1" Grid.Column="1" Title="Kies een uitvoerapparaat" ItemsSource="{Binding Outputs}"
+                                                    SelectedItem="{Binding Output}" IsEnabled="{Binding UseSystemAudio}"
+                                                    SemanticProperties.Description="Uitvoerapparaat" />
+                                        </Grid>
+                                        <Button Text="Audiobronnen vernieuwen" Style="{StaticResource MenuButton}"
+                                                HorizontalOptions="Start" Command="{Binding RefreshDevicesCommand}" />
+                                        <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}"
+                                               Style="{StaticResource MutedLabel}" />
+                                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsRecordingDetails}">
+                                            <Label Text="Audio bewaren" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                                <Label Text="Transcriptie is nog niet beschikbaar. Zet Audio bewaren aan om de opname lokaal op te slaan."
+                                       Style="{StaticResource MutedLabel}" IsVisible="{Binding IsPreparingNew}" />
+                            </VerticalStackLayout>
+                        </ScrollView>
+                        <HorizontalStackLayout Grid.Row="1" Spacing="12" HorizontalOptions="End" Margin="0,16,0,0">
+                            <Button Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}" />
+                            <Button Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding StartCommand}" />
+                        </HorizontalStackLayout>
                     </Grid>
-                    <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
-                        <CheckBox IsChecked="{Binding UseMicrophone}" SemanticProperties.Description="Microfoon gebruiken" />
-                        <Label Grid.Column="1" Text="Microfoon" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Picker Grid.Row="1" Grid.Column="1" Title="Kies een invoerapparaat" ItemsSource="{Binding Microphones}"
-                                SelectedItem="{Binding Microphone}" IsEnabled="{Binding UseMicrophone}"
-                                SemanticProperties.Description="Invoerapparaat" />
+                    <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsLive}">
+                        <ScrollView>
+                            <VerticalStackLayout Spacing="20" MaximumWidthRequest="840">
+                                <Label Text="{Binding SessionTitle}" Style="{StaticResource Heading}"
+                                       SemanticProperties.HeadingLevel="Level1" />
+                                <HorizontalStackLayout Spacing="20">
+                                    <Label Text="{Binding Status}" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                    <Label Text="{Binding DurationText}" FontFamily="CaladeaBold" FontSize="24" />
+                                </HorizontalStackLayout>
+                                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Microfoon" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding MicrophoneName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}" />
+                                    <ProgressBar Progress="{Binding MicrophoneLevel}"
+                                                 ProgressColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}"
+                                                 SemanticProperties.Description="Microfoonniveau" IsVisible="{Binding ShowsResume}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="Systeemgeluid" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding OutputName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}" />
+                                    <ProgressBar Progress="{Binding OutputLevel}"
+                                                 ProgressColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}"
+                                                 SemanticProperties.Description="Niveau systeemgeluid" IsVisible="{Binding ShowsResume}" />
+                                </VerticalStackLayout>
+                                <Label Text="{Binding Folder, StringFormat='Opnamemap: {0}'}"
+                                       IsVisible="{Binding ShowsFolderAction}" Style="{StaticResource MutedLabel}" />
+                            </VerticalStackLayout>
+                        </ScrollView>
+                        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap" Margin="0,16,0,0">
+                            <Button Text="Bronnen aanpassen" Command="{Binding ChangeSourcesCommand}"
+                                    IsVisible="{Binding ShowsSourcesAction}" Margin="0,0,12,0" />
+                            <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}"
+                                    IsVisible="{Binding ShowsResume}" Margin="0,0,12,0" />
+                            <Button Text="Stoppen" Command="{Binding StopCommand}"
+                                    IsVisible="{Binding ShowsResume}" Style="{StaticResource PrimaryButton}" />
+                            <Button Text="Map openen" Command="{Binding OpenFolderCommand}"
+                                    IsVisible="{Binding ShowsFolderAction}" Margin="0,0,12,0" />
+                            <Button Text="Nieuwe opname" Command="{Binding NewRecordingCommand}"
+                                    IsVisible="{Binding ShowsNewRecording}" Style="{StaticResource PrimaryButton}" />
+                        </FlexLayout>
                     </Grid>
-                    <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
-                        <CheckBox IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken" />
-                        <Label Grid.Column="1" Text="Systeemgeluid" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Picker Grid.Row="1" Grid.Column="1" Title="Kies een uitvoerapparaat" ItemsSource="{Binding Outputs}"
-                                SelectedItem="{Binding Output}" IsEnabled="{Binding UseSystemAudio}"
-                                SemanticProperties.Description="Uitvoerapparaat" />
-                    </Grid>
-                    <Button Text="Audiobronnen vernieuwen" Style="{StaticResource MenuButton}"
-                            HorizontalOptions="Start" Command="{Binding RefreshDevicesCommand}" />
-                    <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}"
-                           Style="{StaticResource MutedLabel}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Audio bewaren" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
-                    </Grid>
-                    <Label Text="Opname starten is nog niet beschikbaar." Style="{StaticResource MutedLabel}" />
-                </VerticalStackLayout>
-            </ScrollView>
+                </Grid>
+            </Grid>
             <VerticalStackLayout Spacing="24" IsVisible="{Binding ShowsSettings}">
                 <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                 <VerticalStackLayout Spacing="8" HorizontalOptions="Start" WidthRequest="360">

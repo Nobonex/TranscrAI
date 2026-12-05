@@ -17,6 +17,7 @@ public partial class RecordingSetupViewModel : ObservableObject
         UseMicrophone = true;
         Microphones = [];
         Outputs = [];
+        ShowsRecordingDetails = true;
     }
 
     public string[] Languages { get; } = ["Nederlands", "Engels"];
@@ -37,6 +38,9 @@ public partial class RecordingSetupViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool KeepAudio { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowsRecordingDetails { get; set; }
 
     [ObservableProperty]
     public partial AudioEndpoint[] Microphones { get; private set; }
