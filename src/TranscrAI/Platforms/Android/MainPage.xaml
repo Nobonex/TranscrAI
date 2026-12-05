@@ -80,6 +80,13 @@
                                 <Label Text="Nieuwe opname" Style="{StaticResource Heading}" IsVisible="{Binding IsPreparingNew}" />
                                 <Label Text="{Binding Status}" IsVisible="{Binding IsSelectingSources}" FontFamily="OpenSansSemibold" />
                                 <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding Model.NeedsModel}">
+                                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding Model.Status}" Style="{StaticResource MutedLabel}" />
+                                    <Button Text="Model downloaden" Command="{Binding Model.DownloadCommand}" />
+                                    <Button Text="Download annuleren" Command="{Binding Model.CancelDownloadCommand}"
+                                            IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
+                                </VerticalStackLayout>
                                 <VerticalStackLayout Spacing="12" IsEnabled="{Binding CanEditSetup}">
                                     <VerticalStackLayout Spacing="12"
                                             BindingContext="{Binding Setup, x:DataType=vm:RecordingCaptureViewModel}"
@@ -112,13 +119,6 @@
                                             <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
                                         </Grid>
                                     </VerticalStackLayout>
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Spacing="8" IsVisible="{Binding Model.NeedsModel}">
-                                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
-                                    <Label Text="{Binding Model.Status}" Style="{StaticResource MutedLabel}" />
-                                    <Button Text="Model downloaden" Command="{Binding Model.DownloadCommand}" />
-                                    <Button Text="Download annuleren" Command="{Binding Model.CancelDownloadCommand}"
-                                            IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
                         </ScrollView>
