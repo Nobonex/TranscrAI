@@ -50,6 +50,8 @@
                 <Button Text="Document maken" Style="{StaticResource PrimaryButton}" Command="{Binding OpenDocumentsCommand}" />
             </FlexLayout>
         </Grid>
-        <views:DocumentView Grid.Row="1" BindingContext="{Binding Documents}" IsVisible="{Binding ShowsDocuments}" />
+        <Grid Grid.Row="1" IsVisible="{Binding ShowsDocuments, FallbackValue=False}">
+            <views:DocumentView BindingContext="{Binding Documents}" />
+        </Grid>
     </Grid>
 </ContentView>
