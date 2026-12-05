@@ -10,6 +10,9 @@ public partial class App : Application
     public App(ThemePreferences theme, IServiceProvider services)
     {
         InitializeComponent();
+#if ANDROID
+        Resources.Add(new Style(typeof(Button)) { BasedOn = (Style)Resources["SecondaryButton"] });
+#endif
         _theme = theme;
         _services = services;
     }
@@ -18,6 +21,10 @@ public partial class App : Application
     {
         UserAppTheme = _theme.SavedTheme;
         var page = _services.GetRequiredService<MainPage>();
+#if ANDROID
+        var window = new Window(page) { Title = "TranscrAI" };
+        window.Stopped += (_, _) => page.ViewModel.Detail.ClosePlayback();
+#else
         var window = new Window(page)
         {
             Title = "TranscrAI",
@@ -62,6 +69,7 @@ public partial class App : Application
                 }
             };
         };
+#endif
         return window;
     }
 }

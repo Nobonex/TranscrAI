@@ -6,17 +6,8 @@ using NAudio.Wave;
 
 namespace TranscrAI.Services;
 
-public sealed record RecordingSource(AudioEndpoint Device, bool IsSystemAudio)
-{
-    public string Label => IsSystemAudio ? "Systeemgeluid" : "Microfoon";
-}
-
-public sealed record CapturedTrack(string Source, string Device, string? File, long AudioFrames, int SampleRate);
-
-public sealed record CaptureResult(TimeSpan Offset, TimeSpan Duration, CapturedTrack[] Tracks, string? Error);
-
 /// <summary>One continuous interval; a pause closes both WASAPI clients.</summary>
-public sealed class CaptureInterval
+public sealed class CaptureInterval : ICaptureInterval
 {
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -50,7 +41,7 @@ public sealed class CaptureInterval
     }
 
     // The caller awaits Completion (including file finalization) before opening another interval.
-    internal void Release() => _stop.Dispose();
+    public void Dispose() => _stop.Dispose();
 
     private CaptureResult Capture(RecordingSource[] sources, string? folder, int number, long sessionStart)
     {
@@ -68,8 +59,7 @@ public sealed class CaptureInterval
             foreach (var source in sources)
             {
                 current = source;
-                var name = source.IsSystemAudio ? "systeemgeluid" : "microfoon";
-                tracks.Add(WasapiTrack.Open(enumerator, source, folder, $"{number:D4}-{name}.wav"));
+                tracks.Add(WasapiTrack.Open(enumerator, source, folder, source.TrackFile(number)));
             }
 
             var start = Stopwatch.GetTimestamp();
@@ -149,8 +139,13 @@ public sealed class CaptureInterval
     };
 }
 
-public sealed class WindowsAudioCapture
+public sealed class WindowsAudioCapture : IAudioCapture
 {
+    public Task<ICaptureInterval> StartAsync(RecordingSource[] sources, string? folder, int number, long sessionStart) =>
+        Task.FromResult<ICaptureInterval>(Start(sources, folder, number, sessionStart));
+
+    public void EndSession() { }
+
     public CaptureInterval Start(RecordingSource[] sources, string? folder, int number, long sessionStart)
     {
         if (sources.Length is < 1 or > 2 || sources.Select(source => source.IsSystemAudio).Distinct().Count() != sources.Length)

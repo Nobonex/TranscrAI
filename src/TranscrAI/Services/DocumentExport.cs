@@ -1,26 +1,30 @@
-using System.Drawing;
 using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
-using Windows.Data.Pdf;
-using Windows.Storage.Streams;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
 using W = DocumentFormat.OpenXml.Wordprocessing;
+#if WINDOWS
+using System.Drawing;
+using Windows.Data.Pdf;
+using Windows.Storage.Streams;
 using Font = System.Drawing.Font;
 using ImageFormat = System.Drawing.Imaging.ImageFormat;
+#endif
 
 namespace TranscrAI.Services;
 
-public sealed class DocumentExport
+public sealed partial class DocumentExport
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
+#if WINDOWS
     static DocumentExport() => GlobalFontSettings.UseWindowsFontsUnderWindows = true;
+#endif
 
     public Task WriteAsync(DocumentDraft draft, string path, bool replace, CancellationToken token = default) =>
         Task.Run(() =>
@@ -44,15 +48,18 @@ public sealed class DocumentExport
             finally { File.Delete(pending); }
         }, token);
 
-    public async Task<Windows.Data.Pdf.PdfDocument> PreviewAsync(DocumentDraft draft, CancellationToken token)
+    private static Task<byte[]> BuildPreviewAsync(DocumentDraft draft, CancellationToken token) => Task.Run(() =>
     {
-        var pdf = await Task.Run(() =>
-        {
-            using var document = BuildPdf(draft, RenderChart(draft));
-            using var bytes = new MemoryStream();
-            document.Save(bytes, closeStream: false);
-            return bytes.ToArray();
-        }, token);
+        using var document = BuildPdf(draft, RenderChart(draft));
+        using var bytes = new MemoryStream();
+        document.Save(bytes, closeStream: false);
+        return bytes.ToArray();
+    }, token);
+
+#if WINDOWS
+    public async Task<PdfDocument> PreviewAsync(DocumentDraft draft, CancellationToken token)
+    {
+        var pdf = await BuildPreviewAsync(draft, token);
         using var stream = new InMemoryRandomAccessStream();
         using var writer = new DataWriter(stream);
         writer.WriteBytes(pdf);
@@ -62,7 +69,7 @@ public sealed class DocumentExport
         return await Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(stream).AsTask(token);
     }
 
-    public static async Task<byte[]> PageAsync(Windows.Data.Pdf.PdfDocument document, uint index, CancellationToken token)
+    public static async Task<byte[]> PageAsync(PdfDocument document, uint index, CancellationToken token)
     {
         using var page = document.GetPage(index);
         using var image = new InMemoryRandomAccessStream();
@@ -73,6 +80,7 @@ public sealed class DocumentExport
         await stream.CopyToAsync(bytes, token);
         return bytes.ToArray();
     }
+#endif
 
     public static bool CanRenderChart(DocumentDraft draft) => draft.Content.Chart is null ||
         (draft.ChartSources?.Length == draft.Content.Chart.Points.Length &&
@@ -81,6 +89,7 @@ public sealed class DocumentExport
     private static string Value(decimal number, DocumentDraft draft) =>
         number.ToString("G29", draft.Language == "nl" ? Dutch : CultureInfo.InvariantCulture);
 
+#if WINDOWS
     private static byte[]? RenderChart(DocumentDraft draft)
     {
         var chart = draft.Content.Chart;
@@ -115,6 +124,7 @@ public sealed class DocumentExport
         bitmap.Save(stream, ImageFormat.Png);
         return stream.ToArray();
     }
+#endif
 
     private static void WritePdf(DocumentDraft draft, string path, byte[]? chart)
     {

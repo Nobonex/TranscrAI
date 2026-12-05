@@ -113,6 +113,10 @@ public sealed class LocalRecordings
         return sessions.OrderByDescending(session => session.CreatedAt).ToArray();
     });
 
+#if ANDROID
+    // The session directory is private app storage, not a document-provider folder.
+    public Task<bool> OpenFolderAsync(string folder) => Task.FromResult(false);
+#else
     public async Task<bool> OpenFolderAsync(string folder)
     {
         try
@@ -125,6 +129,7 @@ public sealed class LocalRecordings
             return false;
         }
     }
+#endif
 
     private static async Task<LocalRecording?> ReadAsync(DirectoryInfo folder)
     {

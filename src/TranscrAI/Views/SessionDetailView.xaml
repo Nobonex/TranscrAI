@@ -8,18 +8,22 @@
             <Button Text="Transcript" Style="{StaticResource MenuButton}" Command="{Binding OpenTranscriptCommand}" />
             <Button Text="Documenten" Style="{StaticResource MenuButton}" Command="{Binding OpenDocumentsCommand}" />
         </FlexLayout>
-        <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding ShowsTranscript}">
-            <VerticalStackLayout Spacing="8">
+        <Grid x:Name="TranscriptLayout" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding ShowsTranscript}">
+            <VerticalStackLayout x:Name="TranscriptMetadata" Spacing="8">
                 <Label Text="Transcript" Style="{StaticResource Heading}" />
                 <Entry Text="{Binding Title}" SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
                 <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
                 <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}" />
                 <VerticalStackLayout Spacing="8" IsVisible="{Binding HasAudio}">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="{OnPlatform Android='*,*', Default='*,Auto,Auto'}"
+                          RowDefinitions="{OnPlatform Android='Auto,Auto', Default='Auto'}" ColumnSpacing="8">
                         <Picker ItemsSource="{Binding AudioFiles}" SelectedItem="{Binding AudioFile}"
+                                Grid.ColumnSpan="{OnPlatform Android=2, Default=1}"
                                 SemanticProperties.Description="Opnamefragment" />
-                        <Button Grid.Column="1" Text="Afspelen" Command="{Binding PlayAudioCommand}" />
-                        <Button Grid.Column="2" Text="Pauzeren" Command="{Binding PauseAudioCommand}" />
+                        <Button Grid.Row="{OnPlatform Android=1, Default=0}" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                Text="Afspelen" Command="{Binding PlayAudioCommand}" />
+                        <Button Grid.Row="{OnPlatform Android=1, Default=0}" Grid.Column="{OnPlatform Android=1, Default=2}"
+                                Text="Pauzeren" Command="{Binding PauseAudioCommand}" />
                     </Grid>
                     <Slider Minimum="0" Maximum="{Binding PlaybackMaximum}" Value="{Binding PlaybackPosition}"
                             SemanticProperties.Description="Afspeelpositie" />
@@ -32,8 +36,11 @@
                         <Button Text="Audio verwijderen" Command="{Binding DeleteAudioCommand}" Margin="0,0,8,4" />
                     </FlexLayout>
                 </VerticalStackLayout>
+                <Button Text="Sessie verwijderen" Style="{StaticResource MenuButton}" HorizontalOptions="Start"
+                        IsVisible="{OnPlatform Android=True, Default=False}"
+                        Command="{Binding DeleteSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
             </VerticalStackLayout>
-            <CollectionView Grid.Row="1" ItemsSource="{Binding Passages}">
+            <CollectionView x:Name="TranscriptPassages" Grid.Row="1" ItemsSource="{Binding Passages}">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:EditablePassage">
                         <VerticalStackLayout Spacing="4" Margin="0,0,0,12">

@@ -13,7 +13,13 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private string? _folder;
     private string? _pdfPath;
     private string? _wordPath;
+#if ANDROID
+    private AndroidPdfPreview? _preview;
+    private AndroidExportFolder? _androidFolder;
+    private bool _viewedEvidence;
+#else
     private Windows.Data.Pdf.PdfDocument? _preview;
+#endif
     private uint _pageIndex;
 
     public OpenAiSettingsViewModel Settings { get; } = settings;
@@ -33,9 +39,13 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public bool RequiresChartReview => Draft?.Content.Chart is not null;
     public bool HasVisualizations => RequiresChartReview || Draft?.Content.Tables.Length > 0;
     public bool HasDraft => Draft is not null;
-    public bool ShowsSetup => Draft is null;
+    public bool ShowsSetup => Draft is null && !ShowsSourceText;
     public bool ShowsPreview => HasDraft && !Editing && !ShowsExport;
+    public bool ShowsDraftActions => ShowsPreview && (!OperatingSystem.IsAndroid() || !ShowsChartSources);
     public bool ShowsPage => HasDraft && !ShowsExport;
+    public bool ShowsPrintPage => ShowsPage && (!OperatingSystem.IsAndroid() || (!Editing && !ShowsChartSources));
+    public bool ShowsMobileEvidence => OperatingSystem.IsAndroid() && ShowsPreview && ShowsChartSources;
+    public bool ShowsDesktopEvidence => !OperatingSystem.IsAndroid() && ShowsPreview;
     public string PageLabel => _preview is null ? "" : $"Pagina {_pageIndex + 1} van {_preview.PageCount}";
     public bool IsOlderTranscript => Draft is not null && Draft.TranscriptRevision != _transcript?.Revision;
     public string Evidence
@@ -94,7 +104,8 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDraft), nameof(RequiresChartReview), nameof(HasVisualizations), nameof(Evidence), nameof(IsOlderTranscript),
-        nameof(ShowsSetup), nameof(ShowsPreview), nameof(ShowsPage))]
+        nameof(ShowsSetup), nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPage), nameof(ShowsPrintPage),
+        nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
     [NotifyCanExecuteChangedFor(nameof(ApproveCommand), nameof(ExportCommand), nameof(RemoveChartCommand), nameof(ShowExportCommand))]
     public partial DocumentDraft? Draft { get; private set; }
 
@@ -106,18 +117,25 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial ImageSource? PreviewPage { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSetup))]
+    public partial bool ShowsSourceText { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsDraftActions), nameof(ShowsPrintPage), nameof(ShowsMobileEvidence))]
     public partial bool ShowsChartSources { get; private set; }
 
     [ObservableProperty]
     public partial bool EnlargedPage { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPreview))]
+    [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPrintPage),
+        nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ShowExportCommand), nameof(ApproveCommand))]
     public partial bool Editing { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(ShowsPage))]
+    [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPage), nameof(ShowsPrintPage),
+        nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
     public partial bool ShowsExport { get; private set; }
 
     [ObservableProperty]
@@ -136,9 +154,11 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial string? ExportName { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial bool ExportWord { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial bool ExportPdf { get; set; }
 
     [ObservableProperty]
@@ -151,6 +171,9 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         _pdfPath = _wordPath = null;
         ExportName = null;
         ExportFolder = null;
+#if ANDROID
+        _androidFolder = null;
+#endif
         ExportWord = ExportPdf = true;
         Overwrite = false;
         Editing = false;
@@ -201,6 +224,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private bool CanOpenDraft() => !Busy && SelectedDraft is not null;
     private bool CanExport() => !Busy && Draft is { Approved: true } draft && PreviewPage is not null && !Editing &&
         (draft.ReviewedAgainstRevision ?? draft.TranscriptRevision) == _transcript?.Revision;
+    private bool CanSaveExport() => CanExport() && (ExportWord || ExportPdf);
     private bool CanRemoveChart() => !Busy && RequiresChartReview;
 
     [RelayCommand]
@@ -224,7 +248,16 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private void CloseExport() => ShowsExport = false;
 
     [RelayCommand]
-    private void ToggleChartSources() => ShowsChartSources = !ShowsChartSources;
+    private void ToggleChartSources()
+    {
+        ShowsChartSources = !ShowsChartSources;
+#if ANDROID
+        _viewedEvidence |= ShowsChartSources;
+#endif
+    }
+
+    [RelayCommand]
+    private void ToggleSourceText() => ShowsSourceText = !ShowsSourceText;
 
     [RelayCommand]
     private void TogglePageSize() => EnlargedPage = !EnlargedPage;
@@ -328,6 +361,15 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     {
         if (Editing)
             throw new InvalidOperationException("Sla de bewerkingen eerst op.");
+#if ANDROID
+        if (HasVisualizations && !_viewedEvidence)
+        {
+            ShowsChartSources = true;
+            _viewedEvidence = true;
+            Status = "Controleer de bronwaarden en bevestig daarna het concept.";
+            return;
+        }
+#endif
         var current = Draft!;
         var transcript = _transcript!;
         if (IsOlderTranscript && (DocumentWorkflow.ChartEvidence(current.Content.Chart, transcript).Any(string.IsNullOrEmpty) ||
@@ -341,6 +383,20 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     [RelayCommand]
     private async Task ChooseFolderAsync()
     {
+#if ANDROID
+        await RunAsync(async _ =>
+        {
+            try
+            {
+                if (await AndroidExportFolder.ChooseAsync() is { } folder)
+                {
+                    _androidFolder = folder;
+                    ExportFolder = folder.Name;
+                }
+            }
+            catch (Java.Lang.Exception) { Status = "De Android-bestandskiezer kon niet worden geopend."; }
+        }, default);
+#else
         var window = Application.Current!.Windows.First().Handler?.PlatformView as Microsoft.UI.Xaml.Window;
         if (window is null)
             return;
@@ -350,14 +406,15 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         var folder = await picker.PickSingleFolderAsync();
         if (folder is not null)
             ExportFolder = folder.Path;
+#endif
     }
 
-    [RelayCommand(CanExecute = nameof(CanExport))]
+    [RelayCommand(CanExecute = nameof(CanSaveExport))]
     private Task ExportAsync() => RunAsync(async token =>
     {
         var name = ExportName?.Trim();
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            name.EndsWith('.') || ExportFolder is null)
+            name.Contains('\\') || name.EndsWith('.') || ExportFolder is null)
             throw new InvalidOperationException("Kies een geldige bestandsnaam en een doelmap.");
         var statuses = new List<string>();
         if (ExportWord)
@@ -369,11 +426,17 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
 
     private async Task ExportOneAsync(string extension, string name, List<string> statuses, CancellationToken token)
     {
-        var path = Path.Combine(ExportFolder!, name + extension);
         var label = extension == ".pdf" ? "PDF" : "Word";
+#if WINDOWS
+        var path = Path.Combine(ExportFolder!, name + extension);
+#endif
         try
         {
+#if ANDROID
+            var path = await _androidFolder!.SaveAsync(export, Draft!, name + extension, Overwrite, token);
+#else
             await export.WriteAsync(Draft!, path, Overwrite, token);
+#endif
             statuses.Add($"{label}: opgeslagen");
             if (extension == ".pdf")
             {
@@ -386,18 +449,30 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
                 ExportWord = false;
             }
         }
+#if ANDROID
+        catch (InvalidOperationException ex) { statuses.Add($"{label}: {ex.Message}"); }
+        catch (Exception ex) when (ex is Java.Lang.Exception or IOException or UnauthorizedAccessException or ArgumentException)
+        { statuses.Add($"{label}: opslaan mislukt. Controleer de doelmap en de toegang."); }
+#else
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             statuses.Add(File.Exists(path) && !Overwrite ? $"{label}: bestaat al. Kies een andere naam of bevestig overschrijven."
                 : $"{label}: opslaan mislukt. Controleer de doelmap en of het bestand is geopend.");
         }
+#endif
     }
 
     [RelayCommand]
-    private Task OpenWordAsync() => OpenFileAsync(_wordPath);
+    private Task OpenWordAsync() => OpenFileAsync(_wordPath, ".docx");
 
     [RelayCommand]
-    private Task OpenPdfAsync() => OpenFileAsync(_pdfPath);
+    private Task OpenPdfAsync() => OpenFileAsync(_pdfPath, ".pdf");
+
+    [RelayCommand]
+    private Task ShareWordAsync() => OpenFileAsync(_wordPath, ".docx", share: true);
+
+    [RelayCommand]
+    private Task SharePdfAsync() => OpenFileAsync(_pdfPath, ".pdf", share: true);
 
     [RelayCommand]
     private async Task OpenExportFolderAsync()
@@ -406,7 +481,22 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             Status = "De exportmap kon niet worden geopend.";
     }
 
-    private async Task OpenFileAsync(string? path)
+    private Task OpenFileAsync(string? path, string extension, bool share = false)
+    {
+#if ANDROID
+        if (path is not null)
+        {
+            try { AndroidExportFolder.Open(path, share, extension); }
+            catch (Java.Lang.Exception) { Status = "Het exportbestand kon niet worden geopend."; }
+        }
+        return Task.CompletedTask;
+#else
+        return OpenWindowsFileAsync(path);
+#endif
+    }
+
+#if WINDOWS
+    private async Task OpenWindowsFileAsync(string? path)
     {
         if (path is not null)
         {
@@ -417,6 +507,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             }
         }
     }
+#endif
 
     private async Task StoreAndOpenAsync(DocumentDraft draft, CancellationToken token)
     {
@@ -446,9 +537,14 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
 
     private void ClearPreview()
     {
+#if ANDROID
+        _preview?.Dispose();
+        _viewedEvidence = false;
+#endif
         _preview = null;
         _pageIndex = 0;
         PreviewPage = null;
+        ShowsSourceText = false;
         ShowsChartSources = EnlargedPage = false;
         OnPropertyChanged(nameof(PageLabel));
     }

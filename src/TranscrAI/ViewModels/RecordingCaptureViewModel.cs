@@ -7,13 +7,13 @@ namespace TranscrAI.ViewModels;
 
 public partial class RecordingCaptureViewModel : ObservableObject
 {
-    private readonly WindowsAudioCapture _capture;
+    private readonly IAudioCapture _capture;
     private readonly LocalRecordings _recordings;
     private readonly List<CaptureResult> _intervals = [];
     private readonly List<TranscriptSegment> _segments = [];
     private readonly Dictionary<string, long> _positions = [];
     private readonly LocalTranscription _transcription;
-    private CaptureInterval? _interval;
+    private ICaptureInterval? _interval;
     private IDispatcherTimer? _timer;
     private RecordingSource[] _sources = [];
     private DateTimeOffset _createdAt;
@@ -24,7 +24,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private long _lastCheck;
     private Task _transcribing = Task.CompletedTask;
 
-    public RecordingCaptureViewModel(WindowsAudioCapture capture, LocalRecordings recordings,
+    public RecordingCaptureViewModel(IAudioCapture capture, LocalRecordings recordings,
         RecordingSetupViewModel setup, LocalTranscription transcription, SpeechModelViewModel speechModel)
     {
         _capture = capture;
@@ -206,7 +206,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         Message = null;
         try
         {
-            var interval = _capture.Start(_sources, Folder, _intervals.Count + 1, _sessionStart);
+            var interval = await _capture.StartAsync(_sources, Folder, _intervals.Count + 1, _sessionStart);
             _interval = interval;
             if (!await interval.Started)
             {
@@ -222,6 +222,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
             await SaveSessionAsync();
             _timer ??= CreateTimer();
             _timer.Start();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Message = ex.Message;
         }
         finally
         {
@@ -279,6 +283,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
             }
             Duration = TotalDuration();
             Phase = next;
+            if (next == RecordingPhase.Finished)
+                _capture.EndSession();
             var manifestSaved = await SaveSessionAsync();
             if (next == RecordingPhase.Finished && Folder is not null)
             {
@@ -309,7 +315,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         }
     }
 
-    private async Task<CaptureResult> FinishIntervalAsync(CaptureInterval interval, bool stop)
+    private async Task<CaptureResult> FinishIntervalAsync(ICaptureInterval interval, bool stop)
     {
         try
         {
@@ -319,7 +325,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         }
         finally
         {
-            interval.Release();
+            interval.Dispose();
             _interval = null;
         }
     }
@@ -328,7 +334,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
 
     private TranscriptSegment[] OrderedSegments() => _segments.OrderBy(segment => segment.Offset).ToArray();
 
-    private async Task<bool> TranscribeAsync(CaptureInterval? active = null)
+    private async Task<bool> TranscribeAsync(ICaptureInterval? active = null)
     {
         var folder = Folder!;
         var tracks = _intervals.SelectMany(interval => interval.Tracks
@@ -340,8 +346,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             var number = _intervals.Count + 1;
             foreach (var source in _sources)
             {
-                var name = source.IsSystemAudio ? "systeemgeluid" : "microfoon";
-                tracks.Add(new TranscriptTrack(Path.Combine(folder, $"{number:D4}-{name}.wav"),
+                tracks.Add(new TranscriptTrack(Path.Combine(folder, source.TrackFile(number)),
                     source.Label, active.Offset, false));
             }
         }
@@ -379,7 +384,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             if (_interval is { } active)
             {
                 var tracks = _sources.Select(source => new CapturedTrack(source.Label, source.Device.Name,
-                    $"{intervals.Length + 1:D4}-{(source.IsSystemAudio ? "systeemgeluid" : "microfoon")}.wav", 0, 0)).ToArray();
+                    source.TrackFile(intervals.Length + 1), 0, 0)).ToArray();
                 intervals = [.. intervals, new CaptureResult(active.Offset, active.Elapsed, tracks, null)];
             }
             var manifest = new RecordingManifest(SessionTitle!, _language!, _createdAt,

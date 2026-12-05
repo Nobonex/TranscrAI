@@ -3,8 +3,12 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TranscrAI.Services;
+#if ANDROID
+using Android.Media;
+#else
 using Windows.Media.Core;
 using Windows.Media.Playback;
+#endif
 
 namespace TranscrAI.ViewModels;
 
@@ -179,7 +183,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             var known = savedTracks.Select(track => track.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var tracks = savedTracks.Concat((AudioFiles ?? []).Where(file => !known.Contains(Path.Combine(folder, file)))
                 .Select(file => new TranscriptTrack(Path.Combine(folder, file),
-                    file.Contains("systeemgeluid", StringComparison.OrdinalIgnoreCase) ? "Systeemgeluid" : "Microfoon",
+                     file.Contains("systeemgeluid", StringComparison.OrdinalIgnoreCase) ? RecordingSource.OutputLabel : "Microfoon",
                     TimeSpan.Zero, true))).ToArray();
             var segments = new List<TranscriptSegment>();
             var language = _manifest?.Language ?? (RecoveryLanguageIndex == 1 ? "en" : "nl");
@@ -243,6 +247,33 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             return;
         if (_player is null)
         {
+#if ANDROID
+            var player = new MediaPlayer();
+            try
+            {
+                player.SetDataSource(Path.Combine(_session.Folder, AudioFile));
+                player.Prepare();
+                _player = player;
+            }
+            catch (Exception ex) when (ex is Java.Lang.Exception or IOException)
+            {
+                player.Release();
+                player.Dispose();
+                Status = "Dit audiofragment kon niet worden afgespeeld.";
+                return;
+            }
+            player.Error += (_, args) =>
+            {
+                args.Handled = true;
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (_player != player)
+                        return;
+                    ClosePlayback();
+                    Status = "Dit audiofragment kon niet worden afgespeeld.";
+                });
+            };
+#else
             _player = new MediaPlayer
             {
                 Source = MediaSource.CreateFromUri(new Uri(Path.Combine(_session.Folder, AudioFile)))
@@ -252,8 +283,13 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 ClosePlayback();
                 Status = "Dit audiofragment kon niet worden afgespeeld.";
             });
+#endif
         }
+#if ANDROID
+        _player.Start();
+#else
         _player.Play();
+#endif
         _timer ??= CreateTimer();
         _timer.Start();
     }
@@ -265,8 +301,13 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     partial void OnPlaybackPositionChanged(double value)
     {
+#if ANDROID
+        if (!_readingPosition && _player is not null)
+            _player.SeekTo((int)(value * 1000));
+#else
         if (!_readingPosition && _player?.PlaybackSession.CanSeek == true)
             _player.PlaybackSession.Position = TimeSpan.FromSeconds(value);
+#endif
     }
 
     private IDispatcherTimer CreateTimer()
@@ -275,11 +316,19 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         timer.Interval = TimeSpan.FromMilliseconds(250);
         timer.Tick += (_, _) =>
         {
+#if ANDROID
+            if (_player is not { } playback)
+                return;
+            _readingPosition = true;
+            PlaybackDuration = playback.Duration / 1000d;
+            PlaybackPosition = playback.CurrentPosition / 1000d;
+#else
             if (_player?.PlaybackSession is not { } playback)
                 return;
             _readingPosition = true;
             PlaybackDuration = playback.NaturalDuration.TotalSeconds;
             PlaybackPosition = playback.Position.TotalSeconds;
+#endif
             _readingPosition = false;
         };
         return timer;
@@ -288,6 +337,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public void ClosePlayback()
     {
         _timer?.Stop();
+#if ANDROID
+        _player?.Release();
+#endif
         _player?.Dispose();
         _player = null;
         PlaybackPosition = 0;

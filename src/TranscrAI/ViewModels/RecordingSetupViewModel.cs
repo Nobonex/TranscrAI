@@ -7,10 +7,10 @@ namespace TranscrAI.ViewModels;
 
 public partial class RecordingSetupViewModel : ObservableObject
 {
-    private readonly WindowsAudioDevices _audioDevices;
+    private readonly IAudioDevices _audioDevices;
     private bool _hasLoadedDevices;
 
-    public RecordingSetupViewModel(WindowsAudioDevices audioDevices)
+    public RecordingSetupViewModel(IAudioDevices audioDevices)
     {
         _audioDevices = audioDevices;
         Title = "";
@@ -88,7 +88,7 @@ public partial class RecordingSetupViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
         {
-            DeviceMessage = "Windows kon de audiobronnen niet ophalen. Probeer opnieuw.";
+            DeviceMessage = "De audiobronnen konden niet worden opgehaald. Probeer opnieuw.";
         }
     }
 

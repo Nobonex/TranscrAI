@@ -29,8 +29,13 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             try
             {
                 _factory ??= WhisperFactory.FromPath(model.ModelPath);
-                using var processor = _factory.CreateBuilder().WithLanguage(language)
-                    .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8)).Build();
+                var builder = _factory.CreateBuilder().WithLanguage(language)
+                    .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8));
+#if ANDROID
+                // A window contains at most seven seconds. Keep ten seconds of encoder context on mobile.
+                builder.WithAudioContextSize(512);
+#endif
+                using var processor = builder.Build();
 
                 foreach (var track in tracks)
                 {

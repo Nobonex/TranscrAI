@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
+		<TargetFrameworks>net11.0-windows10.0.22621.0;net11.0-android</TargetFrameworks>
 		<OutputType>Exe</OutputType>
 		<RootNamespace>TranscrAI</RootNamespace>
 		<UseMaui>true</UseMaui>
@@ -13,30 +13,46 @@
 		<ApplicationId>com.nobonex.transcrai</ApplicationId>
 		<ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
 		<ApplicationVersion>1</ApplicationVersion>
+	</PropertyGroup>
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<WindowsPackageType>None</WindowsPackageType>
 		<SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+		<RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
 	</PropertyGroup>
 	<ItemGroup>
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#972D5D" />
 		<MauiImage Include="Resources\Images\*.svg" />
 		<MauiFont Include="Resources\Fonts\*.ttf" />
 		<MauiAsset Include="Resources\Raw\Caladea-OFL.txt" LogicalName="Caladea-OFL.txt" />
+		<MauiAsset Include="Resources\Fonts\Caladea-*.ttf" LogicalName="%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-		<PackageReference Include="NAudio.Wasapi" Version="2.4.0" />
+		<PackageReference Include="NAudio.Wasapi" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+		<PackageReference Include="NAudio.Core" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Whisper.net" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
 		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
 		<PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
 		<PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
-		<PackageReference Include="System.Drawing.Common" Version="11.0.0" />
+		<PackageReference Include="System.Drawing.Common" Version="11.0.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+	</ItemGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<Compile Remove="Services\WindowsAudio*.cs;MainPage.xaml.cs" />
+		<MauiXaml Remove="MainPage.xaml" />
+	</ItemGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<MauiXaml Remove="Platforms\Android\MainPage.xaml" />
 	</ItemGroup>
 	<Target Name="RequireMauiWorkload" BeforeTargets="CollectPackageReferences;PrepareForBuild"
-	        Condition="'$(MauiVersion)' == '' and '$(DesignTimeBuild)' != 'true'">
-		<Error Text="De .NET 11 MAUI-workload is niet gevonden. Open de oplossing met Open-TranscrAI.ps1 bij een projectlokale SDK, of installeer maui-windows bij de gekozen SDK. Zie README.md." />
+	        Condition="'$(TargetFramework)' != '' and '$(MauiVersion)' == '' and '$(DesignTimeBuild)' != 'true'">
+		<Error Text="De .NET 11 MAUI-workload voor dit doel is niet gevonden. Installeer maui-windows of maui-android bij de gekozen SDK. Zie README.md." />
 	</Target>
 </Project>

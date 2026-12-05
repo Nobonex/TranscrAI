@@ -3,16 +3,7 @@ using NAudio.CoreAudioApi;
 
 namespace TranscrAI.Services;
 
-public sealed record AudioEndpoint(string Id, string Name)
-{
-    public override string ToString() => Name;
-}
-
-public sealed record AudioDeviceList(IReadOnlyList<AudioEndpoint> Endpoints, string? DefaultId);
-
-public sealed record RecordingDevices(AudioDeviceList Microphones, AudioDeviceList Outputs);
-
-public sealed class WindowsAudioDevices
+public sealed class WindowsAudioDevices : IAudioDevices
 {
     public Task<RecordingDevices> ListAsync() => Task.Run(() =>
     {

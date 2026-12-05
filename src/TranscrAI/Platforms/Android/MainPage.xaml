@@ -1,0 +1,234 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.MainPage" x:DataType="vm:WorkspaceViewModel"
+             SafeAreaEdges="All"
+             BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
+    <ContentPage.Resources>
+        <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="4,24,4,0" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="58" />
+        </Style>
+        <Style x:Key="TabIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="Aspect" Value="Uniform" />
+            <Setter Property="WidthRequest" Value="23" />
+            <Setter Property="HeightRequest" Value="23" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Start" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="InputTransparent" Value="True" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 10" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="56,1,*,Auto,1,Auto">
+        <Grid Padding="16,0,8,0" ColumnDefinitions="*,48">
+            <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="26" VerticalOptions="Center" />
+            <ImageButton Grid.Column="1" Padding="12" HeightRequest="48" WidthRequest="48" BackgroundColor="Transparent"
+                         Source="{AppThemeBinding Light=moon.png, Dark=sun.png}" Command="{Binding ToggleThemeCommand}"
+                         SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}" />
+        </Grid>
+        <BoxView Grid.Row="1" Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+        <Grid Grid.Row="2" Padding="16,12">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12" IsVisible="{Binding ShowsSessions}">
+                <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <SearchBar Grid.Row="1" Text="{Binding Sessions.Search}" Placeholder="Zoeken in sessies"
+                           SemanticProperties.Description="Zoeken in sessies" />
+                <Button Grid.Row="2" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+                <Label Grid.Row="3" Text="{Binding Sessions.Message}" IsVisible="{Binding Sessions.HasMessage}" />
+                <CollectionView Grid.Row="4" ItemsSource="{Binding Sessions.VisibleSessions}" EmptyView="{Binding Sessions.EmptyText}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SavedSessionRow">
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="17" />
+                                    <FlexLayout Wrap="Wrap">
+                                        <Label Text="{Binding Date}" Style="{StaticResource MutedLabel}" Margin="0,0,8,0" />
+                                        <Label Text="{Binding Duration}" Style="{StaticResource MutedLabel}" Margin="0,0,8,0" />
+                                        <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+                                    </FlexLayout>
+                                    <Button Text="Sessie openen" Style="{StaticResource MenuButton}" HorizontalOptions="Start"
+                                            Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+
+            <Grid IsVisible="{Binding ShowsRecording}">
+                <Grid BindingContext="{Binding Capture, x:DataType=vm:WorkspaceViewModel}" x:DataType="vm:RecordingCaptureViewModel">
+                    <Grid RowDefinitions="*,Auto" RowSpacing="10" IsVisible="{Binding ShowsSetup}">
+                        <ScrollView>
+                            <VerticalStackLayout Spacing="14">
+                                <Label Text="Nieuwe opname" Style="{StaticResource Heading}" IsVisible="{Binding IsPreparingNew}" />
+                                <Label Text="{Binding Status}" IsVisible="{Binding IsSelectingSources}" FontFamily="OpenSansSemibold" />
+                                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <VerticalStackLayout Spacing="12" IsEnabled="{Binding CanEditSetup}">
+                                    <VerticalStackLayout Spacing="12"
+                                            BindingContext="{Binding Setup, x:DataType=vm:RecordingCaptureViewModel}"
+                                            x:DataType="vm:RecordingSetupViewModel">
+                                        <VerticalStackLayout Spacing="6" IsVisible="{Binding ShowsRecordingDetails}">
+                                            <Label Text="Naam van de opname" FontFamily="OpenSansSemibold" />
+                                            <Entry Text="{Binding Title}" Placeholder="Naamloze opname" SemanticProperties.Description="Opnametitel" />
+                                            <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
+                                            <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                                    SemanticProperties.Description="Transcriptietaal" />
+                                        </VerticalStackLayout>
+                                        <Label Text="Audiobronnen" FontFamily="OpenSansSemibold" />
+                                        <Border Style="{StaticResource Card}">
+                                            <VerticalStackLayout Spacing="10">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <Label Text="Microfoon" VerticalOptions="Center" />
+                                                    <Switch Grid.Column="1" IsToggled="{Binding UseMicrophone}" SemanticProperties.Description="Microfoon" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <Label Text="App-audio" VerticalOptions="Center" />
+                                                    <Switch Grid.Column="1" IsToggled="{Binding UseSystemAudio}" SemanticProperties.Description="App-audio" />
+                                                </Grid>
+                                                <Label Text="Android vraagt toestemming via het schermopnamevenster. TranscrAI neemt alleen toegestane media-audio op, geen beeld."
+                                                       Style="{StaticResource MutedLabel}" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}" Style="{StaticResource MutedLabel}" />
+                                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsRecordingDetails}">
+                                            <Label Text="Audio bewaren" VerticalOptions="Center" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding Model.NeedsModel}">
+                                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding Model.Status}" Style="{StaticResource MutedLabel}" />
+                                    <Button Text="Model downloaden" Command="{Binding Model.DownloadCommand}" />
+                                    <Button Text="Download annuleren" Command="{Binding Model.CancelDownloadCommand}"
+                                            IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </ScrollView>
+                        <VerticalStackLayout Grid.Row="1" Spacing="6">
+                            <Button Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}" />
+                            <Button Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" />
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <Grid RowDefinitions="*,Auto" RowSpacing="8" IsVisible="{Binding ShowsLive}">
+                        <ScrollView>
+                            <VerticalStackLayout Spacing="12">
+                                <Label Text="{Binding SessionTitle}" Style="{StaticResource Heading}" />
+                                <Border Padding="10,6" StrokeThickness="0" StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Status}" FontFamily="OpenSansSemibold" VerticalOptions="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                                        <Label Grid.Column="1" Text="{Binding DurationText}" FontFamily="CaladeaBold" FontSize="27" />
+                                    </Grid>
+                                </Border>
+                                <Label Text="{Binding AudioPolicy}" Style="{StaticResource MutedLabel}" />
+                                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                                <Label Text="{Binding TranscriptStatus}" />
+                                <Border Style="{StaticResource Card}" IsVisible="{Binding ShowsResume}">
+                                    <VerticalStackLayout Spacing="10">
+                                        <Grid ColumnDefinitions="112,*" ColumnSpacing="8">
+                                            <Label Text="{Binding MicrophoneName, TargetNullValue='Microfoon uit'}" FontSize="14" VerticalOptions="Center" />
+                                            <ProgressBar Grid.Column="1" Progress="{Binding MicrophoneLevel}" SemanticProperties.Description="Microfoonniveau"
+                                                         ProgressColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="112,*" ColumnSpacing="8">
+                                            <Label Text="{Binding OutputName, TargetNullValue='App-audio uit', StringFormat='App-audio'}" FontSize="14" VerticalOptions="Center" />
+                                            <ProgressBar Grid.Column="1" Progress="{Binding OutputLevel}" SemanticProperties.Description="Niveau app-audio"
+                                                         ProgressColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Label Text="Voorlopig transcript" FontFamily="OpenSansSemibold" IsVisible="{Binding ShowsResume}" />
+                                <Label Text="{Binding LiveText}" FontFamily="Caladea" FontSize="20" />
+                            </VerticalStackLayout>
+                        </ScrollView>
+                        <VerticalStackLayout Grid.Row="1" Spacing="6">
+                            <Button Text="Bronnen aanpassen" Command="{Binding ChangeSourcesCommand}" IsVisible="{Binding ShowsSourcesAction}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding ShowsResume}">
+                                <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}" />
+                                <Button Grid.Column="1" Text="Stoppen" Style="{StaticResource PrimaryButton}" Command="{Binding StopCommand}" />
+                            </Grid>
+                            <Button Text="Transcript openen" Style="{StaticResource PrimaryButton}" IsVisible="{Binding TranscriptSaved}"
+                                    Command="{Binding OpenLatestTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
+                            <Button Text="Nieuwe opname" Command="{Binding NewRecordingCommand}" IsVisible="{Binding ShowsNewRecording}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <Grid IsVisible="{Binding ShowsDetail}">
+                <views:SessionDetailView BindingContext="{Binding Detail}" />
+            </Grid>
+
+            <ScrollView IsVisible="{Binding ShowsSettings}">
+                <VerticalStackLayout Spacing="16">
+                    <Label Text="Instellingen" Style="{StaticResource Heading}" />
+                    <Label Text="Thema" FontFamily="OpenSansSemibold" />
+                    <Picker Title="Thema" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
+                            SemanticProperties.Description="Thema" />
+                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
+                    <Label Text="{Binding Capture.Model.Status}" />
+                    <Button Text="Model downloaden" Command="{Binding Capture.Model.DownloadCommand}"
+                            IsVisible="{Binding Capture.Model.NeedsModel}" />
+                    <Button Text="Download annuleren" Command="{Binding Capture.Model.CancelDownloadCommand}"
+                            IsVisible="{Binding Capture.Model.DownloadCommand.IsRunning}" />
+                    <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+        <Button Grid.Row="3" Text="{Binding Capture.Status}" Margin="16,0,16,6"
+                IsVisible="{Binding ShowsRecordingShortcut}" Command="{Binding NavigateCommand}"
+                CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+        <BoxView Grid.Row="4" Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+        <Grid Grid.Row="5" ColumnDefinitions="*,*,*" ColumnSpacing="4" Padding="8,4"
+              BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
+            <Button Text="Sessies" Style="{StaticResource Tab}" Command="{Binding NavigateCommand}"
+                    CommandParameter="{x:Static vm:WorkspaceSection.Sessions}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding SessionsSelected}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="1" Text="Opname" Style="{StaticResource Tab}" Command="{Binding NavigateCommand}"
+                    CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsRecording}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Grid.Column="2" Text="Instellingen" Style="{StaticResource Tab}" Command="{Binding NavigateCommand}"
+                    CommandParameter="{x:Static vm:WorkspaceSection.Settings}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsSettings}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Path Style="{StaticResource TabIcon}" Data="M2,5 L9,5 L11,8 L22,8 L22,20 L2,20 Z" />
+            <Path Grid.Column="1" Style="{StaticResource TabIcon}"
+                  Data="M12,2 C9.8,2 8,3.8 8,6 L8,12 C8,14.2 9.8,16 12,16 C14.2,16 16,14.2 16,12 L16,6 C16,3.8 14.2,2 12,2 Z M4,12 C4,16.4 7.6,20 12,20 C16.4,20 20,16.4 20,12 M12,20 L12,24 M8,24 L16,24" />
+            <Path Grid.Column="2" Style="{StaticResource TabIcon}" Data="M2,5 L22,5 M8,2 L8,8 M2,12 L22,12 M16,9 L16,15 M2,19 L22,19 M10,16 L10,22" />
+        </Grid>
+    </Grid>
+</ContentPage>

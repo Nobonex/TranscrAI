@@ -4,7 +4,16 @@
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              x:Class="TranscrAI.Views.DocumentView" x:DataType="vm:DocumentViewModel">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
-        <Label Text="Document maken" Style="{StaticResource Heading}" />
+        <Label Text="Document maken" Style="{StaticResource Heading}">
+            <Label.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding HasDraft}" Value="True">
+                    <Setter Property="Text" Value="{OnPlatform Android='Document controleren', Default='Document maken'}" />
+                </DataTrigger>
+                <DataTrigger TargetType="Label" Binding="{Binding ShowsExport}" Value="True">
+                    <Setter Property="IsVisible" Value="{OnPlatform Android=False, Default=True}" />
+                </DataTrigger>
+            </Label.Triggers>
+        </Label>
         <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
         <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding ShowsSetup}">
         <ScrollView>
@@ -60,27 +69,39 @@
                                 IsVisible="{Binding ShowsChatGptUsage}" HorizontalOptions="Start" />
                     </VerticalStackLayout>
                 </Grid>
-                <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" />
+                <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" IsVisible="{OnPlatform Android=False, Default=True}" />
                 <Editor Text="{Binding SourceText, Mode=OneWay}" IsReadOnly="True" HeightRequest="128"
-                        SemanticProperties.Description="Te versturen transcript" />
+                        SemanticProperties.Description="Te versturen transcript" IsVisible="{OnPlatform Android=False, Default=True}" />
             </VerticalStackLayout>
         </ScrollView>
-        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap">
+        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap" Direction="{OnPlatform Android=Column, Default=Row}">
+            <Button Text="Te versturen tekst bekijken" Command="{Binding ToggleSourceTextCommand}"
+                    IsVisible="{OnPlatform Android=True, Default=False}" Margin="0,0,0,6" />
             <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
                     IsVisible="{Binding GenerateCommand.IsRunning}" Margin="0,0,8,4" />
             <Button Text="Concept genereren" Command="{Binding GenerateCommand}" Style="{StaticResource PrimaryButton}" />
         </FlexLayout>
         </Grid>
+        <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="10" IsVisible="{Binding ShowsSourceText}">
+            <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" />
+            <ScrollView Grid.Row="1">
+                <Label Text="{Binding SourceText}" FontFamily="Caladea" FontSize="20" />
+            </ScrollView>
+            <Button Grid.Row="2" Text="Terug naar document" Command="{Binding ToggleSourceTextCommand}" />
+        </Grid>
 
-        <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding HasDraft}">
-            <FlexLayout Wrap="Wrap" IsVisible="{Binding ShowsPreview}">
+        <Grid Grid.Row="2" RowDefinitions="{OnPlatform Android='*,Auto', Default='Auto,*,Auto'}"
+              RowSpacing="8" IsVisible="{Binding HasDraft}">
+            <FlexLayout Grid.Row="{OnPlatform Android=1, Default=0}" Wrap="Wrap" IsVisible="{Binding ShowsDraftActions}">
                 <Button Text="Documenten" Command="{Binding BackToDocumentsCommand}" Margin="0,0,8,4" />
                 <Button Text="Tekst bewerken" Command="{Binding EditCommand}" Margin="0,0,8,4" />
                 <Button Text="Concept gecontroleerd" Command="{Binding ApproveCommand}" Margin="0,0,8,4" />
                 <Button Text="Exporteren" Command="{Binding ShowExportCommand}" Margin="0,0,8,4" />
             </FlexLayout>
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowsPage}">
-                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+            <Grid Grid.Row="{OnPlatform Android=0, Default=1}"
+                  ColumnDefinitions="{OnPlatform Android='*', Default='*,Auto'}"
+                  ColumnSpacing="12" IsVisible="{Binding ShowsPage}">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowsPrintPage}">
                     <FlexLayout Wrap="Wrap" AlignItems="Center">
                         <Button Text="‹" SemanticProperties.Description="Vorige pagina" Command="{Binding PreviousPageCommand}" />
                         <Label Text="{Binding PageLabel}" Margin="8,0" />
@@ -114,7 +135,8 @@
                                SemanticProperties.Description="Vergroot afdrukvoorbeeld" />
                     </ScrollView>
                 </Grid>
-                <ScrollView Grid.Column="1" WidthRequest="224" IsVisible="{Binding ShowsPreview}">
+                 <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}" WidthRequest="224"
+                             IsVisible="{Binding ShowsDesktopEvidence}">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
                                IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
@@ -124,8 +146,26 @@
                             <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}" IsVisible="{Binding RequiresChartReview}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
-                </ScrollView>
-            <ScrollView Grid.Column="1" WidthRequest="340" IsVisible="{Binding Editing}">
+                 </ScrollView>
+             <Grid RowDefinitions="*,Auto" RowSpacing="8" IsVisible="{Binding ShowsMobileEvidence}">
+                 <ScrollView>
+                     <VerticalStackLayout Spacing="12">
+                         <Label Text="Waarden en bronfragmenten" FontFamily="OpenSansSemibold" />
+                         <Image Source="{Binding PreviewPage}" HeightRequest="230" Aspect="AspectFit"
+                                SemanticProperties.Description="Volledige pagina bij de bronwaarden" />
+                         <Label Text="{Binding Evidence}" />
+                         <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
+                                IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
+                     </VerticalStackLayout>
+                 </ScrollView>
+                 <FlexLayout Grid.Row="1" Wrap="Wrap">
+                     <Button Text="Selectie sluiten" Command="{Binding ToggleChartSourcesCommand}" Margin="0,0,8,4" />
+                     <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}"
+                             IsVisible="{Binding RequiresChartReview}" Margin="0,0,8,4" />
+                 </FlexLayout>
+             </Grid>
+             <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}"
+                         WidthRequest="{OnPlatform Android=-1, Default=340}" IsVisible="{Binding Editing}">
                 <VerticalStackLayout Spacing="12">
                     <Label Text="Document bewerken" Style="{StaticResource Heading}" FontSize="24" />
                     <Entry Text="{Binding EditTitle}" SemanticProperties.Description="Documenttitel" />
@@ -144,14 +184,18 @@
                     <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Actions}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:EditableAction">
-                                <Grid ColumnDefinitions="3*,2*,2*,Auto" ColumnSpacing="8">
-                                    <Entry Text="{Binding Text}" Placeholder="Actie" />
-                                    <Entry Grid.Column="1" Text="{Binding Owner}" Placeholder="Verantwoordelijke" />
-                                    <Entry Grid.Column="2" Text="{Binding Deadline}" Placeholder="Deadline" />
-                                    <Button Grid.Column="3" Text="Verwijderen"
+                                 <Grid ColumnDefinitions="{OnPlatform Android='*', Default='3*,2*,2*,Auto'}"
+                                       RowDefinitions="{OnPlatform Android='Auto,Auto,Auto,Auto', Default='Auto'}" ColumnSpacing="8">
+                                     <Entry Text="{Binding Text}" Placeholder="Actie" />
+                                     <Entry Grid.Row="{OnPlatform Android=1, Default=0}" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                            Text="{Binding Owner}" Placeholder="Verantwoordelijke" />
+                                     <Entry Grid.Row="{OnPlatform Android=2, Default=0}" Grid.Column="{OnPlatform Android=0, Default=2}"
+                                            Text="{Binding Deadline}" Placeholder="Deadline" />
+                                     <Button Grid.Row="{OnPlatform Android=3, Default=0}" Grid.Column="{OnPlatform Android=0, Default=3}"
+                                             Text="Verwijderen"
                                             Command="{Binding RemoveActionCommand, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}"
                                             CommandParameter="{Binding .}" />
-                                </Grid>
+                                 </Grid>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
@@ -186,9 +230,14 @@
                     <FlexLayout Wrap="Wrap">
                         <Button Text="Word openen" Command="{Binding OpenWordCommand}" Margin="0,0,8,4" />
                         <Button Text="PDF openen" Command="{Binding OpenPdfCommand}" Margin="0,0,8,4" />
-                        <Button Text="Map openen" Command="{Binding OpenExportFolderCommand}" />
+                        <Button Text="Map openen" Command="{Binding OpenExportFolderCommand}"
+                                IsVisible="{OnPlatform Android=False, Default=True}" />
+                        <Button Text="Word delen" Command="{Binding ShareWordCommand}" Margin="0,0,8,4"
+                                IsVisible="{OnPlatform Android=True, Default=False}" />
+                        <Button Text="PDF delen" Command="{Binding SharePdfCommand}"
+                                IsVisible="{OnPlatform Android=True, Default=False}" />
                     </FlexLayout>
-                </VerticalStackLayout>
+                 </VerticalStackLayout>
             </ScrollView>
         </Grid>
     </Grid>

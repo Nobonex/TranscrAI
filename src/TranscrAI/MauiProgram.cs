@@ -18,8 +18,15 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton<ThemePreferences>();
+#if ANDROID
+        builder.Services.AddSingleton<IAudioDevices, AndroidAudioDevices>();
+        builder.Services.AddSingleton<IAudioCapture, AndroidAudioCapture>();
+#else
         builder.Services.AddSingleton<WindowsAudioDevices>();
         builder.Services.AddSingleton<WindowsAudioCapture>();
+        builder.Services.AddSingleton<IAudioDevices>(services => services.GetRequiredService<WindowsAudioDevices>());
+        builder.Services.AddSingleton<IAudioCapture>(services => services.GetRequiredService<WindowsAudioCapture>());
+#endif
         builder.Services.AddSingleton<LocalRecordings>();
         builder.Services.AddSingleton(new HttpClient());
         builder.Services.AddSingleton<LocalSpeechModel>();

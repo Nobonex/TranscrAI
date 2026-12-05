@@ -1,6 +1,6 @@
 # TranscrAI
 
-Windows 11-app voor lokale live transcriptie en het maken van documenten uit een transcript. De [MVP-scope](docs/mvp.md) en het [goedgekeurde Leesblad-ontwerp](design/transcrai-leesblad.figcraft) staan in deze repo.
+App voor Windows 11 en Android voor lokale live transcriptie en het maken van documenten uit een transcript. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
 
 ## Bouwen op Windows
 
@@ -8,7 +8,7 @@ Vereist .NET 11 SDK en de `maui-windows`-workload. Gebruik voor een geïnstallee
 
 ```powershell
 dotnet workload install maui-windows
-dotnet build TranscrAI.slnx
+dotnet build src/TranscrAI/TranscrAI.csproj -p:TargetFrameworks=net11.0-windows10.0.22621.0
 ```
 
 Is de SDK projectlokaal in `.dotnet` geïnstalleerd, gebruik dan `.\.dotnet\dotnet.exe` in beide opdrachten, zodat de workload bij dezelfde SDK terechtkomt.
@@ -21,14 +21,14 @@ Sluit de oplossing als die al open is en start vanaf de repomap:
 .\Open-TranscrAI.ps1
 ```
 
-Visual Studio kan via `global.json` de lokale SDK vinden, maar zonder deze startmethode de MAUI-workload in de systeeminstallatie zoeken. Daardoor blijft `MauiVersion` leeg en meldt NuGet `NU1015` voor `Microsoft.Maui.Controls`. Het script wijst alleen het nieuwe Visual Studio-proces naar de projectlokale SDK en workload.
+Visual Studio kan via `global.json` de lokale SDK vinden, maar zonder deze startmethode de MAUI-workload in de systeeminstallatie zoeken. Daardoor blijft `MauiVersion` leeg en meldt NuGet `NU1015` voor `Microsoft.Maui.Controls`. Het script wijst alleen het nieuwe Visual Studio-proces naar de projectlokale SDK en workload. Installeer voor de volledige oplossing zowel `maui-windows` als `maui-android`.
 
 ## Lokaal uitvoeren
 
 Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
 
 ```powershell
-dotnet publish src/TranscrAI/TranscrAI.csproj -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
+dotnet publish src/TranscrAI/TranscrAI.csproj -f net11.0-windows10.0.22621.0 -p:TargetFrameworks=net11.0-windows10.0.22621.0 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
 ```
 
 Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Installeer bij het eerste gebruik **Whisper Small Q5_1** (circa 190 MB) via **Instellingen** of **Nieuwe opname**. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account.
@@ -38,3 +38,23 @@ Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Installeer bij het e
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
 Zie [MVP-acceptatie](docs/mvp.md) voor uitgevoerde proeven en de nog openstaande live validatie.
+
+## Android bouwen en installeren
+
+Vereist de .NET 11 SDK, de `maui-android`-workload naast de Windows-workload, Android SDK 37 en JDK 21. De app ondersteunt Android 10 en nieuwer op ARM64 en x64.
+
+```powershell
+dotnet workload install maui-android
+dotnet build src/TranscrAI/TranscrAI.csproj -f net11.0-android -p:RuntimeIdentifier=android-arm64
+```
+
+Voor een x64-emulator gebruik je `-p:RuntimeIdentifier=android-x64`. De ontwikkel-APK (`com.nobonex.transcrai-Signed.apk`) staat onder `src/TranscrAI/bin/Debug/net11.0-android/<runtime>/`. Installeer die op een testtoestel met `adb install -r <pad-naar-apk>`.
+Als de SDK of JDK niet automatisch wordt gevonden, geef de paden mee via `-p:AndroidSdkDirectory="…"`, respectievelijk `-p:JavaSdkDirectory="…"`.
+
+Met `-c Release -p:AndroidPackageFormats=apk` en zonder `RuntimeIdentifier` bouw je één test-APK voor beide architecturen. Die staat onder `src/TranscrAI/bin/Release/net11.0-android/`. Deze lokaal ondertekende testbuild is bedoeld voor installatie buiten de Play Store.
+
+- Installeer bij het eerste gebruik het lokale model (circa 190 MB). **Microfoon** staat standaard aan; **App-audio** vereist extra toestemming en werkt alleen voor geschikte afspeelbare media. Systeemgeluid en telefoongesprekken zijn geen beschikbare Android-bronnen.
+- De navigatie onderaan brengt je terug naar dezelfde lopende of gepauzeerde sessie. Een Android-voorgrondservice houdt de actieve opname bij als je van app wisselt.
+- Controleer de tekst vóór generatie en het volledige concept vóór export. Android opent zijn eigen bestandskiezer voor Word en PDF; na deeluitval blijven alleen mislukte formaten aangevinkt.
+
+Zie [Android-acceptatie](docs/android-acceptatie.md) voor de uitgevoerde proeven en de nog openstaande toestel- en OpenAI-validatie.

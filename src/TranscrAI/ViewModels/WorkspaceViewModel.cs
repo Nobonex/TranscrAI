@@ -14,7 +14,7 @@ public partial class WorkspaceViewModel(
     public OpenAiSettingsViewModel Connections => Detail.Documents.Settings;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings), nameof(ShowsDetail), nameof(SessionsSelected))]
+    [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings), nameof(ShowsDetail), nameof(SessionsSelected), nameof(ShowsRecordingShortcut))]
     public partial WorkspaceSection Section { get; set; }
 
     public bool ShowsSessions => Section == WorkspaceSection.Sessions;
@@ -22,6 +22,9 @@ public partial class WorkspaceViewModel(
     public bool ShowsSettings => Section == WorkspaceSection.Settings;
     public bool ShowsDetail => Section == WorkspaceSection.SessionDetail;
     public bool SessionsSelected => ShowsSessions || ShowsDetail;
+    public bool ShowsRecordingShortcut => !ShowsRecording && Capture.HasOpenRecording;
+
+    internal void RefreshRecordingShortcut() => OnPropertyChanged(nameof(ShowsRecordingShortcut));
 
     public string[] Themes { get; } = ["Systeem", "Licht", "Donker"];
 
