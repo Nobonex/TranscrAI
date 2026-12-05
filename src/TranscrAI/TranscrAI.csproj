@@ -35,4 +35,8 @@
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
 		<PackageReference Include="System.Drawing.Common" Version="11.0.0" />
 	</ItemGroup>
+	<Target Name="RequireMauiWorkload" BeforeTargets="CollectPackageReferences;PrepareForBuild"
+	        Condition="'$(MauiVersion)' == '' and '$(DesignTimeBuild)' != 'true'">
+		<Error Text="De .NET 11 MAUI-workload is niet gevonden. Open de oplossing met Open-TranscrAI.ps1 bij een projectlokale SDK, of installeer maui-windows bij de gekozen SDK. Zie README.md." />
+	</Target>
 </Project>

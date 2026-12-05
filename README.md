@@ -13,6 +13,16 @@ dotnet build TranscrAI.slnx
 
 Is de SDK projectlokaal in `.dotnet` geïnstalleerd, gebruik dan `.\.dotnet\dotnet.exe` in beide opdrachten, zodat de workload bij dezelfde SDK terechtkomt.
 
+### Openen in Visual Studio met een projectlokale SDK
+
+Sluit de oplossing als die al open is en start vanaf de repomap:
+
+```powershell
+.\Open-TranscrAI.ps1
+```
+
+Visual Studio kan via `global.json` de lokale SDK vinden, maar zonder deze startmethode de MAUI-workload in de systeeminstallatie zoeken. Daardoor blijft `MauiVersion` leeg en meldt NuGet `NU1015` voor `Microsoft.Maui.Controls`. Het script wijst alleen het nieuwe Visual Studio-proces naar de projectlokale SDK en workload.
+
 ## Lokaal uitvoeren
 
 Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
