@@ -12,7 +12,11 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
 {
     private readonly SemaphoreSlim _processing = new(1, 1);
     private WhisperFactory? _factory;
-    private const int WindowSeconds = 6;
+    private const int SampleRate = 16_000;
+    private const int MinimumSeconds = 2;
+    private const int TargetSeconds = 6;
+    private const int MaximumSeconds = 7;
+    private const float SilenceLevel = .003f;
 
     public Task ReadAvailableAsync(string language, IReadOnlyList<TranscriptTrack> tracks,
         Dictionary<string, long> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
@@ -47,28 +51,39 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                     var format = reader.WaveFormat;
                     var start = positions.GetValueOrDefault(track.File);
                     reader.Position = start;
-                    var window = format.AverageBytesPerSecond * WindowSeconds;
-                    var buffer = new byte[window];
-                    while (reader.Length - reader.Position >= window || (track.Complete && reader.Position < reader.Length))
+                    var minimum = format.AverageBytesPerSecond * MinimumSeconds;
+                    var buffer = new byte[format.AverageBytesPerSecond * MaximumSeconds];
+                    while (reader.Length - reader.Position >= minimum || (track.Complete && reader.Position < reader.Length))
                     {
+                        var position = reader.Position;
                         var offset = track.Offset + TimeSpan.FromSeconds((double)reader.Position / format.AverageBytesPerSecond);
-                        var count = reader.Read(buffer, 0, (int)Math.Min(window, reader.Length - reader.Position));
+                        var count = reader.Read(buffer, 0, (int)Math.Min(buffer.Length, reader.Length - reader.Position));
                         if (count == 0)
                             break;
 
                         var samples = ToMono16k(buffer.AsSpan(0, count), format);
-                        if (samples.Length >= 1600 && samples.Any(sample => Math.Abs(sample) > .003f))
+                        var cut = ChooseCut(samples, track.Complete && reader.Position == reader.Length);
+                        if (cut == 0)
+                            break;
+
+                        var speechEnd = LastSpeechSample(samples.AsSpan(0, cut));
+                        // Keep a short tail so quiet endings are decoded in context.
+                        var speechLength = Math.Min(cut, speechEnd + SampleRate / 5);
+                        if (speechEnd > 0 && speechLength >= SampleRate / 10)
                         {
                             var segments = new List<TranscriptSegment>();
-                            await foreach (var segment in processor.ProcessAsync(samples, cancellationToken))
+                            await foreach (var segment in processor.ProcessAsync(samples.AsMemory(0, speechLength), cancellationToken))
                             {
                                 var text = segment.Text.Trim();
-                                if (text.Length > 0)
+                                if (IsSpeech(text))
                                     segments.Add(new TranscriptSegment(offset + segment.Start, track.Source, text));
                             }
                             foreach (var segment in segments)
                                 publish(segment);
                         }
+                        var consumed = cut == samples.Length ? count :
+                            (int)((long)cut * format.SampleRate / SampleRate) * format.BlockAlign;
+                        reader.Position = position + consumed;
                         positions[track.File] = reader.Position;
                     }
                 }
@@ -82,16 +97,64 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
         _processing.Dispose();
     }
 
+    private static int ChooseCut(ReadOnlySpan<float> samples, bool lastWindow)
+    {
+        if (lastWindow)
+            return samples.Length;
+
+        const int halfPause = SampleRate / 20;
+        const int step = SampleRate / 50;
+        const int target = TargetSeconds * SampleRate;
+        const int maximumDistance = SampleRate * 3 / 2;
+        if (samples.Length < target)
+        {
+            // An utterance followed by a pause can be published without waiting for a full window.
+            return samples.Length - LastSpeechSample(samples) >= SampleRate ? samples.Length : 0;
+        }
+        for (var distance = 0; distance <= maximumDistance; distance += step)
+        {
+            if (IsQuietAt(samples, target - distance, halfPause))
+                return target - distance;
+            if (distance > 0 && IsQuietAt(samples, target + distance, halfPause))
+                return target + distance;
+        }
+
+        // Prefer a natural pause. For continuous speech, cap how long live text waits.
+        return samples.Length >= MaximumSeconds * SampleRate ? samples.Length : 0;
+    }
+
+    private static int LastSpeechSample(ReadOnlySpan<float> samples)
+    {
+        var end = samples.Length;
+        while (end > 0 && Math.Abs(samples[end - 1]) <= SilenceLevel)
+            end--;
+        return end;
+    }
+
+    private static bool IsQuietAt(ReadOnlySpan<float> samples, int center, int halfPause)
+    {
+        if (center + halfPause > samples.Length)
+            return false;
+        foreach (var sample in samples[(center - halfPause)..(center + halfPause)])
+            if (Math.Abs(sample) > SilenceLevel)
+                return false;
+        return true;
+    }
+
+    private static bool IsSpeech(string text) => text.Length > 0 &&
+        !(text[0] == '[' && text[^1] == ']' || text[0] == '*' && text[^1] == '*' ||
+          text[0] == '(' && text[^1] == ')');
+
     private static float[] ToMono16k(ReadOnlySpan<byte> audio, WaveFormat format)
     {
         var encoding = format is WaveFormatExtensible extended ? extended.ToStandardWaveFormat().Encoding : format.Encoding;
         var frames = audio.Length / format.BlockAlign;
-        var output = new float[(int)((long)frames * 16000 / format.SampleRate)];
+        var output = new float[(int)((long)frames * SampleRate / format.SampleRate)];
         var width = format.BitsPerSample / 8;
         for (var index = 0; index < output.Length; index++)
         {
-            var start = index * (long)format.SampleRate / 16000;
-            var end = Math.Max(start + 1, (index + 1L) * format.SampleRate / 16000);
+            var start = index * (long)format.SampleRate / SampleRate;
+            var end = Math.Max(start + 1, (index + 1L) * format.SampleRate / SampleRate);
             double sum = 0;
             for (var frame = start; frame < end; frame++)
             {

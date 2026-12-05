@@ -251,7 +251,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         Duration = TotalDuration() + interval.Elapsed;
         if (!_transcribing.IsCompleted && Stopwatch.GetElapsedTime(_lastCheck) >= TimeSpan.FromSeconds(8))
             TranscriptStatus = "Transcriptie loopt achter; de opname gaat door.";
-        if (_transcribing.IsCompleted && Stopwatch.GetElapsedTime(_lastCheck) >= TimeSpan.FromSeconds(2))
+        if (_transcribing.IsCompleted && Stopwatch.GetElapsedTime(_lastCheck) >= TimeSpan.FromSeconds(1))
         {
             _lastCheck = Stopwatch.GetTimestamp();
             _transcribing = TranscribeAsync(interval);

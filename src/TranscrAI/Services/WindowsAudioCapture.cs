@@ -93,7 +93,7 @@ public sealed class CaptureInterval
                     current = track.Source;
                     Volatile.Write(ref _levels[index], track.Read(start, elapsed));
                     if (elapsed >= nextFlush)
-                        track.CheckAndFlush();
+                        track.CheckAndFlush(elapsed);
                 }
 
                 if (elapsed >= nextFlush)
@@ -102,10 +102,12 @@ public sealed class CaptureInterval
                 _stop.Token.WaitHandle.WaitOne(15);
             }
 
+            var end = Stopwatch.GetElapsedTime(start);
             foreach (var track in tracks)
             {
                 current = track.Source;
-                track.Read(start, Stopwatch.GetElapsedTime(start));
+                track.Read(start, end);
+                track.PadLoopbackTo(end);
             }
         }
         catch (Exception ex) when (IsCaptureError(ex))
@@ -169,6 +171,8 @@ internal sealed class WasapiTrack(
     private byte[] _buffer = new byte[client.BufferSize * format.BlockAlign];
     private long _frames;
     private long _receivedFrames;
+    private TimeSpan _lastPacketAt;
+    private static readonly TimeSpan LoopbackBuffer = TimeSpan.FromMilliseconds(250);
 
     public RecordingSource Source { get; } = source;
     public CapturedTrack Result => new(Source.Label, Source.Device.Name, file, _receivedFrames, format.SampleRate);
@@ -247,17 +251,29 @@ internal sealed class WasapiTrack(
                 }
             }
             _receivedFrames += frames;
+            _lastPacketAt = elapsed;
         }
 
         return peak;
     }
 
-    public void CheckAndFlush()
+    public void CheckAndFlush(TimeSpan elapsed)
     {
         if (device.State != DeviceState.Active)
             throw new InvalidOperationException("The selected endpoint disconnected.");
 
+        if (elapsed - _lastPacketAt > LoopbackBuffer)
+            PadLoopbackTo(elapsed - LoopbackBuffer);
         writer?.Flush();
+    }
+
+    public void PadLoopbackTo(TimeSpan elapsed)
+    {
+        if (writer is null || !Source.IsSystemAudio)
+            return;
+        var missing = (long)(elapsed.TotalSeconds * format.SampleRate) - _frames;
+        if (missing > 0)
+            WriteSilence(missing);
     }
 
     public void Dispose()
