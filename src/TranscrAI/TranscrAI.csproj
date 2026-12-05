@@ -29,6 +29,7 @@
 		<MauiImage Include="Resources\Images\*.svg" />
 		<MauiFont Include="Resources\Fonts\*.ttf" />
 		<MauiAsset Include="Resources\Raw\Caladea-OFL.txt" LogicalName="Caladea-OFL.txt" />
+		<MauiAsset Include="Resources\Raw\OpenSans-Apache-2.0.txt" LogicalName="OpenSans-Apache-2.0.txt" />
 		<MauiAsset Include="Resources\Fonts\Caladea-*.ttf" LogicalName="%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	</ItemGroup>
 	<ItemGroup>

@@ -104,11 +104,11 @@ Andere fouten hebben eigen flowstarts; geen kunstmatige knoppen “simuleer fout
 ## Verificatie en reproductie
 
 - `screens.manifest.json` koppelt schermnamen aan frame-ID's en renders in `screens/`.
-- `verification.json` bevat de geometrie-, font- en prototypecontroles en de contactbladen voor visuele review.
+- Het lokale `verification.json` bevat de geometrie-, font- en prototypecontroles en de paden naar de contactbladen voor visuele review.
 - Toegankelijkheidsaudit wordt per scherm uitgevoerd om de interne tekstmeetlimiet van één grote documentaudit te vermijden.
 - De audit kan een expliciet scrolvlak als afsnijden melden. Dat wordt alleen als bedoeld scrollen aangemerkt wanneer de native documentdata daadwerkelijk `overflow: vertical` bevat.
 - `python design/build_pages.py` breidt de goedgekeurde ankerbasis uit. Een hashcontrole weigert onbekende handmatige wijzigingen te overschrijven; de vorige inhoud wordt buiten de repo veiliggesteld.
-- De ankerbasis kan uit `leesblad.commands.json` worden gereconstrueerd wanneer de tijdelijke werkkopie niet meer bestaat.
+- Bij een schone checkout reconstrueert het script de ankerbasis uit `leesblad.commands.json` en bewaart die lokaal in `.screens-anchor.figcraft`. De tijdelijke back-up en gegenereerde logbestanden horen niet in Git.
 - `python design/review_pages.py` controleert de uitvoer. De contactbladen gebruiken Windows System.Drawing; geen extra Python-packages nodig.
 
 ## Onafhankelijke review

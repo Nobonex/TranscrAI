@@ -1,5 +1,4 @@
 {
-  "baseline": "C:\\Users\\Jelle Dimmendaal\\AppData\\Local\\Temp\\opencode\\transcrai-design-s8503gja\\anchor.figcraft",
   "output_sha256": "b478848b20a4e0035eed31a5843f04be8bf316f3fcb68fed66e7879d9b056227",
   "frames": [
     {
@@ -2223,6 +2222,5 @@
       "preview": "screens/document-chatgpt-compact-dark.png"
     }
   ],
-  "prototype_links": 3100,
-  "backup": "C:\\Users\\Jelle Dimmendaal\\AppData\\Local\\Temp\\opencode\\transcrai-design-t40chbxv\\before.figcraft"
+  "prototype_links": 3100
 }

@@ -109,7 +109,7 @@ def main():
                  transition={"type": "instant"})
         base.cmd("node.get", id=frames[mode])
         base.cmd("file.export", ids=[frames[mode]], format="png", scale=1,
-                 path=str(ROOT / f"leesblad-{mode.lower()}.png"))
+                 path=f"leesblad-{mode.lower()}.png")
     base.cmd("proto.flow.add", start=frames["Light"], name="Leesblad — thema's")
     base.cmd("page.setOpening", id=page)
     base.cmd("page.setBackground", color="#777078")
@@ -121,7 +121,7 @@ def main():
     result = subprocess.run(
         [str(base.CLI), "run", str(script), "--no-system-fonts",
          "--out", str(TARGET), "--strict"],
-        capture_output=True, text=True, encoding="utf-8"
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8"
     )
     (ROOT / "leesblad.results.jsonl").write_text(result.stdout, encoding="utf-8")
     if result.stderr:

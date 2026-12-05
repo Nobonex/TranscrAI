@@ -1289,30 +1289,29 @@ def main():
     b.TOKENS["C"] = {name:"color/"+name for name in b.PALETTES["C"]}
     PREVIEWS.mkdir(exist_ok=True)
     temp_root = Path(os.environ["LOCALAPPDATA"]) / "Temp" / "opencode"
+    temp_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="transcrai-design-", dir=temp_root))
     old = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
     current_hash = sha(TARGET)
     if old and current_hash != old["output_sha256"]:
         raise SystemExit("Het ontwerp is buiten dit script gewijzigd; niet overschreven.")
-    baseline = Path(old["baseline"]) if old else work / "anchor.figcraft"
-    if not baseline.exists():
+    baseline_cache = ROOT / ".screens-anchor.figcraft"
+    baseline = baseline_cache if old and baseline_cache.is_file() else work / "anchor.figcraft"
+    if baseline != baseline_cache:
         if old:
             # Reconstruct the approved anchor after a clone or temporary-file cleanup.
-            baseline = work / "anchor.figcraft"
             anchor_commands = json.loads((ROOT / "leesblad.commands.json").read_text(encoding="utf-8"))
-            for entry in anchor_commands:
-                if entry["command"] == "file.export":
-                    entry["params"]["path"] = str(work / Path(entry["params"]["path"]).name)
             anchor_script = work / "anchor.commands.json"
             anchor_script.write_text(json.dumps(anchor_commands, ensure_ascii=False), encoding="utf-8")
             anchor_run = subprocess.run(
                 [str(b.CLI), "run", str(anchor_script), "--out", str(baseline),
-                 "--strict", "--no-system-fonts"], capture_output=True, text=True, encoding="utf-8")
+                 "--strict", "--no-system-fonts"], cwd=work, capture_output=True, text=True, encoding="utf-8")
             if anchor_run.returncode:
                 raise SystemExit(anchor_run.stderr or anchor_run.stdout)
         else:
             shutil.copy2(TARGET, baseline)
-    shutil.copy2(TARGET, work / "before.figcraft")
+    backup = work / "before.figcraft"
+    shutil.copy2(TARGET, backup)
     command("page.rename", id=2, name="Archief — stijlstudie C")
     make_components()
     PAGES = {}
@@ -1379,19 +1378,21 @@ def main():
         raise SystemExit(run.returncode or 1)
     if sha(TARGET) != current_hash:
         raise SystemExit("Het oorspronkelijke ontwerp is intussen gewijzigd; uitvoer alleen in "+str(output))
+    if baseline != baseline_cache:
+        shutil.copy2(baseline, baseline_cache)
     shutil.copy2(output, TARGET)
     manifest = {
-        "baseline": str(baseline), "output_sha256": sha(TARGET),
+        "output_sha256": sha(TARGET),
         "frames": [{
             "theme": mode, "screen": key,
             "id": results[root["$step"]]["result"]["id"],
             "preview": f"screens/{key}-{mode.lower()}.png",
         } for (mode, key), root in FRAMES.items()],
         "prototype_links": len(LINKS),
-        "backup": str(work / "before.figcraft"),
     }
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{len(FRAMES)} screens; {len(LINKS)} links. Saved {TARGET}")
+    print(f"Back-up: {backup}")
 
 
 if __name__ == "__main__":

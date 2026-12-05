@@ -4,6 +4,31 @@ __pycache__/
 bin/
 obj/
 .vs/
+*.user
+
+# Lokale configuratie, ondertekening en release-uitvoer
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p8
+*.pk8
+*.pfx
+*.p12
+*.snk
+*.jks
+*.keystore
+*.binlog
+*.har
+*.apk
+*.aab
+/artifacts/
+/Releases/
+
+# Gegenereerde FigCraft-uitvoer en lokale werkkopie
+/design/.screens-anchor.figcraft
+/design/directions.commands.json
 /design/screens.commands.json
-/design/screens.results.jsonl
+/design/*.results.jsonl
 /design/verification.json
