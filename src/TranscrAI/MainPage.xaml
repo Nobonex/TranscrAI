@@ -62,14 +62,55 @@
         </VerticalStackLayout>
 
         <Grid Grid.Row="2" Grid.Column="2" Padding="56,32,56,32">
-            <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsSessions}">
-                <VerticalStackLayout Spacing="24">
-                    <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Nog geen sessies" Style="{StaticResource MutedLabel}" />
-                </VerticalStackLayout>
-                <Button Grid.Row="1" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
-                        HorizontalOptions="End" Command="{Binding NavigateCommand}"
-                        CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding ShowsSessions}">
+                <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <SearchBar Text="{Binding Sessions.Search}" Placeholder="Zoek op titel"
+                               SemanticProperties.Description="Zoek op titel" />
+                    <Button Grid.Column="1" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+                </Grid>
+                <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*"
+                      BindingContext="{Binding Sessions, x:DataType=vm:WorkspaceViewModel}"
+                      x:DataType="vm:SessionsViewModel">
+                    <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}"
+                           Margin="0,0,0,12" />
+                    <Grid Grid.Row="1" ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
+                          Padding="8,4" IsVisible="{Binding HasResults}">
+                        <Label Text="Opname" Style="{StaticResource MutedLabel}" FontSize="14" />
+                        <Label Grid.Column="1" Text="Datum" Style="{StaticResource MutedLabel}" FontSize="14" />
+                        <Label Grid.Column="2" Text="Duur" Style="{StaticResource MutedLabel}" FontSize="14" />
+                        <Label Grid.Column="3" Text="Status" Style="{StaticResource MutedLabel}" FontSize="14" />
+                    </Grid>
+                    <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleSessions}"
+                                    ItemSizingStrategy="MeasureFirstItem" EmptyView="{Binding EmptyText}">
+                        <CollectionView.EmptyViewTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Label Text="{Binding .}" Style="{StaticResource MutedLabel}" Margin="8,12,0,0" />
+                            </DataTemplate>
+                        </CollectionView.EmptyViewTemplate>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SavedSessionRow">
+                                <Grid ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
+                                      Padding="8,0" HeightRequest="52">
+                                    <Label Text="{Binding Title}" FontFamily="OpenSansSemibold"
+                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{Binding Date}" FontSize="14"
+                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    <Label Grid.Column="2" Text="{Binding Duration}" FontSize="14" VerticalOptions="Center" />
+                                    <Label Grid.Column="3" Text="{Binding Status}" FontSize="14"
+                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    <Button Grid.Column="4" Text="Map openen" Style="{StaticResource MenuButton}"
+                                            FontSize="14"
+                                            SemanticProperties.Description="{Binding Title, StringFormat='Open opnamemap: {0}'}"
+                                            Command="{Binding OpenFolderCommand, Source={RelativeSource AncestorType={x:Type vm:SessionsViewModel}}, x:DataType=vm:SessionsViewModel}"
+                                            CommandParameter="{Binding .}" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
             </Grid>
             <Grid IsVisible="{Binding ShowsRecording}">
                 <Grid BindingContext="{Binding Capture, x:DataType=vm:WorkspaceViewModel}"

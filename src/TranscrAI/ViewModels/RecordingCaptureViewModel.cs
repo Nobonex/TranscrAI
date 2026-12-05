@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TranscrAI.Services;
@@ -10,6 +8,7 @@ namespace TranscrAI.ViewModels;
 public partial class RecordingCaptureViewModel : ObservableObject
 {
     private readonly WindowsAudioCapture _capture;
+    private readonly LocalRecordings _recordings;
     private readonly List<CaptureResult> _intervals = [];
     private CaptureInterval? _interval;
     private IDispatcherTimer? _timer;
@@ -19,9 +18,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private string? _language;
     private bool _canOpenFolder;
 
-    public RecordingCaptureViewModel(WindowsAudioCapture capture, RecordingSetupViewModel setup)
+    public RecordingCaptureViewModel(WindowsAudioCapture capture, LocalRecordings recordings,
+        RecordingSetupViewModel setup)
     {
         _capture = capture;
+        _recordings = recordings;
         Setup = setup;
         Setup.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
         Setup.RefreshDevicesCommand.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
@@ -115,7 +116,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             SessionTitle = string.IsNullOrWhiteSpace(Setup.Title) ? "Naamloze opname" : Setup.Title.Trim();
             _createdAt = DateTimeOffset.Now;
             _sessionStart = Stopwatch.GetTimestamp();
-            Folder = Setup.KeepAudio ? Path.Combine(FileSystem.AppDataDirectory, "Opnames", Guid.NewGuid().ToString("N")) : null;
+            Folder = Setup.KeepAudio ? _recordings.NewFolder() : null;
             _canOpenFolder = false;
             OpenFolderCommand.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(ShowsFolderAction));
@@ -164,19 +165,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanOpenFolder))]
     private async Task OpenFolderAsync()
     {
-        if (Folder is null)
-            return;
-
-        try
-        {
-            var folder = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(Folder);
-            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
-                Message = "De opnamemap kon niet worden geopend.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
-        {
+        if (Folder is not null && !await _recordings.OpenFolderAsync(Folder))
             Message = "De opnamemap kon niet worden geopend.";
-        }
     }
 
     // Called after the close confirmation; transport remains disabled while writers close.
@@ -292,19 +282,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
 
         try
         {
-            var manifest = new
-            {
-                Title = SessionTitle,
-                Language = _language,
-                CreatedAt = _createdAt,
-                Finished = Phase == RecordingPhase.Finished,
-                Intervals = _intervals
-            };
-            var path = Path.Combine(Folder, "opname.json");
-            var pending = path + ".tmp";
-            await using (var stream = File.Create(pending))
-                await JsonSerializer.SerializeAsync(stream, manifest);
-            File.Move(pending, path, overwrite: true);
+            var manifest = new RecordingManifest(SessionTitle!, _language!, _createdAt,
+                Phase == RecordingPhase.Finished, _intervals.ToArray());
+            await _recordings.SaveAsync(Folder, manifest);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

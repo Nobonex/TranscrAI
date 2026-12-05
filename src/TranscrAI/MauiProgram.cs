@@ -20,6 +20,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ThemePreferences>();
         builder.Services.AddSingleton<WindowsAudioDevices>();
         builder.Services.AddSingleton<WindowsAudioCapture>();
+        builder.Services.AddSingleton<LocalRecordings>();
+        builder.Services.AddTransient<SessionsViewModel>();
         builder.Services.AddTransient<RecordingSetupViewModel>();
         builder.Services.AddTransient<RecordingCaptureViewModel>();
         builder.Services.AddTransient<WorkspaceViewModel>();

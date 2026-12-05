@@ -12,4 +12,11 @@ public partial class MainPage : ContentPage
         ViewModel = viewModel;
         BindingContext = viewModel;
     }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (ViewModel.ShowsSessions)
+            await ViewModel.ReloadSessionsAsync();
+    }
 }

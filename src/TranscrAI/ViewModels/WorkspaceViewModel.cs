@@ -5,9 +5,10 @@ using TranscrAI.Services;
 namespace TranscrAI.ViewModels;
 
 public partial class WorkspaceViewModel(
-    ThemePreferences theme, RecordingCaptureViewModel capture) : ObservableObject
+    ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions) : ObservableObject
 {
     public RecordingCaptureViewModel Capture { get; } = capture;
+    public SessionsViewModel Sessions { get; } = sessions;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings))]
@@ -46,6 +47,9 @@ public partial class WorkspaceViewModel(
     private async Task NavigateAsync(WorkspaceSection section)
     {
         Section = section;
+        if (section == WorkspaceSection.Sessions)
+            await ReloadSessionsAsync();
+
         if (section != WorkspaceSection.Recording)
             return;
 
@@ -54,6 +58,14 @@ public partial class WorkspaceViewModel(
 
         if (Capture.ShowsSetup && Capture.Setup.RefreshDevicesCommand.CanExecute(null))
             await Capture.Setup.RefreshDevicesCommand.ExecuteAsync(null);
+    }
+
+    public Task ReloadSessionsAsync()
+    {
+        var activeFolder = Capture.HasOpenRecording ? Capture.Folder : null;
+        return Sessions.ReloadCommand.CanExecute(activeFolder)
+            ? Sessions.ReloadCommand.ExecuteAsync(activeFolder)
+            : Task.CompletedTask;
     }
 
     [RelayCommand]
