@@ -231,6 +231,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
             ValidIssuer = Issuer,
             ValidAudience = clientId,
             IssuerSigningKeys = keys.GetSigningKeys(),
+            ValidAlgorithms = new[] { SecurityAlgorithms.RsaSha256 },
             ValidateIssuerSigningKey = true,
             RequireSignedTokens = true,
             RequireExpirationTime = true,

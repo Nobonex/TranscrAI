@@ -26,8 +26,14 @@ public static class MauiProgram
         builder.Services.AddSingleton<LocalTranscription>();
         builder.Services.AddTransient<SpeechModelViewModel>();
         builder.Services.AddSingleton(SecureStorage.Default);
-        builder.Services.AddSingleton<OpenAiConnections>();
-        builder.Services.AddSingleton<DocumentWorkflow>();
+        builder.Services.AddKeyedSingleton("OpenAI", (_, _) => new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        }));
+        builder.Services.AddSingleton(services => new OpenAiConnections(
+            services.GetRequiredKeyedService<HttpClient>("OpenAI"), services.GetRequiredService<ISecureStorage>()));
+        builder.Services.AddSingleton(services => new DocumentWorkflow(
+            services.GetRequiredKeyedService<HttpClient>("OpenAI"), services.GetRequiredService<OpenAiConnections>()));
         builder.Services.AddSingleton<DocumentExport>();
         builder.Services.AddTransient<OpenAiSettingsViewModel>();
         builder.Services.AddTransient<DocumentViewModel>();

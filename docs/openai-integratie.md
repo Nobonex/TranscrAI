@@ -2,7 +2,7 @@
 
 Onderzoek voor [issue #2](https://github.com/Nobonex/TranscrAI/issues/2), op basis van officiële documentatie geraadpleegd op 30 november 2026.
 
-**Status:** documentatieonderzoek uitgevoerd; geen authenticatieproef of modelaanroep uitgevoerd. De opdrachtgever heeft de verdeling tussen modelinhoud en lokale bestandsopbouw goedgekeurd. De integratie en librarykeuze zijn nog niet bewezen.
+**Status (5 december 2026):** beide routes zijn geïmplementeerd. Gesimuleerde Responses API-antwoorden zijn getest met de drie ingebouwde workflows en beide catalogusformaten. Interactieve aanmelding met een geschikt abonnement en modelaanroepen tegen OpenAI staan nog open.
 
 ## Conclusie
 
@@ -36,7 +36,7 @@ Beide routes blijven een MVP-eis. Als de abonnementsroute niet beschikbaar blijk
 
 De opdrachtgever heeft gekozen voor: **model levert inhoud, app maakt bestanden**. Het schermontwerp is goedgekeurd; de technische werking van beide koppelingen moet nog worden bewezen.
 
-Dit is een begrensde tekstgeneratietaak, geen algemene coding agent. Begin met `Microsoft.Extensions.AI` / `IChatClient` achter een geïnjecteerde documentservice; geen agentframework of shelltools voor deze MVP. De provideradapter verzorgt de verschillen tussen OAuth en API-sleutel. Compatibiliteit van de gekozen .NET-provider met OAuth, Responses en het abonnementspayload moet nog worden bewezen.
+Dit is een begrensde tekstgeneratietaak. De geïnjecteerde documentservice gebruikt `HttpClient` met het gedocumenteerde Responses-payload en verwerkt de server-sent events rechtstreeks. Zo blijft de compatibiliteit met beide betaalroutes expliciet; er is geen agentframework nodig.
 
 1. De gebruiker corrigeert het transcript en kiest workflow, uitvoertaal, koppeling en beschikbaar model. Het voorstel is een standaardtaal op basis van het transcript, met Nederlands/Engels als expliciete keuze.
 2. De app legt de gebruikte transcriptversie en workflowversie vast en toont welke tekst zal worden verstuurd. De gebruiker start de generatie bewust.
@@ -45,7 +45,7 @@ Dit is een begrensde tekstgeneratietaak, geen algemene coding agent. Begin met `
 5. De gebruiker controleert het concept. Cijfers voor grafieken zijn gekoppeld aan transcriptfragmenten; ontbrekende namen, datums of waarden worden niet verzonnen. Schema-validatie alleen bewijst geen feitelijke juistheid.
 6. De app rendert grafieken lokaal en maakt Word en PDF vanuit hetzelfde gecontroleerde documentmodel. Exact dezelfde paginering is geen eis; inhoud, waarden en grafieken moeten overeenkomen.
 
-Het model bepaalt dus inhoud en passende visualisaties; de app verzorgt de betrouwbare bestandsopbouw. Geen door het model aangeleverde Python, C#, scripts, macro's, HTML of shellcommando's uitvoeren. Bibliotheken voor grafiek-, DOCX- en PDF-uitvoer worden later op kwaliteit, Windows-ondersteuning en licentie getoetst.
+Het model bepaalt dus inhoud en passende visualisaties; de app verzorgt de bestandsopbouw. De app rendert grafieken lokaal en gebruikt Open XML SDK voor Word en MigraDoc/PDFsharp voor PDF. De afdrukweergave wordt geladen uit dezelfde PDF-renderer als de export.
 
 ## Beperkingen voor abonnementsgebruik
 
@@ -73,7 +73,7 @@ Het model bepaalt dus inhoud en passende visualisaties; de app verzorgt de betro
 - [ ] Vaststellen welke distributievorm en OpenAI-toelating voor TranscrAI gelden.
 - [ ] Browseraanmelding met eigen registratie, PKCE en gevalideerde tokens op Windows aantonen.
 - [ ] Een synthetisch transcript zonder persoonsgegevens via elke route tot `response.completed` verwerken en het documentconcept valideren.
-- [ ] Aantonen dat de .NET-provider geen verboden abonnementspayloadvelden verstuurt en de verschillende modelcatalogi correct afhandelt.
+- [x] Met gesimuleerde HTTP-antwoorden aantonen dat de .NET-client het overeengekomen abonnementspayload verstuurt en beide modelcatalogi afhandelt.
 - [ ] Refresh, uitloggen, ingetrokken toestemming, gebruikslimiet, geweigerde en afgebroken generatie testen zonder stille betaalroutewissel.
 - [ ] Beide routes laten werken zonder Codex/OpenCode-proces of eigen remote backend.
 

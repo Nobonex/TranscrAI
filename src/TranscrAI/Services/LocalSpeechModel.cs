@@ -25,7 +25,7 @@ public sealed class LocalSpeechModel(HttpClient http)
     public async Task InstallAsync(IProgress<string> progress, CancellationToken cancellationToken)
     {
         await _installation.WaitAsync(cancellationToken);
-        var partial = ModelPath + ".download";
+        var partial = ModelPath + "." + Guid.NewGuid().ToString("N") + ".download";
         try
         {
             Directory.CreateDirectory(Folder);
@@ -42,13 +42,19 @@ public sealed class LocalSpeechModel(HttpClient http)
             await using (var destination = File.Create(partial))
             {
                 var buffer = new byte[128 * 1024];
+                long reported = -1;
                 int count;
                 while ((count = await source.ReadAsync(buffer, cancellationToken)) > 0)
                 {
                     if (destination.Length + count > Size)
                         throw new InvalidDataException("Het modelbestand is groter dan verwacht.");
                     await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
-                    progress.Report($"Downloaden: {destination.Length / 1_000_000} van {Size / 1_000_000} MB");
+                    var downloaded = destination.Length / 1_000_000;
+                    if (downloaded != reported)
+                    {
+                        progress.Report($"Downloaden: {downloaded} van {Size / 1_000_000} MB");
+                        reported = downloaded;
+                    }
                 }
             }
 
@@ -62,6 +68,7 @@ public sealed class LocalSpeechModel(HttpClient http)
                 using var factory = WhisperFactory.FromPath(partial);
                 using var processor = factory.CreateBuilder().WithLanguage("nl").Build();
             }, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(partial, ModelPath, overwrite: true);
             _ready = true;
         }

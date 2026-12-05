@@ -130,10 +130,8 @@ public sealed class LocalRecordings
     {
         try
         {
-            TranscriptDocument? transcript = null;
-            try { transcript = await ReadJsonAsync<TranscriptDocument>(Path.Combine(folder.FullName, "transcript.json")); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-            var hasTranscript = transcript?.Segments is not null;
+            var transcriptPath = Path.Combine(folder.FullName, "transcript.json");
+            var hasTranscript = File.Exists(transcriptPath);
             if (!hasTranscript && !folder.EnumerateFiles("*.wav").Any(file => file.Length > 0))
                 return null;
 
@@ -152,7 +150,7 @@ public sealed class LocalRecordings
                         manifest.Intervals.Any(interval => interval?.Error is not null) ||
                         !manifest.Intervals.Any(interval => interval?.Tracks?.Any(track => track is { AudioFrames: > 0 }) == true);
                     var hasDraft = hasTranscript && Directory.Exists(Path.Combine(folder.FullName, "Documenten"));
-                    return new LocalRecording(transcript?.Title ?? manifest.Title, manifest.CreatedAt, duration,
+                    return new LocalRecording(manifest.Title, manifest.CreatedAt, duration,
                         hasDraft ? "Concept" : hasTranscript ? "Transcript" : incomplete ? "Audio controleren" : "Audio bewaard",
                         folder.FullName);
                 }
@@ -162,7 +160,16 @@ public sealed class LocalRecordings
                 // Crash recovery: WAV fragments may outlive their metadata.
             }
 
-            return new LocalRecording(transcript?.Title ?? "Onvolledige opname", new DateTimeOffset(folder.CreationTimeUtc),
+            var title = "Onvolledige opname";
+            if (hasTranscript)
+            {
+                try { title = (await ReadJsonAsync<TranscriptDocument>(transcriptPath))?.Title ?? title; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    hasTranscript = false;
+                }
+            }
+            return new LocalRecording(title, new DateTimeOffset(folder.CreationTimeUtc),
                 TimeSpan.Zero, hasTranscript ? "Transcript" : "Audio controleren", folder.FullName);
         }
         catch (DirectoryNotFoundException)

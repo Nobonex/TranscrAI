@@ -27,8 +27,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private bool _readingPosition;
 
     public ObservableCollection<EditablePassage> Passages { get; } = [];
+    public string[] Languages { get; } = ["Nederlands", "Engels"];
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
+    public bool ShowsRecoveryLanguage => _manifest is null && CanRecover;
     public bool CanRecover => !Busy && HasAudio && (!HasTranscript || HasInterruptions);
     public bool HasAudio => AudioFiles is { Length: > 0 };
     public bool ShowsTranscript => !ShowsDocuments;
@@ -49,17 +51,20 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public partial bool ShowsDocuments { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRecover))]
+    [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand))]
     public partial bool Busy { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover))]
+    [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover), nameof(ShowsRecoveryLanguage))]
     [NotifyCanExecuteChangedFor(nameof(RecoverCommand))]
     public partial string[]? AudioFiles { get; private set; }
 
     [ObservableProperty]
     public partial string? AudioFile { get; set; }
+
+    [ObservableProperty]
+    public partial int RecoveryLanguageIndex { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlaybackMaximum))]
@@ -78,8 +83,13 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         ShowsDocuments = false;
         try { _manifest = await recordings.LoadManifestAsync(session.Folder); }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _manifest = null; }
+        if (_manifest?.Intervals is null || _manifest.Intervals.Any(interval => interval?.Tracks is null))
+            _manifest = null;
+        RecoveryLanguageIndex = _manifest?.Language == "en" ? 1 : 0;
         try { _saved = await recordings.LoadTranscriptAsync(session.Folder); }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _saved = null; }
+        if (_saved?.Segments is null || _saved.Segments.Any(segment => segment?.Text is null))
+            _saved = null;
         Title = _saved?.Title ?? session.Title;
         Passages.Clear();
         foreach (var segment in _saved?.Segments ?? [])
@@ -170,7 +180,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     file.Contains("systeemgeluid", StringComparison.OrdinalIgnoreCase) ? "Systeemgeluid" : "Microfoon",
                     TimeSpan.Zero, true))).ToArray();
             var segments = new List<TranscriptSegment>();
-            var language = _manifest?.Language ?? "nl";
+            var language = _manifest?.Language ?? (RecoveryLanguageIndex == 1 ? "en" : "nl");
             await speech.ReadAvailableAsync(language, tracks, [], segments.Add, token);
             var transcript = new TranscriptDocument(Title ?? _session.Title, language,
                 Guid.NewGuid(), segments.OrderBy(segment => segment.Offset).ToArray());
@@ -201,6 +211,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     {
         OnPropertyChanged(nameof(HasTranscript));
         OnPropertyChanged(nameof(CanRecover));
+        OnPropertyChanged(nameof(ShowsRecoveryLanguage));
         SaveCommand.NotifyCanExecuteChanged();
         RecoverCommand.NotifyCanExecuteChanged();
         OpenDocumentsCommand.NotifyCanExecuteChanged();

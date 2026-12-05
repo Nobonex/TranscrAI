@@ -60,7 +60,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
         var bearer = await connections.BearerAsync(route, clientId, token);
         using var request = Request(HttpMethod.Get, "models", bearer);
         using var response = await http.SendAsync(request, token);
-        EnsureSuccess(response.StatusCode);
+        await EnsureSuccessAsync(response, token);
         await using var stream = await response.Content.ReadAsStreamAsync(token);
         using var json = await JsonDocument.ParseAsync(stream, cancellationToken: token);
         if (route == OpenAiRoute.ChatGpt)
@@ -84,7 +84,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
             throw new InvalidOperationException("Vul je API-sleutel in.");
         using var request = Request(HttpMethod.Get, "models", key.Trim());
         using var response = await http.SendAsync(request, token);
-        EnsureSuccess(response.StatusCode);
+        await EnsureSuccessAsync(response, token);
     }
 
     public async Task<DocumentDraft> GenerateAsync(TranscriptDocument transcript, WorkflowChoice workflow,
@@ -118,7 +118,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
             store = false, stream = true
         });
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        EnsureSuccess(response.StatusCode);
+        await EnsureSuccessAsync(response, token);
         await using var stream = await response.Content.ReadAsStreamAsync(token);
         var output = await ReadOutputAsync(stream, token);
         var content = JsonSerializer.Deserialize<DocumentContent>(output, Json);
@@ -168,9 +168,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
                         : throw new InvalidOperationException("OpenAI gaf geen documenttekst terug.");
                 case "response.failed":
                 case "error":
-                    if (data.Contains("usage_limit", StringComparison.Ordinal) || data.Contains("usage_unavailable", StringComparison.Ordinal))
-                        throw new InvalidOperationException("Gebruiksgrens bereikt. Bekijk het gebruik van deze koppeling.");
-                    throw new InvalidOperationException("OpenAI kon het concept niet genereren.");
+                    throw new InvalidOperationException(ErrorMessage(ErrorCode(message)) ?? "OpenAI kon het concept niet genereren.");
                 case "response.incomplete":
                     throw new InvalidOperationException("OpenAI gaf een onvolledig antwoord.");
                 case "response.refusal.delta":
@@ -259,16 +257,57 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
     private static HttpRequestMessage Request(HttpMethod method, string path, string token) =>
         new(method, Api + path) { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) } };
 
-    private static void EnsureSuccess(HttpStatusCode code)
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken token)
     {
-        if ((int)code is >= 200 and < 300)
+        if (response.IsSuccessStatusCode)
             return;
-        throw new InvalidOperationException(code switch
+
+        string? error = null;
+        using (var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token)))
+        {
+            var buffer = new char[8192];
+            var count = await reader.ReadBlockAsync(buffer, token);
+            try
+            {
+                using var body = JsonDocument.Parse(buffer.AsMemory(0, count));
+                error = ErrorCode(body.RootElement);
+            }
+            catch (JsonException) { }
+        }
+
+        var message = ErrorMessage(error) ?? (response.StatusCode switch
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Deze koppeling heeft geen toegang. Controleer de sleutel of meld je opnieuw aan.",
             HttpStatusCode.TooManyRequests => "Gebruiksgrens bereikt. Controleer de limieten van deze koppeling.",
             HttpStatusCode.BadRequest => "OpenAI accepteert deze aanvraag niet. Controleer het model en het transcript.",
             _ => "OpenAI is tijdelijk niet bereikbaar. Probeer het later opnieuw."
         });
+        var requestId = response.Headers.TryGetValues("x-request-id", out var ids) ? ids.FirstOrDefault() : null;
+        if (requestId is { Length: > 0 and <= 128 } && requestId.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))
+            message += $" Aanvraag-ID: {requestId}.";
+        throw new InvalidOperationException(message);
     }
+
+    private static string? ErrorCode(JsonElement json)
+    {
+        if (json.ValueKind != JsonValueKind.Object)
+            return null;
+        if (json.TryGetProperty("response", out var response) && response.ValueKind == JsonValueKind.Object)
+            json = response;
+        if (json.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+            json = error;
+        return json.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String ? code.GetString() : null;
+    }
+
+    private static string? ErrorMessage(string? code) => code switch
+    {
+        "subscription_sharing_usage_limit_exceeded" => "Gebruiksgrens van deze ChatGPT-koppeling bereikt. Bekijk Gebruik beheren.",
+        "subscription_sharing_usage_unavailable" or "subscription_sharing_user_unavailable" =>
+            "ChatGPT kan het abonnementsgebruik nu niet controleren. Probeer het later opnieuw.",
+        "subscription_sharing_user_not_eligible" => "Dit ChatGPT-account of deze werkruimte komt niet in aanmerking voor abonnementsgebruik.",
+        "chatpass_v2_scope_not_authorized" or "chatpass_v2_invalid_authorization_context" =>
+            "Deze koppeling heeft geen toestemming voor ChatGPT-abonnementsgebruik. Controleer de accountkoppeling.",
+        "subscription_sharing_unsupported_capability" => "Deze ChatGPT-koppeling ondersteunt de aanvraag niet. Controleer het gekozen model.",
+        _ => null
+    };
 }

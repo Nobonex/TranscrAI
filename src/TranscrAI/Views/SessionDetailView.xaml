@@ -23,6 +23,8 @@
                     </Grid>
                     <Slider Minimum="0" Maximum="{Binding PlaybackMaximum}" Value="{Binding PlaybackPosition}"
                             SemanticProperties.Description="Afspeelpositie" />
+                    <Picker Title="Taal voor herstel" ItemsSource="{Binding Languages}" SelectedIndex="{Binding RecoveryLanguageIndex}"
+                            IsVisible="{Binding ShowsRecoveryLanguage}" SemanticProperties.Description="Taal voor herstel" />
                     <FlexLayout Wrap="Wrap">
                         <Button Text="Transcriptie opnieuw proberen" Command="{Binding RecoverCommand}" Margin="0,0,8,4" />
                         <Button Text="Herstel annuleren" Command="{Binding CancelRecoveryCommand}"
