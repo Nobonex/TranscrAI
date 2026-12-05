@@ -1,5 +1,7 @@
 # TranscrAI voor Android — Leesblad
 
+**Status:** de opdrachtgever heeft de Android-ontwerpen in licht en donker op 5 december 2026 goedgekeurd.
+
 Open [transcrai-android.figcraft](transcrai-android.figcraft) in FigCraft. **Android — Licht** en **Android — Donker** bevatten dezelfde klikbare flow op 412 × 917. Vijf controleframes per thema laten belangrijke schermen ook op 360 × 800 zien. **Componenten** bevat de gedeelde Leesblad-knoppen, velden, thema-iconen en typografie.
 
 ## Van opname naar bestand
