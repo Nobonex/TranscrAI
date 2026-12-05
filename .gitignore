@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.dotnet/
+bin/
+obj/
+.vs/
+/design/screens.commands.json
+/design/screens.results.jsonl
+/design/verification.json

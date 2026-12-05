@@ -1,0 +1,3678 @@
+[
+  {
+    "command": "file.new",
+    "params": {
+      "name": "TranscrAI — Leesblad, licht en donker"
+    }
+  },
+  {
+    "command": "page.add",
+    "params": {
+      "name": "C — Leesblad, aangepast"
+    }
+  },
+  {
+    "command": "variable.createCollection",
+    "params": {
+      "name": "Leesblad",
+      "modes": [
+        "Light",
+        "Dark"
+      ]
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/bg",
+      "type": "color",
+      "values": {
+        "Light": "#FAF7F9",
+        "Dark": "#211B21"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/surface",
+      "type": "color",
+      "values": {
+        "Light": "#FFFFFF",
+        "Dark": "#2D242D"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/ink",
+      "type": "color",
+      "values": {
+        "Light": "#402535",
+        "Dark": "#F3E7EE"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/muted",
+      "type": "color",
+      "values": {
+        "Light": "#735A67",
+        "Dark": "#C5AAB9"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/accent",
+      "type": "color",
+      "values": {
+        "Light": "#972D5D",
+        "Dark": "#ECA2C3"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/action",
+      "type": "color",
+      "values": {
+        "Light": "#972D5D",
+        "Dark": "#E6A0C2"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/onAction",
+      "type": "color",
+      "values": {
+        "Light": "#FFFFFF",
+        "Dark": "#321F2A"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/tint",
+      "type": "color",
+      "values": {
+        "Light": "#F3E5ED",
+        "Dark": "#452F3E"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/line",
+      "type": "color",
+      "values": {
+        "Light": "#9E7C8D",
+        "Dark": "#927B88"
+      }
+    }
+  },
+  {
+    "command": "variable.create",
+    "params": {
+      "collection": "Leesblad",
+      "name": "color/dark",
+      "type": "color",
+      "values": {
+        "Light": "#402535",
+        "Dark": "#181318"
+      }
+    }
+  },
+  {
+    "command": "node.create",
+    "params": {
+      "type": "frame",
+      "name": "C — Leesblad / Light",
+      "width": 1440,
+      "props": {
+        "fill": {
+          "$var": {
+            "$step": 3
+          }
+        },
+        "clip": false,
+        "layout": "vertical",
+        "gap": 0,
+        "crossAlign": "min"
+      },
+      "height": 960,
+      "children": [
+        {
+          "type": "frame",
+          "name": "Leesbladnavigatie",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false,
+            "layout": "horizontal",
+            "gap": 16,
+            "crossAlign": "center",
+            "padding": [
+              20,
+              32,
+              20,
+              32
+            ]
+          },
+          "height": 88,
+          "children": [
+            {
+              "type": "text",
+              "name": "TranscrAI",
+              "text": "TranscrAI",
+              "width": 240,
+              "props": {
+                "fontFamily": "Caladea",
+                "fontWeight": 600,
+                "fontSize": 24,
+                "fill": {
+                  "$var": {
+                    "$step": 5
+                  }
+                },
+                "lineHeight": "125%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "text",
+              "name": "Sessies   /   Productoverleg",
+              "text": "Sessies   /   Productoverleg",
+              "width": 552,
+              "props": {
+                "fontFamily": "Open Sans",
+                "fontWeight": 400,
+                "fontSize": 16,
+                "fill": {
+                  "$var": {
+                    "$step": 6
+                  }
+                },
+                "lineHeight": "150%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "frame",
+              "name": "Opname loopt",
+              "width": 180,
+              "props": {
+                "fill": {
+                  "$var": {
+                    "$step": 10
+                  }
+                },
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 8,
+                "crossAlign": "center",
+                "padding": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "cornerRadius": 4
+              },
+              "height": 32,
+              "children": [
+                {
+                  "type": "ellipse",
+                  "name": "Actieve opname",
+                  "width": 8,
+                  "height": 8,
+                  "props": {
+                    "fill": {
+                      "$var": {
+                        "$step": 7
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Opname loopt",
+                  "text": "Opname loopt",
+                  "width": 136,
+                  "props": {
+                    "fontFamily": "Open Sans",
+                    "fontWeight": 600,
+                    "fontSize": 14,
+                    "fill": {
+                      "$var": {
+                        "$step": 7
+                      }
+                    },
+                    "lineHeight": "150%",
+                    "textAutoResize": "height"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "24:18",
+              "text": "24:18",
+              "width": 104,
+              "props": {
+                "fontFamily": "Caladea",
+                "fontWeight": 600,
+                "fontSize": 24,
+                "fill": {
+                  "$var": {
+                    "$step": 5
+                  }
+                },
+                "lineHeight": "125%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "frame",
+              "name": "Pauzeren",
+              "width": 176,
+              "props": {
+                "fill": {
+                  "$var": {
+                    "$step": 4
+                  }
+                },
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 16,
+                "crossAlign": "center",
+                "padding": [
+                  12,
+                  16,
+                  12,
+                  16
+                ],
+                "cornerRadius": 6,
+                "stroke": {
+                  "$var": {
+                    "$step": 11
+                  }
+                },
+                "strokeWeight": 1
+              },
+              "height": 48,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Pauzeren",
+                  "text": "Pauzeren",
+                  "width": 144,
+                  "props": {
+                    "fontFamily": "Open Sans",
+                    "fontWeight": 600,
+                    "fontSize": 16,
+                    "fill": {
+                      "$var": {
+                        "$step": 5
+                      }
+                    },
+                    "lineHeight": "150%",
+                    "textAutoResize": "height",
+                    "textAlign": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "name": "Thema wisselen",
+              "width": 44,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "cornerRadius": 6
+              },
+              "height": 44,
+              "children": [
+                {
+                  "type": "vector",
+                  "name": "Maan",
+                  "x": 10,
+                  "y": 10,
+                  "width": 24,
+                  "height": 24,
+                  "path": "M20.2 15.4 A8.8 8.8 0 0 1 8.6 3.8 A8.8 8.8 0 1 0 20.2 15.4 Z",
+                  "props": {
+                    "fill": "none",
+                    "stroke": {
+                      "$var": {
+                        "$step": 5
+                      }
+                    },
+                    "strokeWeight": 1.75,
+                    "strokeCap": "round",
+                    "strokeJoin": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "name": "Leesruimte",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false
+          },
+          "height": 744,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Blad en marge",
+              "width": 1168,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 32,
+                "crossAlign": "center",
+                "x": 136,
+                "y": 32
+              },
+              "height": 696,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Bladmarge",
+                  "width": 232,
+                  "props": {
+                    "fill": "none",
+                    "clip": false,
+                    "layout": "vertical",
+                    "gap": 32,
+                    "crossAlign": "min",
+                    "padding": [
+                      8,
+                      16,
+                      8,
+                      16
+                    ],
+                    "sizingV": "hug"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Nederlands",
+                      "text": "Nederlands",
+                      "width": 200,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Microfoon",
+                      "width": 200,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Microfoon status",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "sizingV": "hug"
+                          },
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Microfoon",
+                              "text": "Microfoon",
+                              "width": 176,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 16,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 5
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Headsetmicrofoon",
+                          "text": "Headsetmicrofoon",
+                          "width": 200,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Eigen audiogolf",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false
+                          },
+                          "height": 24,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 1",
+                              "x": 0,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 2",
+                              "x": 8,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 3",
+                              "x": 16,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 4",
+                              "x": 24,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 5",
+                              "x": 32,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 6",
+                              "x": 40,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 7",
+                              "x": 48,
+                              "y": 3.5,
+                              "width": 4,
+                              "height": 17,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 8",
+                              "x": 56,
+                              "y": 5.5,
+                              "width": 4,
+                              "height": 13,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 9",
+                              "x": 64,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 10",
+                              "x": 72,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 11",
+                              "x": 80,
+                              "y": 6.5,
+                              "width": 4,
+                              "height": 11,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 12",
+                              "x": 88,
+                              "y": 6.0,
+                              "width": 4,
+                              "height": 12,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 13",
+                              "x": 96,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 14",
+                              "x": 104,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 15",
+                              "x": 112,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 16",
+                              "x": 120,
+                              "y": 3.0,
+                              "width": 4,
+                              "height": 18,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 17",
+                              "x": 128,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 18",
+                              "x": 136,
+                              "y": 1.5,
+                              "width": 4,
+                              "height": 21,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 19",
+                              "x": 144,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 20",
+                              "x": 152,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 21",
+                              "x": 160,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 22",
+                              "x": 168,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 23",
+                              "x": 176,
+                              "y": 1.0,
+                              "width": 4,
+                              "height": 22,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 24",
+                              "x": 184,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 25",
+                              "x": 192,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Systeemgeluid",
+                      "width": 200,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Systeemgeluid status",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "sizingV": "hug"
+                          },
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Systeemgeluid",
+                              "text": "Systeemgeluid",
+                              "width": 176,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 16,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 5
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Hoofdtelefoon",
+                          "text": "Hoofdtelefoon",
+                          "width": 200,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Eigen audiogolf",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false
+                          },
+                          "height": 24,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 1",
+                              "x": 0,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 2",
+                              "x": 8,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 3",
+                              "x": 16,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 4",
+                              "x": 24,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 5",
+                              "x": 32,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 6",
+                              "x": 40,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 7",
+                              "x": 48,
+                              "y": 3.5,
+                              "width": 4,
+                              "height": 17,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 8",
+                              "x": 56,
+                              "y": 5.5,
+                              "width": 4,
+                              "height": 13,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 9",
+                              "x": 64,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 10",
+                              "x": 72,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 11",
+                              "x": 80,
+                              "y": 6.5,
+                              "width": 4,
+                              "height": 11,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 12",
+                              "x": 88,
+                              "y": 6.0,
+                              "width": 4,
+                              "height": 12,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 13",
+                              "x": 96,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 14",
+                              "x": 104,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 15",
+                              "x": 112,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 16",
+                              "x": 120,
+                              "y": 3.0,
+                              "width": 4,
+                              "height": 18,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 17",
+                              "x": 128,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 18",
+                              "x": 136,
+                              "y": 1.5,
+                              "width": 4,
+                              "height": 21,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 19",
+                              "x": 144,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 20",
+                              "x": 152,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 21",
+                              "x": 160,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 22",
+                              "x": 168,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 23",
+                              "x": 176,
+                              "y": 1.0,
+                              "width": 4,
+                              "height": 22,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 24",
+                              "x": 184,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 25",
+                              "x": 192,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "name": "Audio bewaren: uit",
+                      "text": "Audio bewaren: uit",
+                      "width": 200,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Manuscript",
+                  "width": 904,
+                  "props": {
+                    "fill": "none",
+                    "clip": false,
+                    "layout": "vertical",
+                    "gap": 24,
+                    "crossAlign": "min",
+                    "padding": [
+                      0,
+                      32,
+                      0,
+                      32
+                    ]
+                  },
+                  "height": 696,
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Productoverleg",
+                      "text": "Productoverleg",
+                      "width": 840,
+                      "props": {
+                        "fontFamily": "Caladea",
+                        "fontWeight": 600,
+                        "fontSize": 40,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "125%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "name": "30 november 2026   /   Live transcript",
+                      "text": "30 november 2026   /   Live transcript",
+                      "width": 840,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 400,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 6
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 22:36",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "22:36  /  Microfoon",
+                          "text": "22:36  /  Microfoon",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "We hebben nu achttien interviews afgerond. Er staan er nog zes ge",
+                          "text": "We hebben nu achttien interviews afgerond. Er staan er nog zes gepland voor volgende week.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 23:02",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "23:02  /  Systeemgeluid",
+                          "text": "23:02  /  Systeemgeluid",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Laten we de terugkerende onderwerpen eerst naast elkaar zetten. D",
+                          "text": "Laten we de terugkerende onderwerpen eerst naast elkaar zetten. Dan zien we waar de onboarding vastloopt.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 23:41",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "23:41  /  Microfoon",
+                          "text": "23:41  /  Microfoon",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Afgesproken. Ik werk de belangrijkste bevindingen uit en neem de ",
+                          "text": "Afgesproken. Ik werk de belangrijkste bevindingen uit en neem de verbeterpunten mee naar het volgende overleg.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Voorlopige transcriptie",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 12,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Voorlopige tekst",
+                          "width": 172,
+                          "props": {
+                            "fill": {
+                              "$var": {
+                                "$step": 10
+                              }
+                            },
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "padding": [
+                              4,
+                              12,
+                              4,
+                              12
+                            ],
+                            "cornerRadius": 4
+                          },
+                          "height": 32,
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Voorlopige tekst",
+                              "text": "Voorlopige tekst",
+                              "width": 128,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 14,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Voor de eerste versie richten we ons op de stappen waar deelnemer",
+                          "text": "Voor de eerste versie richten we ons op de stappen waar deelnemers het vaakst afhaken.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "name": "Voetruimte",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false
+          },
+          "height": 128,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Leesbladbediening",
+              "width": 1168,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 48,
+                "crossAlign": "center",
+                "padding": [
+                  24,
+                  0,
+                  24,
+                  0
+                ],
+                "mainAlign": "max"
+              },
+              "height": 96,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Stoppen en afronden",
+                  "width": 272,
+                  "props": {
+                    "fill": {
+                      "$var": {
+                        "$step": 8
+                      }
+                    },
+                    "clip": false,
+                    "layout": "horizontal",
+                    "gap": 16,
+                    "crossAlign": "center",
+                    "padding": [
+                      12,
+                      16,
+                      12,
+                      16
+                    ],
+                    "cornerRadius": 6,
+                    "stroke": {
+                      "$var": {
+                        "$step": 8
+                      }
+                    },
+                    "strokeWeight": 1
+                  },
+                  "height": 48,
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Stoppen en afronden",
+                      "text": "Stoppen en afronden",
+                      "width": 240,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 9
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height",
+                        "textAlign": "center"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "x": 136,
+              "y": 16
+            }
+          ]
+        }
+      ],
+      "x": 0
+    }
+  },
+  {
+    "command": "variable.setMode",
+    "params": {
+      "ids": [
+        {
+          "$step": 13
+        }
+      ],
+      "collection": "Leesblad",
+      "mode": "Light"
+    }
+  },
+  {
+    "command": "node.create",
+    "params": {
+      "type": "frame",
+      "name": "C — Leesblad / Dark",
+      "width": 1440,
+      "props": {
+        "fill": {
+          "$var": {
+            "$step": 3
+          }
+        },
+        "clip": false,
+        "layout": "vertical",
+        "gap": 0,
+        "crossAlign": "min"
+      },
+      "height": 960,
+      "children": [
+        {
+          "type": "frame",
+          "name": "Leesbladnavigatie",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false,
+            "layout": "horizontal",
+            "gap": 16,
+            "crossAlign": "center",
+            "padding": [
+              20,
+              32,
+              20,
+              32
+            ]
+          },
+          "height": 88,
+          "children": [
+            {
+              "type": "text",
+              "name": "TranscrAI",
+              "text": "TranscrAI",
+              "width": 240,
+              "props": {
+                "fontFamily": "Caladea",
+                "fontWeight": 600,
+                "fontSize": 24,
+                "fill": {
+                  "$var": {
+                    "$step": 5
+                  }
+                },
+                "lineHeight": "125%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "text",
+              "name": "Sessies   /   Productoverleg",
+              "text": "Sessies   /   Productoverleg",
+              "width": 552,
+              "props": {
+                "fontFamily": "Open Sans",
+                "fontWeight": 400,
+                "fontSize": 16,
+                "fill": {
+                  "$var": {
+                    "$step": 6
+                  }
+                },
+                "lineHeight": "150%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "frame",
+              "name": "Opname loopt",
+              "width": 180,
+              "props": {
+                "fill": {
+                  "$var": {
+                    "$step": 10
+                  }
+                },
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 8,
+                "crossAlign": "center",
+                "padding": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "cornerRadius": 4
+              },
+              "height": 32,
+              "children": [
+                {
+                  "type": "ellipse",
+                  "name": "Actieve opname",
+                  "width": 8,
+                  "height": 8,
+                  "props": {
+                    "fill": {
+                      "$var": {
+                        "$step": 7
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Opname loopt",
+                  "text": "Opname loopt",
+                  "width": 136,
+                  "props": {
+                    "fontFamily": "Open Sans",
+                    "fontWeight": 600,
+                    "fontSize": 14,
+                    "fill": {
+                      "$var": {
+                        "$step": 7
+                      }
+                    },
+                    "lineHeight": "150%",
+                    "textAutoResize": "height"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "24:18",
+              "text": "24:18",
+              "width": 104,
+              "props": {
+                "fontFamily": "Caladea",
+                "fontWeight": 600,
+                "fontSize": 24,
+                "fill": {
+                  "$var": {
+                    "$step": 5
+                  }
+                },
+                "lineHeight": "125%",
+                "textAutoResize": "height"
+              }
+            },
+            {
+              "type": "frame",
+              "name": "Pauzeren",
+              "width": 176,
+              "props": {
+                "fill": {
+                  "$var": {
+                    "$step": 4
+                  }
+                },
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 16,
+                "crossAlign": "center",
+                "padding": [
+                  12,
+                  16,
+                  12,
+                  16
+                ],
+                "cornerRadius": 6,
+                "stroke": {
+                  "$var": {
+                    "$step": 11
+                  }
+                },
+                "strokeWeight": 1
+              },
+              "height": 48,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Pauzeren",
+                  "text": "Pauzeren",
+                  "width": 144,
+                  "props": {
+                    "fontFamily": "Open Sans",
+                    "fontWeight": 600,
+                    "fontSize": 16,
+                    "fill": {
+                      "$var": {
+                        "$step": 5
+                      }
+                    },
+                    "lineHeight": "150%",
+                    "textAutoResize": "height",
+                    "textAlign": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "name": "Thema wisselen",
+              "width": 44,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "cornerRadius": 6
+              },
+              "height": 44,
+              "children": [
+                {
+                  "type": "vector",
+                  "name": "Zon",
+                  "x": 10,
+                  "y": 10,
+                  "width": 24,
+                  "height": 24,
+                  "path": "M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12 Z M12 2 L12 4 M12 20 L12 22 M2 12 L4 12 M20 12 L22 12 M4.93 4.93 L6.34 6.34 M17.66 17.66 L19.07 19.07 M4.93 19.07 L6.34 17.66 M17.66 6.34 L19.07 4.93",
+                  "props": {
+                    "fill": "none",
+                    "stroke": {
+                      "$var": {
+                        "$step": 5
+                      }
+                    },
+                    "strokeWeight": 1.75,
+                    "strokeCap": "round",
+                    "strokeJoin": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "name": "Leesruimte",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false
+          },
+          "height": 744,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Blad en marge",
+              "width": 1168,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 32,
+                "crossAlign": "center",
+                "x": 136,
+                "y": 32
+              },
+              "height": 696,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Bladmarge",
+                  "width": 232,
+                  "props": {
+                    "fill": "none",
+                    "clip": false,
+                    "layout": "vertical",
+                    "gap": 32,
+                    "crossAlign": "min",
+                    "padding": [
+                      8,
+                      16,
+                      8,
+                      16
+                    ],
+                    "sizingV": "hug"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Nederlands",
+                      "text": "Nederlands",
+                      "width": 200,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Microfoon",
+                      "width": 200,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Microfoon status",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "sizingV": "hug"
+                          },
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Microfoon",
+                              "text": "Microfoon",
+                              "width": 176,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 16,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 5
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Headsetmicrofoon",
+                          "text": "Headsetmicrofoon",
+                          "width": 200,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Eigen audiogolf",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false
+                          },
+                          "height": 24,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 1",
+                              "x": 0,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 2",
+                              "x": 8,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 3",
+                              "x": 16,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 4",
+                              "x": 24,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 5",
+                              "x": 32,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 6",
+                              "x": 40,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 7",
+                              "x": 48,
+                              "y": 3.5,
+                              "width": 4,
+                              "height": 17,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 8",
+                              "x": 56,
+                              "y": 5.5,
+                              "width": 4,
+                              "height": 13,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 9",
+                              "x": 64,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 10",
+                              "x": 72,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 11",
+                              "x": 80,
+                              "y": 6.5,
+                              "width": 4,
+                              "height": 11,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 12",
+                              "x": 88,
+                              "y": 6.0,
+                              "width": 4,
+                              "height": 12,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 13",
+                              "x": 96,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 14",
+                              "x": 104,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 15",
+                              "x": 112,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 16",
+                              "x": 120,
+                              "y": 3.0,
+                              "width": 4,
+                              "height": 18,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 17",
+                              "x": 128,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 18",
+                              "x": 136,
+                              "y": 1.5,
+                              "width": 4,
+                              "height": 21,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 19",
+                              "x": 144,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 20",
+                              "x": 152,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 21",
+                              "x": 160,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 22",
+                              "x": 168,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 23",
+                              "x": 176,
+                              "y": 1.0,
+                              "width": 4,
+                              "height": 22,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 24",
+                              "x": 184,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 25",
+                              "x": 192,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Systeemgeluid",
+                      "width": 200,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Systeemgeluid status",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "sizingV": "hug"
+                          },
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Systeemgeluid",
+                              "text": "Systeemgeluid",
+                              "width": 176,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 16,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 5
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Hoofdtelefoon",
+                          "text": "Hoofdtelefoon",
+                          "width": 200,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Eigen audiogolf",
+                          "width": 200,
+                          "props": {
+                            "fill": "none",
+                            "clip": false
+                          },
+                          "height": 24,
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 1",
+                              "x": 0,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 2",
+                              "x": 8,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 3",
+                              "x": 16,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 4",
+                              "x": 24,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 5",
+                              "x": 32,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 6",
+                              "x": 40,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 7",
+                              "x": 48,
+                              "y": 3.5,
+                              "width": 4,
+                              "height": 17,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 8",
+                              "x": 56,
+                              "y": 5.5,
+                              "width": 4,
+                              "height": 13,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 9",
+                              "x": 64,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 10",
+                              "x": 72,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 11",
+                              "x": 80,
+                              "y": 6.5,
+                              "width": 4,
+                              "height": 11,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 12",
+                              "x": 88,
+                              "y": 6.0,
+                              "width": 4,
+                              "height": 12,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 13",
+                              "x": 96,
+                              "y": 7.5,
+                              "width": 4,
+                              "height": 9,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 14",
+                              "x": 104,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 15",
+                              "x": 112,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 16",
+                              "x": 120,
+                              "y": 3.0,
+                              "width": 4,
+                              "height": 18,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 17",
+                              "x": 128,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 18",
+                              "x": 136,
+                              "y": 1.5,
+                              "width": 4,
+                              "height": 21,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 19",
+                              "x": 144,
+                              "y": 0.0,
+                              "width": 4,
+                              "height": 24,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 20",
+                              "x": 152,
+                              "y": 2.5,
+                              "width": 4,
+                              "height": 19,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 21",
+                              "x": 160,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 22",
+                              "x": 168,
+                              "y": 2.0,
+                              "width": 4,
+                              "height": 20,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 23",
+                              "x": 176,
+                              "y": 1.0,
+                              "width": 4,
+                              "height": 22,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 24",
+                              "x": 184,
+                              "y": 4.0,
+                              "width": 4,
+                              "height": 16,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            },
+                            {
+                              "type": "rectangle",
+                              "name": "Audio-amplitude 25",
+                              "x": 192,
+                              "y": 7.0,
+                              "width": 4,
+                              "height": 10,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "cornerRadius": 2
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "name": "Audio bewaren: uit",
+                      "text": "Audio bewaren: uit",
+                      "width": 200,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Manuscript",
+                  "width": 904,
+                  "props": {
+                    "fill": "none",
+                    "clip": false,
+                    "layout": "vertical",
+                    "gap": 24,
+                    "crossAlign": "min",
+                    "padding": [
+                      0,
+                      32,
+                      0,
+                      32
+                    ]
+                  },
+                  "height": 696,
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Productoverleg",
+                      "text": "Productoverleg",
+                      "width": 840,
+                      "props": {
+                        "fontFamily": "Caladea",
+                        "fontWeight": 600,
+                        "fontSize": 40,
+                        "fill": {
+                          "$var": {
+                            "$step": 5
+                          }
+                        },
+                        "lineHeight": "125%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "name": "30 november 2026   /   Live transcript",
+                      "text": "30 november 2026   /   Live transcript",
+                      "width": 840,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 400,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 6
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height"
+                      }
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 22:36",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "22:36  /  Microfoon",
+                          "text": "22:36  /  Microfoon",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "We hebben nu achttien interviews afgerond. Er staan er nog zes ge",
+                          "text": "We hebben nu achttien interviews afgerond. Er staan er nog zes gepland voor volgende week.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 23:02",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "23:02  /  Systeemgeluid",
+                          "text": "23:02  /  Systeemgeluid",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Laten we de terugkerende onderwerpen eerst naast elkaar zetten. D",
+                          "text": "Laten we de terugkerende onderwerpen eerst naast elkaar zetten. Dan zien we waar de onboarding vastloopt.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Passage 23:41",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 8,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "23:41  /  Microfoon",
+                          "text": "23:41  /  Microfoon",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Open Sans",
+                            "fontWeight": 400,
+                            "fontSize": 14,
+                            "fill": {
+                              "$var": {
+                                "$step": 6
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Afgesproken. Ik werk de belangrijkste bevindingen uit en neem de ",
+                          "text": "Afgesproken. Ik werk de belangrijkste bevindingen uit en neem de verbeterpunten mee naar het volgende overleg.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Voorlopige transcriptie",
+                      "width": 840,
+                      "props": {
+                        "fill": "none",
+                        "clip": false,
+                        "layout": "vertical",
+                        "gap": 12,
+                        "crossAlign": "min",
+                        "sizingV": "hug"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Voorlopige tekst",
+                          "width": 172,
+                          "props": {
+                            "fill": {
+                              "$var": {
+                                "$step": 10
+                              }
+                            },
+                            "clip": false,
+                            "layout": "horizontal",
+                            "gap": 8,
+                            "crossAlign": "center",
+                            "padding": [
+                              4,
+                              12,
+                              4,
+                              12
+                            ],
+                            "cornerRadius": 4
+                          },
+                          "height": 32,
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "name": "Actieve opname",
+                              "width": 8,
+                              "height": 8,
+                              "props": {
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "text",
+                              "name": "Voorlopige tekst",
+                              "text": "Voorlopige tekst",
+                              "width": 128,
+                              "props": {
+                                "fontFamily": "Open Sans",
+                                "fontWeight": 600,
+                                "fontSize": 14,
+                                "fill": {
+                                  "$var": {
+                                    "$step": 7
+                                  }
+                                },
+                                "lineHeight": "150%",
+                                "textAutoResize": "height"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "name": "Voor de eerste versie richten we ons op de stappen waar deelnemer",
+                          "text": "Voor de eerste versie richten we ons op de stappen waar deelnemers het vaakst afhaken.",
+                          "width": 840,
+                          "props": {
+                            "fontFamily": "Caladea",
+                            "fontWeight": 400,
+                            "fontSize": 24,
+                            "fill": {
+                              "$var": {
+                                "$step": 5
+                              }
+                            },
+                            "lineHeight": "150%",
+                            "textAutoResize": "height"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "name": "Voetruimte",
+          "width": 1440,
+          "props": {
+            "fill": "none",
+            "clip": false
+          },
+          "height": 128,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Leesbladbediening",
+              "width": 1168,
+              "props": {
+                "fill": "none",
+                "clip": false,
+                "layout": "horizontal",
+                "gap": 48,
+                "crossAlign": "center",
+                "padding": [
+                  24,
+                  0,
+                  24,
+                  0
+                ],
+                "mainAlign": "max"
+              },
+              "height": 96,
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Stoppen en afronden",
+                  "width": 272,
+                  "props": {
+                    "fill": {
+                      "$var": {
+                        "$step": 8
+                      }
+                    },
+                    "clip": false,
+                    "layout": "horizontal",
+                    "gap": 16,
+                    "crossAlign": "center",
+                    "padding": [
+                      12,
+                      16,
+                      12,
+                      16
+                    ],
+                    "cornerRadius": 6,
+                    "stroke": {
+                      "$var": {
+                        "$step": 8
+                      }
+                    },
+                    "strokeWeight": 1
+                  },
+                  "height": 48,
+                  "children": [
+                    {
+                      "type": "text",
+                      "name": "Stoppen en afronden",
+                      "text": "Stoppen en afronden",
+                      "width": 240,
+                      "props": {
+                        "fontFamily": "Open Sans",
+                        "fontWeight": 600,
+                        "fontSize": 16,
+                        "fill": {
+                          "$var": {
+                            "$step": 9
+                          }
+                        },
+                        "lineHeight": "150%",
+                        "textAutoResize": "height",
+                        "textAlign": "center"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "x": 136,
+              "y": 16
+            }
+          ]
+        }
+      ],
+      "x": 1568
+    }
+  },
+  {
+    "command": "variable.setMode",
+    "params": {
+      "ids": [
+        {
+          "$step": 15
+        }
+      ],
+      "collection": "Leesblad",
+      "mode": "Dark"
+    }
+  },
+  {
+    "command": "proto.interaction.add",
+    "params": {
+      "id": {
+        "$step": 13,
+        "field": "children/0/children/5/id"
+      },
+      "trigger": {
+        "type": "onClick"
+      },
+      "action": {
+        "type": "navigate",
+        "dest": {
+          "$step": 15
+        }
+      },
+      "transition": {
+        "type": "instant"
+      }
+    }
+  },
+  {
+    "command": "node.get",
+    "params": {
+      "id": {
+        "$step": 13
+      }
+    }
+  },
+  {
+    "command": "file.export",
+    "params": {
+      "ids": [
+        {
+          "$step": 13
+        }
+      ],
+      "format": "png",
+      "scale": 1,
+      "path": "E:\\Projects\\TranscrAI\\TranscrAI\\design\\leesblad-light.png"
+    }
+  },
+  {
+    "command": "proto.interaction.add",
+    "params": {
+      "id": {
+        "$step": 15,
+        "field": "children/0/children/5/id"
+      },
+      "trigger": {
+        "type": "onClick"
+      },
+      "action": {
+        "type": "navigate",
+        "dest": {
+          "$step": 13
+        }
+      },
+      "transition": {
+        "type": "instant"
+      }
+    }
+  },
+  {
+    "command": "node.get",
+    "params": {
+      "id": {
+        "$step": 15
+      }
+    }
+  },
+  {
+    "command": "file.export",
+    "params": {
+      "ids": [
+        {
+          "$step": 15
+        }
+      ],
+      "format": "png",
+      "scale": 1,
+      "path": "E:\\Projects\\TranscrAI\\TranscrAI\\design\\leesblad-dark.png"
+    }
+  },
+  {
+    "command": "proto.flow.add",
+    "params": {
+      "start": {
+        "$step": 13
+      },
+      "name": "Leesblad — thema's"
+    }
+  },
+  {
+    "command": "page.setOpening",
+    "params": {
+      "id": {
+        "$step": 1
+      }
+    }
+  },
+  {
+    "command": "page.setBackground",
+    "params": {
+      "color": "#777078"
+    }
+  },
+  {
+    "command": "view.zoomFit",
+    "params": {}
+  },
+  {
+    "command": "text.missingFonts",
+    "params": {}
+  },
+  {
+    "command": "design.audit",
+    "params": {
+      "scope": "document",
+      "preset": "accessibility"
+    }
+  }
+]

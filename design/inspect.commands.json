@@ -1,0 +1,6 @@
+[
+  {"command":"page.list","params":{}},
+  {"command":"variable.list","params":{}},
+  {"command":"style.list","params":{}},
+  {"command":"component.list","params":{}}
+]

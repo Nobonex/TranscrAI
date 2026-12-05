@@ -1,0 +1,2228 @@
+{
+  "baseline": "C:\\Users\\Jelle Dimmendaal\\AppData\\Local\\Temp\\opencode\\transcrai-design-s8503gja\\anchor.figcraft",
+  "output_sha256": "b478848b20a4e0035eed31a5843f04be8bf316f3fcb68fed66e7879d9b056227",
+  "frames": [
+    {
+      "theme": "Light",
+      "screen": "sessies-leeg",
+      "id": 297,
+      "preview": "screens/sessies-leeg-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessies",
+      "id": 326,
+      "preview": "screens/sessies-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "verwijderen",
+      "id": 416,
+      "preview": "screens/verwijderen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model",
+      "id": 449,
+      "preview": "screens/model-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-download",
+      "id": 487,
+      "preview": "screens/model-download-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-check",
+      "id": 527,
+      "preview": "screens/model-check-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-load",
+      "id": 564,
+      "preview": "screens/model-load-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-ready",
+      "id": 601,
+      "preview": "screens/model-ready-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-error",
+      "id": 638,
+      "preview": "screens/model-error-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "model-space",
+      "id": 679,
+      "preview": "screens/model-space-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden",
+      "id": 717,
+      "preview": "screens/voorbereiden-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden-bewaren",
+      "id": 989,
+      "preview": "screens/voorbereiden-bewaren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden-engels",
+      "id": 1261,
+      "preview": "screens/voorbereiden-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden-geen-toegang",
+      "id": 1533,
+      "preview": "screens/voorbereiden-geen-toegang-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden-microfoon",
+      "id": 1699,
+      "preview": "screens/voorbereiden-microfoon-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "apparaten",
+      "id": 1865,
+      "preview": "screens/apparaten-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "broninformatie",
+      "id": 2118,
+      "preview": "screens/broninformatie-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname",
+      "id": 2151,
+      "preview": "screens/opname-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-audio",
+      "id": 2261,
+      "preview": "screens/opname-audio-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-engels",
+      "id": 2371,
+      "preview": "screens/opname-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-pauze",
+      "id": 2481,
+      "preview": "screens/opname-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-vertraging",
+      "id": 2541,
+      "preview": "screens/opname-vertraging-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-teruglezen",
+      "id": 2653,
+      "preview": "screens/opname-teruglezen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-hervat",
+      "id": 2760,
+      "preview": "screens/opname-hervat-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "bronverlies",
+      "id": 2839,
+      "preview": "screens/bronverlies-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "bron-herkiezen",
+      "id": 2875,
+      "preview": "screens/bron-herkiezen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessies-opname",
+      "id": 2911,
+      "preview": "screens/sessies-opname-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-sluiten",
+      "id": 3001,
+      "preview": "screens/opname-sluiten-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "schijf-vol",
+      "id": 3028,
+      "preview": "screens/schijf-vol-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-afronden",
+      "id": 3059,
+      "preview": "screens/transcript-afronden-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-afronden-audio",
+      "id": 3092,
+      "preview": "screens/transcript-afronden-audio-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript",
+      "id": 3125,
+      "preview": "screens/transcript-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-bewerken",
+      "id": 3174,
+      "preview": "screens/transcript-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-audio",
+      "id": 3230,
+      "preview": "screens/transcript-audio-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-audio-pauze",
+      "id": 3286,
+      "preview": "screens/transcript-audio-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-opslagfout",
+      "id": 3342,
+      "preview": "screens/transcript-opslagfout-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "herstel",
+      "id": 3394,
+      "preview": "screens/herstel-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "herstel-verwijderen",
+      "id": 3431,
+      "preview": "screens/herstel-verwijderen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document",
+      "id": 3464,
+      "preview": "screens/document-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-chatgpt",
+      "id": 3531,
+      "preview": "screens/document-chatgpt-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api",
+      "id": 3611,
+      "preview": "screens/document-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-gesprek",
+      "id": 3692,
+      "preview": "screens/document-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-samenvatting",
+      "id": 3772,
+      "preview": "screens/document-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-taal",
+      "id": 3852,
+      "preview": "screens/document-taal-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-engels",
+      "id": 3888,
+      "preview": "screens/document-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "modellen",
+      "id": 3968,
+      "preview": "screens/modellen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-verzenden",
+      "id": 4000,
+      "preview": "screens/transcript-verzenden-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "koppelingen",
+      "id": 4032,
+      "preview": "screens/koppelingen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login",
+      "id": 4070,
+      "preview": "screens/login-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login-browser",
+      "id": 4102,
+      "preview": "screens/login-browser-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login-klaar",
+      "id": 4138,
+      "preview": "screens/login-klaar-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login-geen-toestemming",
+      "id": 4170,
+      "preview": "screens/login-geen-toestemming-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login-mislukt",
+      "id": 4204,
+      "preview": "screens/login-mislukt-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "login-verlopen",
+      "id": 4238,
+      "preview": "screens/login-verlopen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "api",
+      "id": 4272,
+      "preview": "screens/api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "api-controle",
+      "id": 4309,
+      "preview": "screens/api-controle-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "api-ongeldig",
+      "id": 4342,
+      "preview": "screens/api-ongeldig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "limiet",
+      "id": 4381,
+      "preview": "screens/limiet-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren",
+      "id": 4417,
+      "preview": "screens/genereren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "generatie-annuleren",
+      "id": 4450,
+      "preview": "screens/generatie-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "generatie-mislukt",
+      "id": 4482,
+      "preview": "screens/generatie-mislukt-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "generatie-ongeldig",
+      "id": 4516,
+      "preview": "screens/generatie-ongeldig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "generatie-geweigerd",
+      "id": 4550,
+      "preview": "screens/generatie-geweigerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept",
+      "id": 4584,
+      "preview": "screens/concept-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-bewerken",
+      "id": 4649,
+      "preview": "screens/concept-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-gecontroleerd",
+      "id": 4726,
+      "preview": "screens/concept-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-verouderd",
+      "id": 4791,
+      "preview": "screens/concept-verouderd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concepten",
+      "id": 4859,
+      "preview": "screens/concepten-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "actie-bewerken",
+      "id": 4897,
+      "preview": "screens/actie-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "visualisatie",
+      "id": 4944,
+      "preview": "screens/visualisatie-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "visualisatie-ongeldig",
+      "id": 5012,
+      "preview": "screens/visualisatie-ongeldig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek",
+      "id": 5080,
+      "preview": "screens/concept-zonder-grafiek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export",
+      "id": 5135,
+      "preview": "screens/export-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-bezig",
+      "id": 5191,
+      "preview": "screens/export-bezig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-gedeeltelijk",
+      "id": 5221,
+      "preview": "screens/export-gedeeltelijk-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-klaar",
+      "id": 5263,
+      "preview": "screens/export-klaar-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-geen-toegang",
+      "id": 5306,
+      "preview": "screens/export-geen-toegang-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-pdf-bezig",
+      "id": 5343,
+      "preview": "screens/export-pdf-bezig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-overschrijven",
+      "id": 5374,
+      "preview": "screens/export-overschrijven-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-map",
+      "id": 5407,
+      "preview": "screens/export-map-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-word",
+      "id": 5443,
+      "preview": "screens/export-word-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-pdf",
+      "id": 5498,
+      "preview": "screens/export-pdf-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen",
+      "id": 5553,
+      "preview": "screens/instellingen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-gesprek-ongekoppeld",
+      "id": 5599,
+      "preview": "screens/document-gesprek-ongekoppeld-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-samenvatting-ongekoppeld",
+      "id": 5666,
+      "preview": "screens/document-samenvatting-ongekoppeld-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api-gesprek",
+      "id": 5733,
+      "preview": "screens/document-api-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api-samenvatting",
+      "id": 5814,
+      "preview": "screens/document-api-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api-engels",
+      "id": 5895,
+      "preview": "screens/document-api-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api-taal",
+      "id": 5976,
+      "preview": "screens/document-api-taal-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "modellen-api",
+      "id": 6012,
+      "preview": "screens/modellen-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api",
+      "id": 6044,
+      "preview": "screens/genereren-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "generatie-annuleren-api",
+      "id": 6077,
+      "preview": "screens/generatie-annuleren-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-audio-pauze",
+      "id": 6109,
+      "preview": "screens/opname-audio-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-engels-pauze",
+      "id": 6169,
+      "preview": "screens/opname-engels-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-microfoon",
+      "id": 6229,
+      "preview": "screens/opname-microfoon-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-microfoon-pauze",
+      "id": 6310,
+      "preview": "screens/opname-microfoon-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-opgeslagen",
+      "id": 6366,
+      "preview": "screens/transcript-opgeslagen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-verzenden-api",
+      "id": 6418,
+      "preview": "screens/transcript-verzenden-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-verzenden-ongekoppeld",
+      "id": 6450,
+      "preview": "screens/transcript-verzenden-ongekoppeld-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-word-alleen-bezig",
+      "id": 6482,
+      "preview": "screens/export-word-alleen-bezig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-word-alleen-klaar",
+      "id": 6512,
+      "preview": "screens/export-word-alleen-klaar-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-pdf-alleen-bezig",
+      "id": 6546,
+      "preview": "screens/export-pdf-alleen-bezig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-pdf-alleen-klaar",
+      "id": 6576,
+      "preview": "screens/export-pdf-alleen-klaar-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "export-pdf-herstel-map",
+      "id": 6610,
+      "preview": "screens/export-pdf-herstel-map-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessies-na-verwijderen",
+      "id": 6647,
+      "preview": "screens/sessies-na-verwijderen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessies-herstel-verwijderd",
+      "id": 6732,
+      "preview": "screens/sessies-herstel-verwijderd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "herstel-bezig",
+      "id": 6822,
+      "preview": "screens/herstel-bezig-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "herstel-transcript",
+      "id": 6852,
+      "preview": "screens/herstel-transcript-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-engels",
+      "id": 6887,
+      "preview": "screens/transcript-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-engels-bewerken",
+      "id": 6936,
+      "preview": "screens/transcript-engels-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-microfoon",
+      "id": 6992,
+      "preview": "screens/transcript-microfoon-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-microfoon-bewerken",
+      "id": 7041,
+      "preview": "screens/transcript-microfoon-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-afronden-engels",
+      "id": 7097,
+      "preview": "screens/transcript-afronden-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-afronden-microfoon",
+      "id": 7130,
+      "preview": "screens/transcript-afronden-microfoon-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-hervat-pauze",
+      "id": 7163,
+      "preview": "screens/opname-hervat-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-hervat-bronnen",
+      "id": 7217,
+      "preview": "screens/opname-hervat-bronnen-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "opname-hervat-bronnen-pauze",
+      "id": 7325,
+      "preview": "screens/opname-hervat-bronnen-pauze-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-afronden-hervat",
+      "id": 7383,
+      "preview": "screens/transcript-afronden-hervat-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-hervat",
+      "id": 7416,
+      "preview": "screens/transcript-hervat-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-gesprek",
+      "id": 7467,
+      "preview": "screens/concept-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-gesprek-bewerken",
+      "id": 7532,
+      "preview": "screens/concept-gesprek-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-gesprek-gecontroleerd",
+      "id": 7609,
+      "preview": "screens/concept-gesprek-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-gesprek",
+      "id": 7674,
+      "preview": "screens/genereren-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-gesprek-annuleren",
+      "id": 7707,
+      "preview": "screens/genereren-gesprek-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-gesprek",
+      "id": 7739,
+      "preview": "screens/genereren-api-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-gesprek-annuleren",
+      "id": 7772,
+      "preview": "screens/genereren-api-gesprek-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-samenvatting",
+      "id": 7804,
+      "preview": "screens/concept-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-samenvatting-bewerken",
+      "id": 7869,
+      "preview": "screens/concept-samenvatting-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-samenvatting-gecontroleerd",
+      "id": 7946,
+      "preview": "screens/concept-samenvatting-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-samenvatting",
+      "id": 8011,
+      "preview": "screens/genereren-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-samenvatting-annuleren",
+      "id": 8044,
+      "preview": "screens/genereren-samenvatting-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-samenvatting",
+      "id": 8076,
+      "preview": "screens/genereren-api-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-samenvatting-annuleren",
+      "id": 8109,
+      "preview": "screens/genereren-api-samenvatting-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-engels",
+      "id": 8141,
+      "preview": "screens/concept-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-engels-bewerken",
+      "id": 8206,
+      "preview": "screens/concept-engels-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-engels-gecontroleerd",
+      "id": 8283,
+      "preview": "screens/concept-engels-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-engels",
+      "id": 8348,
+      "preview": "screens/genereren-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-engels-annuleren",
+      "id": 8381,
+      "preview": "screens/genereren-engels-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-engels",
+      "id": 8413,
+      "preview": "screens/genereren-api-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "genereren-api-engels-annuleren",
+      "id": 8446,
+      "preview": "screens/genereren-api-engels-annuleren-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-transcript-engels",
+      "id": 8478,
+      "preview": "screens/document-transcript-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-verzenden-engels",
+      "id": 8558,
+      "preview": "screens/transcript-verzenden-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-gecontroleerd",
+      "id": 8590,
+      "preview": "screens/concept-zonder-grafiek-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-bewerken",
+      "id": 8645,
+      "preview": "screens/concept-zonder-grafiek-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-gesprek",
+      "id": 8710,
+      "preview": "screens/concept-zonder-grafiek-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-gesprek-gecontroleerd",
+      "id": 8765,
+      "preview": "screens/concept-zonder-grafiek-gesprek-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-gesprek-bewerken",
+      "id": 8820,
+      "preview": "screens/concept-zonder-grafiek-gesprek-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-samenvatting",
+      "id": 8885,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-samenvatting-gecontroleerd",
+      "id": 8940,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-samenvatting-bewerken",
+      "id": 8995,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-engels",
+      "id": 9060,
+      "preview": "screens/concept-zonder-grafiek-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-engels-gecontroleerd",
+      "id": 9115,
+      "preview": "screens/concept-zonder-grafiek-engels-gecontroleerd-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "concept-zonder-grafiek-engels-bewerken",
+      "id": 9170,
+      "preview": "screens/concept-zonder-grafiek-engels-bewerken-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-1",
+      "id": 9235,
+      "preview": "screens/sessie-1-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-2",
+      "id": 9266,
+      "preview": "screens/sessie-2-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-3",
+      "id": 9297,
+      "preview": "screens/sessie-3-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-4",
+      "id": 9328,
+      "preview": "screens/sessie-4-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-5",
+      "id": 9359,
+      "preview": "screens/sessie-5-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-6",
+      "id": 9390,
+      "preview": "screens/sessie-6-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-7",
+      "id": 9421,
+      "preview": "screens/sessie-7-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessie-8",
+      "id": 9452,
+      "preview": "screens/sessie-8-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-api-ongekoppeld",
+      "id": 9483,
+      "preview": "screens/document-api-ongekoppeld-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "visualisatie-gesprek",
+      "id": 9550,
+      "preview": "screens/visualisatie-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-gesprek",
+      "id": 9618,
+      "preview": "screens/document-zoom-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "visualisatie-samenvatting",
+      "id": 9674,
+      "preview": "screens/visualisatie-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-samenvatting",
+      "id": 9742,
+      "preview": "screens/document-zoom-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "visualisatie-engels",
+      "id": 9798,
+      "preview": "screens/visualisatie-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-engels",
+      "id": 9866,
+      "preview": "screens/document-zoom-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom",
+      "id": 9922,
+      "preview": "screens/document-zoom-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-zonder-grafiek",
+      "id": 9978,
+      "preview": "screens/document-zoom-zonder-grafiek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-zonder-grafiek-gesprek",
+      "id": 10024,
+      "preview": "screens/document-zoom-zonder-grafiek-gesprek-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-zonder-grafiek-samenvatting",
+      "id": 10070,
+      "preview": "screens/document-zoom-zonder-grafiek-samenvatting-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-zoom-zonder-grafiek-engels",
+      "id": 10116,
+      "preview": "screens/document-zoom-zonder-grafiek-engels-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "accounts",
+      "id": 10162,
+      "preview": "screens/accounts-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "account-chatgpt",
+      "id": 10204,
+      "preview": "screens/account-chatgpt-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "account-api",
+      "id": 10241,
+      "preview": "screens/account-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen-login",
+      "id": 10277,
+      "preview": "screens/instellingen-login-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen-login-browser",
+      "id": 10309,
+      "preview": "screens/instellingen-login-browser-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen-login-klaar",
+      "id": 10345,
+      "preview": "screens/instellingen-login-klaar-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen-api",
+      "id": 10377,
+      "preview": "screens/instellingen-api-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "instellingen-api-controle",
+      "id": 10414,
+      "preview": "screens/instellingen-api-controle-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "sessies-compact",
+      "id": 10447,
+      "preview": "screens/sessies-compact-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "voorbereiden-compact",
+      "id": 10539,
+      "preview": "screens/voorbereiden-compact-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "transcript-compact",
+      "id": 10793,
+      "preview": "screens/transcript-compact-light.png"
+    },
+    {
+      "theme": "Light",
+      "screen": "document-chatgpt-compact",
+      "id": 10841,
+      "preview": "screens/document-chatgpt-compact-light.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies-leeg",
+      "id": 10924,
+      "preview": "screens/sessies-leeg-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies",
+      "id": 10953,
+      "preview": "screens/sessies-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "verwijderen",
+      "id": 11043,
+      "preview": "screens/verwijderen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model",
+      "id": 11076,
+      "preview": "screens/model-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-download",
+      "id": 11114,
+      "preview": "screens/model-download-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-check",
+      "id": 11154,
+      "preview": "screens/model-check-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-load",
+      "id": 11191,
+      "preview": "screens/model-load-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-ready",
+      "id": 11228,
+      "preview": "screens/model-ready-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-error",
+      "id": 11265,
+      "preview": "screens/model-error-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "model-space",
+      "id": 11306,
+      "preview": "screens/model-space-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden",
+      "id": 11344,
+      "preview": "screens/voorbereiden-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden-bewaren",
+      "id": 11616,
+      "preview": "screens/voorbereiden-bewaren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden-engels",
+      "id": 11888,
+      "preview": "screens/voorbereiden-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden-geen-toegang",
+      "id": 12160,
+      "preview": "screens/voorbereiden-geen-toegang-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden-microfoon",
+      "id": 12326,
+      "preview": "screens/voorbereiden-microfoon-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "apparaten",
+      "id": 12492,
+      "preview": "screens/apparaten-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "broninformatie",
+      "id": 12745,
+      "preview": "screens/broninformatie-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname",
+      "id": 12778,
+      "preview": "screens/opname-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-audio",
+      "id": 12888,
+      "preview": "screens/opname-audio-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-engels",
+      "id": 12998,
+      "preview": "screens/opname-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-pauze",
+      "id": 13108,
+      "preview": "screens/opname-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-vertraging",
+      "id": 13168,
+      "preview": "screens/opname-vertraging-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-teruglezen",
+      "id": 13280,
+      "preview": "screens/opname-teruglezen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-hervat",
+      "id": 13387,
+      "preview": "screens/opname-hervat-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "bronverlies",
+      "id": 13466,
+      "preview": "screens/bronverlies-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "bron-herkiezen",
+      "id": 13502,
+      "preview": "screens/bron-herkiezen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies-opname",
+      "id": 13538,
+      "preview": "screens/sessies-opname-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-sluiten",
+      "id": 13628,
+      "preview": "screens/opname-sluiten-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "schijf-vol",
+      "id": 13655,
+      "preview": "screens/schijf-vol-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-afronden",
+      "id": 13686,
+      "preview": "screens/transcript-afronden-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-afronden-audio",
+      "id": 13719,
+      "preview": "screens/transcript-afronden-audio-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript",
+      "id": 13752,
+      "preview": "screens/transcript-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-bewerken",
+      "id": 13801,
+      "preview": "screens/transcript-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-audio",
+      "id": 13857,
+      "preview": "screens/transcript-audio-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-audio-pauze",
+      "id": 13913,
+      "preview": "screens/transcript-audio-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-opslagfout",
+      "id": 13969,
+      "preview": "screens/transcript-opslagfout-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "herstel",
+      "id": 14021,
+      "preview": "screens/herstel-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "herstel-verwijderen",
+      "id": 14058,
+      "preview": "screens/herstel-verwijderen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document",
+      "id": 14091,
+      "preview": "screens/document-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-chatgpt",
+      "id": 14158,
+      "preview": "screens/document-chatgpt-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api",
+      "id": 14238,
+      "preview": "screens/document-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-gesprek",
+      "id": 14319,
+      "preview": "screens/document-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-samenvatting",
+      "id": 14399,
+      "preview": "screens/document-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-taal",
+      "id": 14479,
+      "preview": "screens/document-taal-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-engels",
+      "id": 14515,
+      "preview": "screens/document-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "modellen",
+      "id": 14595,
+      "preview": "screens/modellen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-verzenden",
+      "id": 14627,
+      "preview": "screens/transcript-verzenden-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "koppelingen",
+      "id": 14659,
+      "preview": "screens/koppelingen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login",
+      "id": 14697,
+      "preview": "screens/login-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login-browser",
+      "id": 14729,
+      "preview": "screens/login-browser-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login-klaar",
+      "id": 14765,
+      "preview": "screens/login-klaar-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login-geen-toestemming",
+      "id": 14797,
+      "preview": "screens/login-geen-toestemming-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login-mislukt",
+      "id": 14831,
+      "preview": "screens/login-mislukt-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "login-verlopen",
+      "id": 14865,
+      "preview": "screens/login-verlopen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "api",
+      "id": 14899,
+      "preview": "screens/api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "api-controle",
+      "id": 14936,
+      "preview": "screens/api-controle-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "api-ongeldig",
+      "id": 14969,
+      "preview": "screens/api-ongeldig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "limiet",
+      "id": 15008,
+      "preview": "screens/limiet-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren",
+      "id": 15044,
+      "preview": "screens/genereren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "generatie-annuleren",
+      "id": 15077,
+      "preview": "screens/generatie-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "generatie-mislukt",
+      "id": 15109,
+      "preview": "screens/generatie-mislukt-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "generatie-ongeldig",
+      "id": 15143,
+      "preview": "screens/generatie-ongeldig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "generatie-geweigerd",
+      "id": 15177,
+      "preview": "screens/generatie-geweigerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept",
+      "id": 15211,
+      "preview": "screens/concept-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-bewerken",
+      "id": 15276,
+      "preview": "screens/concept-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-gecontroleerd",
+      "id": 15353,
+      "preview": "screens/concept-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-verouderd",
+      "id": 15418,
+      "preview": "screens/concept-verouderd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concepten",
+      "id": 15486,
+      "preview": "screens/concepten-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "actie-bewerken",
+      "id": 15524,
+      "preview": "screens/actie-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "visualisatie",
+      "id": 15571,
+      "preview": "screens/visualisatie-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "visualisatie-ongeldig",
+      "id": 15639,
+      "preview": "screens/visualisatie-ongeldig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek",
+      "id": 15707,
+      "preview": "screens/concept-zonder-grafiek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export",
+      "id": 15762,
+      "preview": "screens/export-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-bezig",
+      "id": 15818,
+      "preview": "screens/export-bezig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-gedeeltelijk",
+      "id": 15848,
+      "preview": "screens/export-gedeeltelijk-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-klaar",
+      "id": 15890,
+      "preview": "screens/export-klaar-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-geen-toegang",
+      "id": 15933,
+      "preview": "screens/export-geen-toegang-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-pdf-bezig",
+      "id": 15970,
+      "preview": "screens/export-pdf-bezig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-overschrijven",
+      "id": 16001,
+      "preview": "screens/export-overschrijven-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-map",
+      "id": 16034,
+      "preview": "screens/export-map-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-word",
+      "id": 16070,
+      "preview": "screens/export-word-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-pdf",
+      "id": 16125,
+      "preview": "screens/export-pdf-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen",
+      "id": 16180,
+      "preview": "screens/instellingen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-gesprek-ongekoppeld",
+      "id": 16226,
+      "preview": "screens/document-gesprek-ongekoppeld-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-samenvatting-ongekoppeld",
+      "id": 16293,
+      "preview": "screens/document-samenvatting-ongekoppeld-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api-gesprek",
+      "id": 16360,
+      "preview": "screens/document-api-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api-samenvatting",
+      "id": 16441,
+      "preview": "screens/document-api-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api-engels",
+      "id": 16522,
+      "preview": "screens/document-api-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api-taal",
+      "id": 16603,
+      "preview": "screens/document-api-taal-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "modellen-api",
+      "id": 16639,
+      "preview": "screens/modellen-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api",
+      "id": 16671,
+      "preview": "screens/genereren-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "generatie-annuleren-api",
+      "id": 16704,
+      "preview": "screens/generatie-annuleren-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-audio-pauze",
+      "id": 16736,
+      "preview": "screens/opname-audio-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-engels-pauze",
+      "id": 16796,
+      "preview": "screens/opname-engels-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-microfoon",
+      "id": 16856,
+      "preview": "screens/opname-microfoon-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-microfoon-pauze",
+      "id": 16937,
+      "preview": "screens/opname-microfoon-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-opgeslagen",
+      "id": 16993,
+      "preview": "screens/transcript-opgeslagen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-verzenden-api",
+      "id": 17045,
+      "preview": "screens/transcript-verzenden-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-verzenden-ongekoppeld",
+      "id": 17077,
+      "preview": "screens/transcript-verzenden-ongekoppeld-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-word-alleen-bezig",
+      "id": 17109,
+      "preview": "screens/export-word-alleen-bezig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-word-alleen-klaar",
+      "id": 17139,
+      "preview": "screens/export-word-alleen-klaar-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-pdf-alleen-bezig",
+      "id": 17173,
+      "preview": "screens/export-pdf-alleen-bezig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-pdf-alleen-klaar",
+      "id": 17203,
+      "preview": "screens/export-pdf-alleen-klaar-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "export-pdf-herstel-map",
+      "id": 17237,
+      "preview": "screens/export-pdf-herstel-map-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies-na-verwijderen",
+      "id": 17274,
+      "preview": "screens/sessies-na-verwijderen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies-herstel-verwijderd",
+      "id": 17359,
+      "preview": "screens/sessies-herstel-verwijderd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "herstel-bezig",
+      "id": 17449,
+      "preview": "screens/herstel-bezig-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "herstel-transcript",
+      "id": 17479,
+      "preview": "screens/herstel-transcript-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-engels",
+      "id": 17514,
+      "preview": "screens/transcript-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-engels-bewerken",
+      "id": 17563,
+      "preview": "screens/transcript-engels-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-microfoon",
+      "id": 17619,
+      "preview": "screens/transcript-microfoon-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-microfoon-bewerken",
+      "id": 17668,
+      "preview": "screens/transcript-microfoon-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-afronden-engels",
+      "id": 17724,
+      "preview": "screens/transcript-afronden-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-afronden-microfoon",
+      "id": 17757,
+      "preview": "screens/transcript-afronden-microfoon-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-hervat-pauze",
+      "id": 17790,
+      "preview": "screens/opname-hervat-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-hervat-bronnen",
+      "id": 17844,
+      "preview": "screens/opname-hervat-bronnen-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "opname-hervat-bronnen-pauze",
+      "id": 17952,
+      "preview": "screens/opname-hervat-bronnen-pauze-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-afronden-hervat",
+      "id": 18010,
+      "preview": "screens/transcript-afronden-hervat-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-hervat",
+      "id": 18043,
+      "preview": "screens/transcript-hervat-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-gesprek",
+      "id": 18094,
+      "preview": "screens/concept-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-gesprek-bewerken",
+      "id": 18159,
+      "preview": "screens/concept-gesprek-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-gesprek-gecontroleerd",
+      "id": 18236,
+      "preview": "screens/concept-gesprek-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-gesprek",
+      "id": 18301,
+      "preview": "screens/genereren-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-gesprek-annuleren",
+      "id": 18334,
+      "preview": "screens/genereren-gesprek-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-gesprek",
+      "id": 18366,
+      "preview": "screens/genereren-api-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-gesprek-annuleren",
+      "id": 18399,
+      "preview": "screens/genereren-api-gesprek-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-samenvatting",
+      "id": 18431,
+      "preview": "screens/concept-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-samenvatting-bewerken",
+      "id": 18496,
+      "preview": "screens/concept-samenvatting-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-samenvatting-gecontroleerd",
+      "id": 18573,
+      "preview": "screens/concept-samenvatting-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-samenvatting",
+      "id": 18638,
+      "preview": "screens/genereren-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-samenvatting-annuleren",
+      "id": 18671,
+      "preview": "screens/genereren-samenvatting-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-samenvatting",
+      "id": 18703,
+      "preview": "screens/genereren-api-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-samenvatting-annuleren",
+      "id": 18736,
+      "preview": "screens/genereren-api-samenvatting-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-engels",
+      "id": 18768,
+      "preview": "screens/concept-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-engels-bewerken",
+      "id": 18833,
+      "preview": "screens/concept-engels-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-engels-gecontroleerd",
+      "id": 18910,
+      "preview": "screens/concept-engels-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-engels",
+      "id": 18975,
+      "preview": "screens/genereren-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-engels-annuleren",
+      "id": 19008,
+      "preview": "screens/genereren-engels-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-engels",
+      "id": 19040,
+      "preview": "screens/genereren-api-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "genereren-api-engels-annuleren",
+      "id": 19073,
+      "preview": "screens/genereren-api-engels-annuleren-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-transcript-engels",
+      "id": 19105,
+      "preview": "screens/document-transcript-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-verzenden-engels",
+      "id": 19185,
+      "preview": "screens/transcript-verzenden-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-gecontroleerd",
+      "id": 19217,
+      "preview": "screens/concept-zonder-grafiek-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-bewerken",
+      "id": 19272,
+      "preview": "screens/concept-zonder-grafiek-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-gesprek",
+      "id": 19337,
+      "preview": "screens/concept-zonder-grafiek-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-gesprek-gecontroleerd",
+      "id": 19392,
+      "preview": "screens/concept-zonder-grafiek-gesprek-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-gesprek-bewerken",
+      "id": 19447,
+      "preview": "screens/concept-zonder-grafiek-gesprek-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-samenvatting",
+      "id": 19512,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-samenvatting-gecontroleerd",
+      "id": 19567,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-samenvatting-bewerken",
+      "id": 19622,
+      "preview": "screens/concept-zonder-grafiek-samenvatting-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-engels",
+      "id": 19687,
+      "preview": "screens/concept-zonder-grafiek-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-engels-gecontroleerd",
+      "id": 19742,
+      "preview": "screens/concept-zonder-grafiek-engels-gecontroleerd-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "concept-zonder-grafiek-engels-bewerken",
+      "id": 19797,
+      "preview": "screens/concept-zonder-grafiek-engels-bewerken-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-1",
+      "id": 19862,
+      "preview": "screens/sessie-1-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-2",
+      "id": 19893,
+      "preview": "screens/sessie-2-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-3",
+      "id": 19924,
+      "preview": "screens/sessie-3-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-4",
+      "id": 19955,
+      "preview": "screens/sessie-4-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-5",
+      "id": 19986,
+      "preview": "screens/sessie-5-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-6",
+      "id": 20017,
+      "preview": "screens/sessie-6-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-7",
+      "id": 20048,
+      "preview": "screens/sessie-7-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessie-8",
+      "id": 20079,
+      "preview": "screens/sessie-8-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-api-ongekoppeld",
+      "id": 20110,
+      "preview": "screens/document-api-ongekoppeld-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "visualisatie-gesprek",
+      "id": 20177,
+      "preview": "screens/visualisatie-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-gesprek",
+      "id": 20245,
+      "preview": "screens/document-zoom-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "visualisatie-samenvatting",
+      "id": 20301,
+      "preview": "screens/visualisatie-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-samenvatting",
+      "id": 20369,
+      "preview": "screens/document-zoom-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "visualisatie-engels",
+      "id": 20425,
+      "preview": "screens/visualisatie-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-engels",
+      "id": 20493,
+      "preview": "screens/document-zoom-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom",
+      "id": 20549,
+      "preview": "screens/document-zoom-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-zonder-grafiek",
+      "id": 20605,
+      "preview": "screens/document-zoom-zonder-grafiek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-zonder-grafiek-gesprek",
+      "id": 20651,
+      "preview": "screens/document-zoom-zonder-grafiek-gesprek-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-zonder-grafiek-samenvatting",
+      "id": 20697,
+      "preview": "screens/document-zoom-zonder-grafiek-samenvatting-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-zoom-zonder-grafiek-engels",
+      "id": 20743,
+      "preview": "screens/document-zoom-zonder-grafiek-engels-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "accounts",
+      "id": 20789,
+      "preview": "screens/accounts-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "account-chatgpt",
+      "id": 20831,
+      "preview": "screens/account-chatgpt-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "account-api",
+      "id": 20868,
+      "preview": "screens/account-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen-login",
+      "id": 20904,
+      "preview": "screens/instellingen-login-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen-login-browser",
+      "id": 20936,
+      "preview": "screens/instellingen-login-browser-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen-login-klaar",
+      "id": 20972,
+      "preview": "screens/instellingen-login-klaar-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen-api",
+      "id": 21004,
+      "preview": "screens/instellingen-api-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "instellingen-api-controle",
+      "id": 21041,
+      "preview": "screens/instellingen-api-controle-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "sessies-compact",
+      "id": 21074,
+      "preview": "screens/sessies-compact-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "voorbereiden-compact",
+      "id": 21166,
+      "preview": "screens/voorbereiden-compact-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "transcript-compact",
+      "id": 21420,
+      "preview": "screens/transcript-compact-dark.png"
+    },
+    {
+      "theme": "Dark",
+      "screen": "document-chatgpt-compact",
+      "id": 21468,
+      "preview": "screens/document-chatgpt-compact-dark.png"
+    }
+  ],
+  "prototype_links": 3100,
+  "backup": "C:\\Users\\Jelle Dimmendaal\\AppData\\Local\\Temp\\opencode\\transcrai-design-t40chbxv\\before.figcraft"
+}
