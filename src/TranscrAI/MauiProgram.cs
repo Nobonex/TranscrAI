@@ -21,6 +21,17 @@ public static class MauiProgram
         builder.Services.AddSingleton<WindowsAudioDevices>();
         builder.Services.AddSingleton<WindowsAudioCapture>();
         builder.Services.AddSingleton<LocalRecordings>();
+        builder.Services.AddSingleton(new HttpClient());
+        builder.Services.AddSingleton<LocalSpeechModel>();
+        builder.Services.AddSingleton<LocalTranscription>();
+        builder.Services.AddTransient<SpeechModelViewModel>();
+        builder.Services.AddSingleton(SecureStorage.Default);
+        builder.Services.AddSingleton<OpenAiConnections>();
+        builder.Services.AddSingleton<DocumentWorkflow>();
+        builder.Services.AddSingleton<DocumentExport>();
+        builder.Services.AddTransient<OpenAiSettingsViewModel>();
+        builder.Services.AddTransient<DocumentViewModel>();
+        builder.Services.AddTransient<SessionDetailViewModel>();
         builder.Services.AddTransient<SessionsViewModel>();
         builder.Services.AddTransient<RecordingSetupViewModel>();
         builder.Services.AddTransient<RecordingCaptureViewModel>();

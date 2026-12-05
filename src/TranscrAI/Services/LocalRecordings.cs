@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace TranscrAI.Services;
 
 public sealed record RecordingManifest(
-    string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals);
+    string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals, bool KeepAudio = true);
 
 public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder);
 
@@ -14,13 +14,82 @@ public sealed class LocalRecordings
 
     public string NewFolder() => Path.Combine(Root, Guid.NewGuid().ToString("N"));
 
-    public async Task SaveAsync(string folder, RecordingManifest manifest)
+    internal static async Task<T?> ReadJsonAsync<T>(string file)
     {
-        var path = Path.Combine(folder, "opname.json");
-        var pending = path + ".tmp";
-        await using (var stream = File.Create(pending))
-            await JsonSerializer.SerializeAsync(stream, manifest);
-        File.Move(pending, path, overwrite: true);
+        try
+        {
+            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, bufferSize: 4096, useAsync: true);
+            return await JsonSerializer.DeserializeAsync<T>(stream);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return default;
+        }
+    }
+
+    internal static async Task WriteJsonAsync<T>(string path, T value)
+    {
+        var pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = File.Create(pending))
+                await JsonSerializer.SerializeAsync(stream, value);
+            File.Move(pending, path, overwrite: true);
+        }
+        finally { File.Delete(pending); }
+    }
+
+    public Task SaveAsync(string folder, RecordingManifest manifest) =>
+        WriteJsonAsync(Path.Combine(folder, "opname.json"), manifest);
+
+    public Task<TranscriptDocument?> LoadTranscriptAsync(string folder) =>
+        ReadJsonAsync<TranscriptDocument>(Path.Combine(folder, "transcript.json"));
+
+    public Task SaveTranscriptAsync(string folder, TranscriptDocument document) =>
+        WriteJsonAsync(Path.Combine(folder, "transcript.json"), document);
+
+    public Task<RecordingManifest?> LoadManifestAsync(string folder) =>
+        ReadJsonAsync<RecordingManifest>(Path.Combine(folder, "opname.json"));
+
+    public async Task<DocumentDraft[]> LoadDraftsAsync(string folder)
+    {
+        var directory = Path.Combine(folder, "Documenten");
+        if (!Directory.Exists(directory))
+            return [];
+        var drafts = new List<DocumentDraft>();
+        foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
+        {
+            try
+            {
+                var draft = await ReadJsonAsync<DocumentDraft>(path);
+                if (draft?.Content is not null && DocumentWorkflow.Validate(draft.Content))
+                    drafts.Add(draft);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        }
+        return drafts.OrderByDescending(draft => draft.CreatedAt).ToArray();
+    }
+
+    public Task SaveDraftAsync(string folder, DocumentDraft draft)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(folder, "Documenten")).FullName;
+        return WriteJsonAsync(Path.Combine(directory, $"{draft.Id:N}.json"), draft);
+    }
+
+    public void DeleteSession(string folder)
+    {
+        var info = new DirectoryInfo(folder);
+        if (!string.Equals(info.Parent?.FullName, Path.GetFullPath(Root), StringComparison.OrdinalIgnoreCase) ||
+            !Guid.TryParseExact(info.Name, "N", out _) || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("Ongeldige sessiemap.");
+        Directory.Delete(folder, recursive: true);
+    }
+
+    public void RemoveTemporaryAudio(string folder)
+    {
+        foreach (var file in Directory.EnumerateFiles(folder, "*.wav"))
+            File.Delete(file);
     }
 
     public Task<LocalRecording[]> ListAsync(string? activeFolder) => Task.Run(async () =>
@@ -61,7 +130,11 @@ public sealed class LocalRecordings
     {
         try
         {
-            if (!folder.EnumerateFiles("*.wav").Any(file => file.Length > 0))
+            TranscriptDocument? transcript = null;
+            try { transcript = await ReadJsonAsync<TranscriptDocument>(Path.Combine(folder.FullName, "transcript.json")); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+            var hasTranscript = transcript?.Segments is not null;
+            if (!hasTranscript && !folder.EnumerateFiles("*.wav").Any(file => file.Length > 0))
                 return null;
 
             var path = Path.Combine(folder.FullName, "opname.json");
@@ -78,8 +151,10 @@ public sealed class LocalRecordings
                     var incomplete = !manifest.Finished ||
                         manifest.Intervals.Any(interval => interval?.Error is not null) ||
                         !manifest.Intervals.Any(interval => interval?.Tracks?.Any(track => track is { AudioFrames: > 0 }) == true);
-                    return new LocalRecording(manifest.Title, manifest.CreatedAt, duration,
-                        incomplete ? "Audio controleren" : "Audio bewaard", folder.FullName);
+                    var hasDraft = hasTranscript && Directory.Exists(Path.Combine(folder.FullName, "Documenten"));
+                    return new LocalRecording(transcript?.Title ?? manifest.Title, manifest.CreatedAt, duration,
+                        hasDraft ? "Concept" : hasTranscript ? "Transcript" : incomplete ? "Audio controleren" : "Audio bewaard",
+                        folder.FullName);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -87,8 +162,8 @@ public sealed class LocalRecordings
                 // Crash recovery: WAV fragments may outlive their metadata.
             }
 
-            return new LocalRecording("Onvolledige opname", new DateTimeOffset(folder.CreationTimeUtc),
-                TimeSpan.Zero, "Audio controleren", folder.FullName);
+            return new LocalRecording(transcript?.Title ?? "Onvolledige opname", new DateTimeOffset(folder.CreationTimeUtc),
+                TimeSpan.Zero, hasTranscript ? "Transcript" : "Audio controleren", folder.FullName);
         }
         catch (DirectoryNotFoundException)
         {

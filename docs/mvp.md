@@ -20,6 +20,13 @@
 - Doorloop met beide OpenAI-koppelingen elk van de drie workflows. Bij een onderbroken verbinding blijft het transcript beschikbaar en kan de gebruiker de workflow opnieuw starten.
 - Gebruik voor export één transcript met voldoende cijfergegevens en één zonder. Controleer dat Word en PDF dezelfde inhoud en eventuele visualisaties bevatten, zonder dat ontbrekende waarden worden ingevuld door het model.
 
+### Uitgevoerde proeven — 5 december 2026
+
+- Windows 11 x64 (Ryzen 9 9950X): Whisper Small Q5_1 geïnstalleerd en op integriteit gecontroleerd. Engelse en Nederlandse testspraak via WASAPI-loopback verschenen live en werden na stoppen lokaal opgeslagen. In de Nederlandse proef waren ook microfoonframes aanwezig; herkenning van afzonderlijk ingesproken microfoonspraak is daarmee nog niet aangetoond.
+- Windows UI Automation bevestigde tijdelijke-audio-opruiming na opslag, het heropenen van een sessie, een blijvende titelcorrectie en documentcontrole met afdrukpagina en bronverwijzing.
+- Met gesimuleerde Responses API-antwoorden leverden beide betaalroutes voor elk van de drie workflows een concept op. Een afgebroken stream leverde geen concept op. De lokale uitvoerproef genereerde een valide, bewerkbare Word-export en PDF met en zonder grafiek; na een bestandsconflict kon alleen PDF opnieuw worden geschreven.
+- Nog te valideren: Nederlandstalige en Engelstalige microfoonspraak, een gesprek met twee herkenbare bronnen, een opname met het netwerk uitgeschakeld, onderstaande duur- en kwaliteitsdoelen, en live generatie met beide OpenAI-koppelingen.
+
 ## Voorlopige meetdoelen voor lokale transcriptie
 
 Deze cijfers zijn startwaarden voor de modelproef in [issue #6](https://github.com/Nobonex/TranscrAI/issues/6), geen gemeten prestaties. Leg daar de werkelijke resultaten en definitieve minimumvereisten vast.

@@ -1,0 +1,329 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace TranscrAI.Services;
+
+public enum OpenAiRoute { ChatGpt, ApiKey }
+
+public sealed record ChatGptAccount(string ClientId, string Subject, string Label, string? AccessToken,
+    string? RefreshToken, string? IdToken, DateTimeOffset ExpiresAt, string[]? Scopes = null)
+{
+    public override string ToString() => Label;
+    public bool CanUsePlan => Scopes?.Contains(OpenAiConnections.PlanScope) == true;
+}
+
+public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage)
+{
+    private const string Issuer = "https://auth.openai.com";
+    private const string Resource = "https://api.openai.com/v1";
+    private const string TokenEndpoint = Issuer + "/api/accounts/oauth/token";
+    private const string Discovery = Issuer + "/.well-known/openid-configuration";
+    internal const string PlanScope = "chatgpt.tokens.use.direct";
+    private const string AccountKey = "openai.chatgpt.accounts";
+    private const string ApiKey = "openai.platform.key";
+    private readonly SemaphoreSlim _credentials = new(1, 1);
+    private readonly SemaphoreSlim _signIn = new(1, 1);
+
+    public Task<string?> GetApiKeyAsync() => storage.GetAsync(ApiKey);
+    public Task SaveApiKeyAsync(string key) => storage.SetAsync(ApiKey, key.Trim());
+    public void RemoveApiKey() => storage.Remove(ApiKey);
+
+    public async Task<ChatGptAccount[]> AccountsAsync()
+    {
+        var stored = await storage.GetAsync(AccountKey);
+        return stored is null ? [] : JsonSerializer.Deserialize<ChatGptAccount[]>(stored) ?? [];
+    }
+
+    public async Task<ChatGptAccount> SignInAsync(string? clientId, CancellationToken token)
+    {
+        await _signIn.WaitAsync(token);
+        try
+        {
+            var old = (await AccountsAsync()).SingleOrDefault(account => account.ClientId == clientId);
+            var hostId = Preferences.Default.Get("openai.host", "");
+            if (hostId.Length == 0)
+            {
+                hostId = $"urn:uuid:{Guid.NewGuid():D}";
+                Preferences.Default.Set("openai.host", hostId);
+            }
+
+            var verifier = RandomValue();
+            var state = RandomValue();
+            var nonce = RandomValue();
+            using var listener = OpenLoopback(out var origin);
+            var callback = origin + "auth/callback";
+            var args = new Dictionary<string, string>
+            {
+                ["client_id"] = old?.ClientId ?? "dynamic_agent_client",
+                ["ext_agent_host_id"] = hostId,
+                ["response_type"] = "code",
+                ["redirect_uri"] = callback,
+                ["scope"] = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
+                ["resource"] = Resource,
+                ["state"] = state,
+                ["nonce"] = nonce,
+                ["code_challenge_method"] = "S256",
+                ["code_challenge"] = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
+            };
+            if (old is null)
+                args["agent_name_hint"] = "TranscrAI";
+            if (old?.IdToken is { } hint)
+                args["id_token_hint"] = hint;
+            if (old is { CanUsePlan: false })
+                args["prompt"] = "consent";
+
+            var query = string.Join("&", args.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
+            if (!await Launcher.Default.OpenAsync(new Uri($"{Issuer}/api/accounts/authorize?{query}")))
+                throw new InvalidOperationException("De browser kon niet worden geopend.");
+
+            string code;
+            string issued;
+            while (true)
+            {
+                var context = await listener.GetContextAsync().WaitAsync(token);
+                var request = context.Request;
+                var returnedState = request.QueryString["state"];
+                var valid = request.HttpMethod == "GET" && request.Url?.AbsoluteUri.StartsWith(callback + "?", StringComparison.Ordinal) == true &&
+                    returnedState is not null && CryptographicOperations.FixedTimeEquals(
+                        Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(returnedState));
+                context.Response.StatusCode = valid ? 200 : 400;
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                var page = Encoding.UTF8.GetBytes(valid
+                    ? "Ga terug naar TranscrAI om de aanmelding af te ronden."
+                    : "Ongeldige aanmeldcallback.");
+                context.Response.ContentLength64 = page.Length;
+                try { await context.Response.OutputStream.WriteAsync(page, token); }
+                catch (HttpListenerException) { }
+                finally { context.Response.Close(); }
+                if (!valid)
+                    continue;
+
+                if (request.QueryString["error"] is not null)
+                    throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
+                code = request.QueryString["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
+                issued = request.QueryString["client_id"] ?? old?.ClientId ?? "";
+                if (issued.Length == 0 || issued.Length > 256 || issued == "dynamic_agent_client" ||
+                    (old is not null && issued != old.ClientId))
+                    throw new InvalidOperationException("ChatGPT heeft geen geldige appregistratie teruggegeven.");
+                break;
+            }
+
+            using var credentials = await ExchangeAsync(new()
+            {
+                ["grant_type"] = "authorization_code", ["client_id"] = issued, ["code"] = code,
+                ["code_verifier"] = verifier, ["redirect_uri"] = callback, ["resource"] = Resource
+            }, token);
+            var idToken = Required(credentials.RootElement, "id_token");
+            var identity = await ValidateAsync(idToken, issued, nonce, token);
+            if (old is not null && old.Subject != identity.Subject)
+                throw new InvalidOperationException("De aangemelde account hoort niet bij deze registratie.");
+
+            var account = ReadCredentials(credentials.RootElement,
+                new ChatGptAccount(issued, identity.Subject, identity.Label, null, null, idToken, default), true);
+            await _credentials.WaitAsync(token);
+            try
+            {
+                await using var mutex = await LockRefreshAsync(token);
+                await ReplaceAsync(account);
+            }
+            finally { _credentials.Release(); }
+            return account;
+        }
+        finally { _signIn.Release(); }
+    }
+
+    public async Task<string> BearerAsync(OpenAiRoute route, string? clientId, CancellationToken token)
+    {
+        if (route == OpenAiRoute.ApiKey)
+            return await GetApiKeyAsync() ?? throw new InvalidOperationException("Voeg eerst een OpenAI API-sleutel toe.");
+
+        await _credentials.WaitAsync(token);
+        try
+        {
+            // A second app process must not race the rotating refresh token.
+            await using var mutex = await LockRefreshAsync(token);
+            var account = (await AccountsAsync()).SingleOrDefault(item => item.ClientId == clientId);
+            if (account?.RefreshToken is null || account.AccessToken is null)
+                throw new InvalidOperationException("Meld je aan met ChatGPT.");
+            if (!account.CanUsePlan)
+                throw new InvalidOperationException("Geef toestemming voor gebruik van je ChatGPT-abonnement.");
+            if (account.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(2))
+                return account.AccessToken;
+
+            try
+            {
+                using var credentials = await ExchangeAsync(new()
+                {
+                    ["grant_type"] = "refresh_token", ["client_id"] = account.ClientId,
+                    ["refresh_token"] = account.RefreshToken, ["resource"] = Resource
+                }, token);
+                account = ReadCredentials(credentials.RootElement, account, false);
+                await ReplaceAsync(account);
+                if (!account.CanUsePlan)
+                    throw new InvalidOperationException("Geef opnieuw toestemming voor gebruik van je ChatGPT-abonnement.");
+                return account.AccessToken!;
+            }
+            catch (ExpiredRefreshTokenException)
+            {
+                await ReplaceAsync(account with { AccessToken = null, RefreshToken = null, ExpiresAt = default });
+                throw new InvalidOperationException("De ChatGPT-sessie is verlopen. Meld je opnieuw aan.");
+            }
+        }
+        finally { _credentials.Release(); }
+    }
+
+    public async Task<bool> SignOutAsync(string clientId, CancellationToken token)
+    {
+        await _credentials.WaitAsync(token);
+        try
+        {
+            await using var mutex = await LockRefreshAsync(token);
+            var account = (await AccountsAsync()).SingleOrDefault(item => item.ClientId == clientId);
+            if (account is null)
+                return true;
+
+            var revoked = account.RefreshToken is null;
+            try
+            {
+                if (account.RefreshToken is { } refreshToken)
+                {
+                    var endpoint = await DiscoverAsync("revocation_endpoint", token);
+                    for (var attempt = 0; attempt < 2; attempt++)
+                    {
+                        if (attempt != 0)
+                            await Task.Delay(TimeSpan.FromMilliseconds(500), token);
+                        try
+                        {
+                            using var request = new FormUrlEncodedContent(new Dictionary<string, string>
+                            {
+                                ["token"] = refreshToken, ["token_type_hint"] = "refresh_token",
+                                ["client_id"] = account.ClientId
+                            });
+                            using var response = await http.PostAsync(endpoint, request, token);
+                            revoked = response.StatusCode == HttpStatusCode.OK;
+                            if ((int)response.StatusCode < 500)
+                                break;
+                        }
+                        catch (HttpRequestException) when (attempt == 0) { }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException) { }
+            await ReplaceAsync(account with { AccessToken = null, RefreshToken = null, IdToken = null, ExpiresAt = default });
+            return revoked;
+        }
+        finally { _credentials.Release(); }
+    }
+
+    private async Task<(string Subject, string Label)> ValidateAsync(string jwt, string clientId, string nonce,
+        CancellationToken token)
+    {
+        var endpoint = await DiscoverAsync("jwks_uri", token);
+        var keys = new JsonWebKeySet(await http.GetStringAsync(endpoint, token));
+        var handler = new JsonWebTokenHandler { MapInboundClaims = false };
+        var validation = await handler.ValidateTokenAsync(jwt, new TokenValidationParameters
+        {
+            ValidIssuer = Issuer,
+            ValidAudience = clientId,
+            IssuerSigningKeys = keys.GetSigningKeys(),
+            ValidateIssuerSigningKey = true,
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        });
+        if (!validation.IsValid || validation.SecurityToken is not JsonWebToken verified ||
+            !verified.TryGetClaim("nonce", out var returnedNonce) || returnedNonce.Value != nonce ||
+            string.IsNullOrWhiteSpace(verified.Subject))
+            throw new InvalidOperationException("Het ChatGPT-identiteitstoken kon niet worden gevalideerd.");
+
+        return (verified.Subject, verified.TryGetClaim("email", out var email) ? email.Value : "ChatGPT");
+    }
+
+    private async Task<Uri> DiscoverAsync(string property, CancellationToken token)
+    {
+        using var configuration = JsonDocument.Parse(await http.GetStringAsync(Discovery, token));
+        var url = new Uri(Required(configuration.RootElement, property));
+        if (url.Scheme != "https" || url.Host != "auth.openai.com" || !url.IsDefaultPort)
+            throw new InvalidOperationException("Onverwachte OpenAI-aanmeldconfiguratie.");
+        return url;
+    }
+
+    private async Task<JsonDocument> ExchangeAsync(Dictionary<string, string> fields, CancellationToken token)
+    {
+        using var body = new FormUrlEncodedContent(fields);
+        using var response = await http.PostAsync(TokenEndpoint, body, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            if (fields["grant_type"] == "refresh_token" && (int)response.StatusCode is >= 400 and < 500)
+            {
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+                if (error.RootElement.TryGetProperty("error", out var value) && value.ValueKind == JsonValueKind.String &&
+                    value.GetString() is "invalid_grant" or "invalid_refresh_token" or "token_expired" or "refresh_token_expired" or
+                        "refresh_token_invalidated" or "refresh_token_reused")
+                    throw new ExpiredRefreshTokenException();
+            }
+            throw new InvalidOperationException(response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized
+                ? "ChatGPT-toegang is verlopen of geweigerd. Meld je opnieuw aan."
+                : "ChatGPT-aanmelding is tijdelijk niet beschikbaar.");
+        }
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+    }
+
+    private async Task ReplaceAsync(ChatGptAccount account)
+    {
+        var accounts = (await AccountsAsync()).Where(item => item.ClientId != account.ClientId).Append(account).ToArray();
+        await storage.SetAsync(AccountKey, JsonSerializer.Serialize(accounts));
+    }
+
+    private static ChatGptAccount ReadCredentials(JsonElement body, ChatGptAccount account, bool initial)
+    {
+        if (!string.Equals(Required(body, "token_type"), "Bearer", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("ChatGPT gaf een niet-ondersteund tokentype terug.");
+        var scopes = body.TryGetProperty("scope", out var scope)
+            ? (scope.GetString() ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            : initial ? [] : account.Scopes;
+        return account with
+        {
+            AccessToken = Required(body, "access_token"),
+            RefreshToken = body.TryGetProperty("refresh_token", out var refresh) ? refresh.GetString() : account.RefreshToken,
+            ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(body.GetProperty("expires_in").GetInt32()),
+            Scopes = scopes
+        };
+    }
+
+    private sealed class ExpiredRefreshTokenException : Exception;
+
+    private static string Required(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.GetString() is { Length: > 0 } text
+            ? text : throw new InvalidOperationException("OpenAI gaf een onvolledig aanmeldantwoord terug.");
+
+    private static string RandomValue() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+
+    private static HttpListener OpenLoopback(out string origin)
+    {
+        var port = new TcpListener(IPAddress.Loopback, 0);
+        port.Start();
+        origin = $"http://127.0.0.1:{((IPEndPoint)port.LocalEndpoint).Port}/";
+        port.Stop();
+        var listener = new HttpListener();
+        try { listener.Prefixes.Add(origin); listener.Start(); return listener; }
+        catch { listener.Close(); throw; }
+    }
+
+    private static async Task<FileStream> LockRefreshAsync(CancellationToken token)
+    {
+        var path = Path.Combine(FileSystem.AppDataDirectory, "openai.lock");
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { await Task.Delay(150, token); }
+        }
+    }
+}

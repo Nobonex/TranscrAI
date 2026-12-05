@@ -22,6 +22,7 @@ public sealed class CaptureInterval
     private readonly TaskCompletionSource<bool> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly double[] _levels;
     private long _start;
+    private TimeSpan _offset;
 
     internal CaptureInterval(RecordingSource[] sources, string? folder, int number, long sessionStart)
     {
@@ -31,6 +32,7 @@ public sealed class CaptureInterval
 
     public Task<bool> Started => _started.Task;
     public Task<CaptureResult> Completion { get; }
+    public TimeSpan Offset => _offset;
     public double GetLevel(int index) => Volatile.Read(ref _levels[index]);
     public TimeSpan Elapsed
     {
@@ -72,6 +74,7 @@ public sealed class CaptureInterval
 
             var start = Stopwatch.GetTimestamp();
             offset = Stopwatch.GetElapsedTime(sessionStart, start);
+            _offset = offset;
             foreach (var track in tracks)
             {
                 current = track.Source;

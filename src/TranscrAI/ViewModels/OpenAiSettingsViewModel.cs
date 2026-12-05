@@ -1,0 +1,160 @@
+using System.Net;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TranscrAI.Services;
+
+namespace TranscrAI.ViewModels;
+
+public sealed record AccountChoice(string ClientId, string Label, bool SignedIn, bool PlanEnabled)
+{
+    public bool Connected => SignedIn && PlanEnabled;
+    public override string ToString() => $"{Label} · {ClientId[^Math.Min(6, ClientId.Length)..]}" +
+        (Connected ? "" : " · niet aangemeld");
+}
+
+public partial class OpenAiSettingsViewModel(OpenAiConnections connections, DocumentWorkflow workflow) : ObservableObject
+{
+    [ObservableProperty]
+    public partial AccountChoice[]? Accounts { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInAgainCommand), nameof(SignOutCommand))]
+    [NotifyPropertyChangedFor(nameof(AccountStatus))]
+    public partial AccountChoice? Account { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddAccountCommand), nameof(SignInAgainCommand), nameof(SignOutCommand),
+        nameof(SaveKeyCommand), nameof(RemoveKeyCommand), nameof(AddOrReconnectCommand))]
+    public partial bool Busy { get; private set; }
+
+    [ObservableProperty]
+    public partial string? KeyInput { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveKeyCommand))]
+    public partial string? KeyLabel { get; private set; }
+
+    public bool HasKey { get; private set; }
+
+    [ObservableProperty]
+    public partial string? Message { get; private set; }
+
+    public string AccountStatus => Account switch
+    {
+        { Connected: true } => "ChatGPT-abonnement gekoppeld",
+        { SignedIn: true } => "Geef toestemming voor gebruik van je ChatGPT-abonnement",
+        not null => "Meld je opnieuw aan met ChatGPT",
+        _ => "Geen ChatGPT-account gekoppeld"
+    };
+
+    public async Task ReloadAsync()
+    {
+        try { await RefreshAsync(); }
+        catch (Exception ex) when (IsConnectionError(ex))
+        {
+            Message = "De opgeslagen koppelingen konden niet worden gelezen.";
+        }
+    }
+
+    private async Task RefreshAsync(string? active = null)
+    {
+        var id = active ?? Account?.ClientId ?? Preferences.Default.Get("openai.account", "");
+        Accounts = (await connections.AccountsAsync()).Select(account =>
+            new AccountChoice(account.ClientId, account.Label, account.AccessToken is not null, account.CanUsePlan)).ToArray();
+        Account = Accounts.FirstOrDefault(account => account.ClientId == id) ?? Accounts.FirstOrDefault();
+        var key = await connections.GetApiKeyAsync();
+        HasKey = !string.IsNullOrWhiteSpace(key);
+        KeyLabel = key is { Length: > 4 } ? $"Gekoppeld · •••• {key[^4..]}" :
+            key is null ? "Geen API-sleutel gekoppeld" : "API-sleutel gekoppeld";
+    }
+
+    partial void OnAccountChanged(AccountChoice? value)
+    {
+        if (value is not null)
+            Preferences.Default.Set("openai.account", value.ClientId);
+    }
+
+    private bool CanEdit() => !Busy;
+    private bool HasAccount() => !Busy && Account is not null;
+    private bool CanSignOut() => !Busy && Account is { SignedIn: true };
+    private bool CanRemoveKey() => !Busy && HasKey;
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task AddAccountAsync(CancellationToken token) => SignInAsync(null, token);
+
+    [RelayCommand(CanExecute = nameof(HasAccount))]
+    private Task SignInAgainAsync(CancellationToken token) => SignInAsync(Account?.ClientId, token);
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task AddOrReconnectAsync(CancellationToken token) => SignInAsync(Account?.ClientId, token);
+
+    [RelayCommand]
+    private void CancelConnection()
+    {
+        AddAccountCommand.Cancel();
+        SignInAgainCommand.Cancel();
+        AddOrReconnectCommand.Cancel();
+        SignOutCommand.Cancel();
+        SaveKeyCommand.Cancel();
+    }
+
+    private async Task SignInAsync(string? id, CancellationToken token)
+    {
+        Message = "Rond de ChatGPT-aanmelding af in je browser.";
+        await RunAsync(async deadline =>
+        {
+            var account = await connections.SignInAsync(id, deadline);
+            await RefreshAsync(account.ClientId);
+            Message = account.CanUsePlan ? "Voor deze koppeling wordt je ChatGPT-abonnement gebruikt." :
+                "Aangemeld. Geef toestemming om het abonnement voor documenten te gebruiken.";
+        }, token, TimeSpan.FromMinutes(4));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSignOut))]
+    private Task SignOutAsync(CancellationToken token) => RunAsync(async deadline =>
+    {
+        var revoked = await connections.SignOutAsync(Account!.ClientId, deadline);
+        await RefreshAsync();
+        Message = revoked ? "Uitgelogd." : "Lokaal uitgelogd. Intrekking is niet bevestigd; controleer je ChatGPT-instellingen.";
+    }, token, TimeSpan.FromSeconds(15));
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task SaveKeyAsync(CancellationToken token) => RunAsync(async deadline =>
+    {
+        var key = KeyInput?.Trim() ?? "";
+        await workflow.ValidateKeyAsync(key, deadline);
+        await connections.SaveApiKeyAsync(key);
+        KeyInput = null;
+        await RefreshAsync();
+        Message = "API-sleutel gekoppeld. Gebruik wordt via OpenAI Platform afgerekend.";
+    }, token, TimeSpan.FromSeconds(30));
+
+    [RelayCommand(CanExecute = nameof(CanRemoveKey))]
+    private Task RemoveKeyAsync() => RunAsync(async _ =>
+    {
+        connections.RemoveApiKey();
+        KeyInput = null;
+        await RefreshAsync();
+        Message = "API-sleutel verwijderd.";
+    }, default, TimeSpan.FromSeconds(10));
+
+    [RelayCommand]
+    private Task ManageUsageAsync() => Launcher.Default.OpenAsync(new Uri("https://chatgpt.com/settings/usage"));
+
+    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken token, TimeSpan timeout)
+    {
+        Busy = true;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(timeout);
+        try { await action(deadline.Token); }
+        catch (OperationCanceledException) { Message = token.IsCancellationRequested ? "Geannuleerd." : "De aanvraag duurde te lang."; }
+        catch (InvalidOperationException ex) { Message = ex.Message; }
+        catch (Exception ex) when (IsConnectionError(ex)) { Message = "Koppelen mislukt. Controleer je verbinding en systeeminstellingen."; }
+        finally { Busy = false; }
+    }
+
+    private static bool IsConnectionError(Exception ex) =>
+        ex is HttpRequestException or HttpListenerException or IOException or UnauthorizedAccessException or
+            JsonException or System.Runtime.InteropServices.COMException or ArgumentException or FormatException;
+}

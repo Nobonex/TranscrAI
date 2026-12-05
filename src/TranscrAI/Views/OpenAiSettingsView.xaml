@@ -1,0 +1,28 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.OpenAiSettingsView" x:DataType="vm:OpenAiSettingsViewModel">
+    <VerticalStackLayout Spacing="12">
+        <Label Text="OpenAI-koppelingen" Style="{StaticResource Heading}" FontSize="24" />
+        <Label Text="ChatGPT-abonnement" FontFamily="OpenSansSemibold" />
+        <Label Text="{Binding AccountStatus}" Style="{StaticResource MutedLabel}" />
+        <Picker Title="ChatGPT-account" ItemsSource="{Binding Accounts}" SelectedItem="{Binding Account}"
+                SemanticProperties.Description="ChatGPT-account" />
+        <FlexLayout Wrap="Wrap">
+            <Button Text="Continue with ChatGPT" Command="{Binding AddAccountCommand}" Margin="0,0,8,4" />
+            <Button Text="Opnieuw aanmelden" Command="{Binding SignInAgainCommand}" Margin="0,0,8,4" />
+            <Button Text="Uitloggen" Command="{Binding SignOutCommand}" Margin="0,0,8,4" />
+            <Button Text="Gebruik beheren" Command="{Binding ManageUsageCommand}" Margin="0,0,8,4" />
+        </FlexLayout>
+        <Label Text="API-sleutel" FontFamily="OpenSansSemibold" Margin="0,12,0,0" />
+        <Label Text="{Binding KeyLabel}" Style="{StaticResource MutedLabel}" />
+        <Entry Text="{Binding KeyInput}" IsPassword="True" Placeholder="Eigen OpenAI API-sleutel"
+               SemanticProperties.Description="OpenAI API-sleutel" />
+        <FlexLayout Wrap="Wrap">
+            <Button Text="Sleutel controleren en opslaan" Command="{Binding SaveKeyCommand}" Margin="0,0,8,4" />
+            <Button Text="Sleutel verwijderen" Command="{Binding RemoveKeyCommand}" Margin="0,0,8,4" />
+            <Button Text="Annuleren" Command="{Binding CancelConnectionCommand}" IsVisible="{Binding Busy}" />
+        </FlexLayout>
+        <Label Text="{Binding Message}" Style="{StaticResource MutedLabel}" />
+    </VerticalStackLayout>
+</ContentView>

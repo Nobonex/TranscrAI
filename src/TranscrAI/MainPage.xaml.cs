@@ -18,5 +18,11 @@ public partial class MainPage : ContentPage
         base.OnAppearing();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
+        await ViewModel.Capture.Model.CheckAsync();
+    }
+
+    private async void ScrollToLatest(object? sender, EventArgs e)
+    {
+        await LiveScroll.ScrollToAsync(0, Math.Max(0, LiveScroll.ContentSize.Height - LiveScroll.Height), animated: false);
     }
 }

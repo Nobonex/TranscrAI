@@ -1,0 +1,53 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.Views.SessionDetailView" x:DataType="vm:SessionDetailViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <FlexLayout Wrap="Wrap">
+            <Button Text="Transcript" Style="{StaticResource MenuButton}" Command="{Binding OpenTranscriptCommand}" />
+            <Button Text="Documenten" Style="{StaticResource MenuButton}" Command="{Binding OpenDocumentsCommand}" />
+        </FlexLayout>
+        <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding ShowsTranscript}">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="Transcript" Style="{StaticResource Heading}" />
+                <Entry Text="{Binding Title}" SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
+                <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+                <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}" />
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding HasAudio}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Picker ItemsSource="{Binding AudioFiles}" SelectedItem="{Binding AudioFile}"
+                                SemanticProperties.Description="Opnamefragment" />
+                        <Button Grid.Column="1" Text="Afspelen" Command="{Binding PlayAudioCommand}" />
+                        <Button Grid.Column="2" Text="Pauzeren" Command="{Binding PauseAudioCommand}" />
+                    </Grid>
+                    <Slider Minimum="0" Maximum="{Binding PlaybackMaximum}" Value="{Binding PlaybackPosition}"
+                            SemanticProperties.Description="Afspeelpositie" />
+                    <FlexLayout Wrap="Wrap">
+                        <Button Text="Transcriptie opnieuw proberen" Command="{Binding RecoverCommand}" Margin="0,0,8,4" />
+                        <Button Text="Herstel annuleren" Command="{Binding CancelRecoveryCommand}"
+                                IsVisible="{Binding RecoverCommand.IsRunning}" Margin="0,0,8,4" />
+                        <Button Text="Audio verwijderen" Command="{Binding DeleteAudioCommand}" Margin="0,0,8,4" />
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+            <CollectionView Grid.Row="1" ItemsSource="{Binding Passages}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EditablePassage">
+                        <VerticalStackLayout Spacing="4" Margin="0,0,0,12">
+                            <Label Text="{Binding Label}" Style="{StaticResource MutedLabel}" FontSize="14" />
+                            <Editor Text="{Binding Text}" MinimumHeightRequest="72" AutoSize="TextChanges"
+                                    FontFamily="Caladea" FontSize="20" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <FlexLayout Grid.Row="2" JustifyContent="End" Wrap="Wrap" IsVisible="{Binding HasTranscript}">
+                <Button Text="Passage toevoegen" Command="{Binding AddPassageCommand}" Margin="0,0,8,4" />
+                <Button Text="Transcript opslaan" Command="{Binding SaveCommand}" Margin="0,0,8,4" />
+                <Button Text="Document maken" Style="{StaticResource PrimaryButton}" Command="{Binding OpenDocumentsCommand}" />
+            </FlexLayout>
+        </Grid>
+        <views:DocumentView Grid.Row="1" BindingContext="{Binding Documents}" IsVisible="{Binding ShowsDocuments}" />
+    </Grid>
+</ContentView>

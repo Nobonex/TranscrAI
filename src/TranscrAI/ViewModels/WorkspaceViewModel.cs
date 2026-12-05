@@ -5,18 +5,23 @@ using TranscrAI.Services;
 namespace TranscrAI.ViewModels;
 
 public partial class WorkspaceViewModel(
-    ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions) : ObservableObject
+    ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
+    SessionDetailViewModel detail) : ObservableObject
 {
     public RecordingCaptureViewModel Capture { get; } = capture;
     public SessionsViewModel Sessions { get; } = sessions;
+    public SessionDetailViewModel Detail { get; } = detail;
+    public OpenAiSettingsViewModel Connections => Detail.Documents.Settings;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings))]
+    [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings), nameof(ShowsDetail), nameof(SessionsSelected))]
     public partial WorkspaceSection Section { get; set; }
 
     public bool ShowsSessions => Section == WorkspaceSection.Sessions;
     public bool ShowsRecording => Section == WorkspaceSection.Recording;
     public bool ShowsSettings => Section == WorkspaceSection.Settings;
+    public bool ShowsDetail => Section == WorkspaceSection.SessionDetail;
+    public bool SessionsSelected => ShowsSessions || ShowsDetail;
 
     public string[] Themes { get; } = ["Systeem", "Licht", "Donker"];
 
@@ -46,14 +51,18 @@ public partial class WorkspaceViewModel(
     [RelayCommand]
     private async Task NavigateAsync(WorkspaceSection section)
     {
+        if (ShowsDetail && section != WorkspaceSection.SessionDetail)
+            Detail.ClosePlayback();
         Section = section;
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
+        if (section == WorkspaceSection.Settings)
+            await Connections.ReloadAsync();
 
         if (section != WorkspaceSection.Recording)
             return;
 
-        if (Capture.ShowsNewRecording)
+        if (Capture.NewRecordingCommand.CanExecute(null))
             Capture.NewRecordingCommand.Execute(null);
 
         if (Capture.ShowsSetup && Capture.Setup.RefreshDevicesCommand.CanExecute(null))
@@ -62,10 +71,38 @@ public partial class WorkspaceViewModel(
 
     public Task ReloadSessionsAsync()
     {
-        var activeFolder = Capture.HasOpenRecording ? Capture.Folder : null;
+        var activeFolder = Capture.HasOpenRecording || Capture.Busy ? Capture.Folder : null;
         return Sessions.ReloadCommand.CanExecute(activeFolder)
             ? Sessions.ReloadCommand.ExecuteAsync(activeFolder)
             : Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task OpenSessionAsync(SavedSessionRow? row) =>
+        row is null ? Task.CompletedTask : LoadSessionAsync(row.Recording);
+
+    private async Task LoadSessionAsync(LocalRecording session)
+    {
+        if (Detail.Busy || Detail.Documents.Busy)
+            return;
+        await Detail.LoadAsync(session);
+        Section = WorkspaceSection.SessionDetail;
+    }
+
+    [RelayCommand]
+    private async Task OpenLatestTranscriptAsync()
+    {
+        if (!Capture.TranscriptSaved || Capture.Busy || Capture.Folder is not { } folder ||
+            !File.Exists(Path.Combine(folder, "transcript.json")))
+            return;
+        await LoadSessionAsync(new LocalRecording(Capture.SessionTitle!, DateTimeOffset.Now, Capture.Duration, "Transcript", folder));
+    }
+
+    [RelayCommand]
+    private async Task DeleteSessionAsync()
+    {
+        if (await Detail.DeleteAsync())
+            await NavigateAsync(WorkspaceSection.Sessions);
     }
 
     [RelayCommand]
@@ -80,5 +117,6 @@ public enum WorkspaceSection
 {
     Sessions,
     Recording,
-    Settings
+    Settings,
+    SessionDetail
 }
