@@ -68,10 +68,47 @@
                         HorizontalOptions="End" Command="{Binding NavigateCommand}"
                         CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
             </Grid>
-            <VerticalStackLayout Spacing="24" IsVisible="{Binding ShowsRecording}">
-                <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                <Label Text="Audio-opname is nog niet beschikbaar." Style="{StaticResource MutedLabel}" />
-            </VerticalStackLayout>
+            <ScrollView IsVisible="{Binding ShowsRecording}">
+                <VerticalStackLayout Spacing="24" MaximumWidthRequest="840" HorizontalOptions="Start"
+                                     BindingContext="{Binding Recording, x:DataType=vm:WorkspaceViewModel}"
+                                     x:DataType="vm:RecordingSetupViewModel">
+                    <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                    <Grid ColumnDefinitions="3*,2*" ColumnSpacing="24">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Titel" FontFamily="OpenSansSemibold" />
+                            <Entry Text="{Binding Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Titel" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="8">
+                            <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
+                            <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                    SemanticProperties.Description="Transcriptietaal" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
+                        <CheckBox IsChecked="{Binding UseMicrophone}" SemanticProperties.Description="Microfoon gebruiken" />
+                        <Label Grid.Column="1" Text="Microfoon" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Picker Grid.Row="1" Grid.Column="1" Title="Kies een invoerapparaat" ItemsSource="{Binding Microphones}"
+                                SelectedItem="{Binding Microphone}" IsEnabled="{Binding UseMicrophone}"
+                                SemanticProperties.Description="Invoerapparaat" />
+                    </Grid>
+                    <Grid ColumnDefinitions="44,*" RowDefinitions="44,Auto" ColumnSpacing="8">
+                        <CheckBox IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken" />
+                        <Label Grid.Column="1" Text="Systeemgeluid" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Picker Grid.Row="1" Grid.Column="1" Title="Kies een uitvoerapparaat" ItemsSource="{Binding Outputs}"
+                                SelectedItem="{Binding Output}" IsEnabled="{Binding UseSystemAudio}"
+                                SemanticProperties.Description="Uitvoerapparaat" />
+                    </Grid>
+                    <Button Text="Audiobronnen vernieuwen" Style="{StaticResource MenuButton}"
+                            HorizontalOptions="Start" Command="{Binding RefreshDevicesCommand}" />
+                    <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}"
+                           Style="{StaticResource MutedLabel}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Audio bewaren" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
+                    </Grid>
+                    <Label Text="Opname starten is nog niet beschikbaar." Style="{StaticResource MutedLabel}" />
+                </VerticalStackLayout>
+            </ScrollView>
             <VerticalStackLayout Spacing="24" IsVisible="{Binding ShowsSettings}">
                 <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                 <VerticalStackLayout Spacing="8" HorizontalOptions="Start" WidthRequest="360">

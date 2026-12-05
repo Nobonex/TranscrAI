@@ -4,8 +4,11 @@ using TranscrAI.Services;
 
 namespace TranscrAI.ViewModels;
 
-public partial class WorkspaceViewModel(ThemePreferences theme) : ObservableObject
+public partial class WorkspaceViewModel(
+    ThemePreferences theme, RecordingSetupViewModel recording) : ObservableObject
 {
+    public RecordingSetupViewModel Recording { get; } = recording;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSessions), nameof(ShowsRecording), nameof(ShowsSettings))]
     public partial WorkspaceSection Section { get; set; }
@@ -40,7 +43,12 @@ public partial class WorkspaceViewModel(ThemePreferences theme) : ObservableObje
     }
 
     [RelayCommand]
-    private void Navigate(WorkspaceSection section) => Section = section;
+    private async Task NavigateAsync(WorkspaceSection section)
+    {
+        Section = section;
+        if (section == WorkspaceSection.Recording && Recording.RefreshDevicesCommand.CanExecute(null))
+            await Recording.RefreshDevicesCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
     private void ToggleTheme()
