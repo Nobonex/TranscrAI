@@ -80,13 +80,20 @@
                                 <Label Text="Nieuwe opname" Style="{StaticResource Heading}" IsVisible="{Binding IsPreparingNew}" />
                                 <Label Text="{Binding Status}" IsVisible="{Binding IsSelectingSources}" FontFamily="OpenSansSemibold" />
                                 <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
-                                <VerticalStackLayout Spacing="8" IsVisible="{Binding Model.NeedsModel}">
-                                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
-                                    <Label Text="{Binding Model.Status}" Style="{StaticResource MutedLabel}" />
-                                    <Button Text="Model downloaden" Command="{Binding Model.DownloadCommand}" />
+                                 <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPreparingNew}">
+                                     <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
+                                     <Picker ItemsSource="{Binding Model.ModelNames}" SelectedIndex="{Binding Model.SelectedIndex}"
+                                             IsEnabled="{Binding Model.CanSelectModel}"
+                                             SemanticProperties.Description="Lokaal transcriptiemodel" />
+                                     <Label Text="{Binding Model.ModelDetails}" Style="{StaticResource MutedLabel}" />
+                                     <Label Text="{Binding Model.Status}" Style="{StaticResource MutedLabel}" />
+                                     <Button Text="Model downloaden" Command="{Binding Model.DownloadCommand}"
+                                             IsVisible="{Binding Model.NeedsDownload}" />
                                     <Button Text="Download annuleren" Command="{Binding Model.CancelDownloadCommand}"
                                             IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
-                                </VerticalStackLayout>
+                                 </VerticalStackLayout>
+                                 <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}"
+                                        Style="{StaticResource MutedLabel}" />
                                 <VerticalStackLayout Spacing="12" IsEnabled="{Binding CanEditSetup}">
                                     <VerticalStackLayout Spacing="12"
                                             BindingContext="{Binding Setup, x:DataType=vm:RecordingCaptureViewModel}"
@@ -140,7 +147,8 @@
                                         <Label Grid.Column="1" Text="{Binding DurationText}" FontFamily="CaladeaBold" FontSize="27" />
                                     </Grid>
                                 </Border>
-                                <Label Text="{Binding AudioPolicy}" Style="{StaticResource MutedLabel}" />
+                                 <Label Text="{Binding AudioPolicy}" Style="{StaticResource MutedLabel}" />
+                                 <Label Text="{Binding SessionModelName}" Style="{StaticResource MutedLabel}" />
                                 <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
                                 <Label Text="{Binding TranscriptStatus}" />
                                 <Border Style="{StaticResource Card}" IsVisible="{Binding ShowsResume}">
@@ -185,10 +193,17 @@
                     <Label Text="Thema" FontFamily="OpenSansSemibold" />
                     <Picker Title="Thema" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
                             SemanticProperties.Description="Thema" />
-                    <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
-                    <Label Text="{Binding Capture.Model.Status}" />
-                    <Button Text="Model downloaden" Command="{Binding Capture.Model.DownloadCommand}"
-                            IsVisible="{Binding Capture.Model.NeedsModel}" />
+                     <Label Text="Lokaal transcriptiemodel" FontFamily="OpenSansSemibold" />
+                     <Picker ItemsSource="{Binding Capture.Model.ModelNames}" SelectedIndex="{Binding Capture.Model.SelectedIndex}"
+                             IsEnabled="{Binding Capture.Model.CanSelectModel}"
+                             SemanticProperties.Description="Lokaal transcriptiemodel" />
+                     <Label Text="{Binding Capture.Model.ModelDetails}" Style="{StaticResource MutedLabel}" />
+                     <Label Text="{Binding Capture.Model.Status}" />
+                     <Label Text="De modelkeuze staat vast tot deze opname is afgerond."
+                            IsVisible="{Binding Capture.Model.SelectionLocked}" Style="{StaticResource MutedLabel}" />
+                     <Label Text="{Binding Capture.Model.SelectedModel.License}" Style="{StaticResource MutedLabel}" FontSize="14" />
+                     <Button Text="Model downloaden" Command="{Binding Capture.Model.DownloadCommand}"
+                             IsVisible="{Binding Capture.Model.NeedsDownload}" />
                     <Button Text="Download annuleren" Command="{Binding Capture.Model.CancelDownloadCommand}"
                             IsVisible="{Binding Capture.Model.DownloadCommand.IsRunning}" />
                     <views:OpenAiSettingsView BindingContext="{Binding Connections}" />

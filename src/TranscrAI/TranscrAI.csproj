@@ -7,6 +7,7 @@
 		<SingleProject>true</SingleProject>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 		<WarningsAsErrors>$(WarningsAsErrors);XC0022;XC0023;XC0024;XC0025</WarningsAsErrors>
 		<ApplicationTitle>TranscrAI</ApplicationTitle>
@@ -30,6 +31,7 @@
 		<MauiFont Include="Resources\Fonts\*.ttf" />
 		<MauiAsset Include="Resources\Raw\Caladea-OFL.txt" LogicalName="Caladea-OFL.txt" />
 		<MauiAsset Include="Resources\Raw\OpenSans-Apache-2.0.txt" LogicalName="OpenSans-Apache-2.0.txt" />
+		<MauiAsset Include="Resources\Raw\LocalSpeech-Notices.txt" LogicalName="LocalSpeech-Notices.txt" />
 		<MauiAsset Include="Resources\Fonts\Caladea-*.ttf" LogicalName="%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	</ItemGroup>
 	<ItemGroup>
@@ -39,6 +41,8 @@
 		<PackageReference Include="NAudio.Core" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Whisper.net" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+		<PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+		<PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.3" />
 		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
 		<PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
 		<PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />

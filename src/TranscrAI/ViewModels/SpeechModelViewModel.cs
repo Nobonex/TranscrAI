@@ -4,42 +4,94 @@ using TranscrAI.Services;
 
 namespace TranscrAI.ViewModels;
 
-public partial class SpeechModelViewModel(LocalSpeechModel model) : ObservableObject
+public partial class SpeechModelViewModel : ObservableObject
 {
-    public string Folder => model.Folder;
+    private const string PreferenceKey = "local-transcription-model";
+    private readonly LocalSpeechModel _model;
+    private readonly LocalTranscription _transcription;
+    private readonly IPreferences _preferences;
+    private int _selectedIndex;
+
+    public SpeechModelViewModel(LocalSpeechModel model, LocalTranscription transcription, IPreferences preferences)
+    {
+        _model = model;
+        _transcription = transcription;
+        _preferences = preferences;
+        var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
+        _selectedIndex = Math.Max(0, Array.FindIndex(SpeechModelCatalog.Options.ToArray(), option => option.Id == saved));
+    }
+
+    public string Folder => _model.Folder;
+    public string[] ModelNames { get; } = SpeechModelCatalog.Options.Select(option => option.Name).ToArray();
+    public SpeechModelOption SelectedModel => SpeechModelCatalog.Options[SelectedIndex];
+    public string ModelDetails => $"{SelectedModel.DownloadSize} · {SelectedModel.Languages}" +
+        (OperatingSystem.IsAndroid() && SelectedModel == SpeechModelCatalog.Large
+            ? " · Live tekst kan flink achterlopen." : "");
+
+    public int SelectedIndex
+    {
+        get => _selectedIndex;
+        set
+        {
+            if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count ||
+                !SetProperty(ref _selectedIndex, value))
+                return;
+            _preferences.Set(PreferenceKey, SelectedModel.Id);
+            OnPropertyChanged(nameof(SelectedModel));
+            OnPropertyChanged(nameof(ModelDetails));
+            _ = CheckAsync();
+        }
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsModel))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
-    public partial string? Status { get; private set; }
+    [NotifyCanExecuteChangedFor(nameof(DownloadCommand))]
+    public partial bool NeedsDownload { get; private set; }
 
-    public bool NeedsModel => !IsReady;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectModel))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadCommand))]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSelectModel))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadCommand))]
+    public partial bool SelectionLocked { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "Model controleren…";
+
+    public bool CanSelectModel => !IsBusy && !SelectionLocked;
+    private bool CanDownload() => NeedsDownload && CanSelectModel;
 
     public async Task CheckAsync()
     {
-        try { await model.CheckAsync(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Status = "De modelmap is niet toegankelijk.";
+        if (!CanSelectModel)
             return;
-        }
-        IsReady = model.IsReady;
-        Status = IsReady ? "Whisper small is gereed." : "Whisper small · 190 MB · Nederlands en Engels";
+
+        IsBusy = true;
+        IsReady = false;
+        NeedsDownload = false;
+        Status = "Model controleren…";
+        try { await PrepareAsync(SelectedModel, ProgressUpdates(), CancellationToken.None); }
+        finally { IsBusy = false; }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDownload))]
     private async Task DownloadAsync(CancellationToken cancellationToken)
     {
+        IsBusy = true;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(15));
-        var updates = new Progress<string>(message => Status = message);
+        timeout.CancelAfter(TimeSpan.FromMinutes(60));
+        var option = SelectedModel;
+        var updates = ProgressUpdates();
         Status = "Download voorbereiden…";
         try
         {
-            await model.InstallAsync(updates, timeout.Token);
-            Status = "Whisper small is gereed.";
+            await _model.InstallAsync(option, updates, timeout.Token);
+            await PrepareAsync(option, updates, timeout.Token);
         }
         catch (OperationCanceledException)
         {
@@ -49,16 +101,44 @@ public partial class SpeechModelViewModel(LocalSpeechModel model) : ObservableOb
         {
             Status = "Modeldownload mislukt. Controleer je verbinding en probeer opnieuw.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (InvalidDataException ex)
         {
-            Status = "Model opslaan of controleren mislukt. Controleer vrije schijfruimte en toegang tot de modelmap.";
+            Status = ex.Message;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException or TypeInitializationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = "Whisper kon niet worden geladen op deze Windows-installatie.";
+            Status = "Model opslaan mislukt. Controleer vrije schijfruimte en toegang tot de modelmap.";
         }
-        finally { IsReady = model.IsReady; }
+        finally { IsBusy = false; }
     }
+
+    private async Task PrepareAsync(SpeechModelOption option, IProgress<string> progress, CancellationToken token)
+    {
+        try
+        {
+            IsReady = await _transcription.PrepareAsync(option, progress, token);
+            NeedsDownload = !IsReady;
+            Status = IsReady ? $"{option.Name} is gereed voor offline transcriptie." : "Nog niet geïnstalleerd of onvolledig.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Status = "De modelmap is niet toegankelijk.";
+        }
+        catch (PlatformNotSupportedException ex)
+        {
+            NeedsDownload = false;
+            Status = ex.Message;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundException or
+            EntryPointNotFoundException or TypeInitializationException or BadImageFormatException or
+            NotSupportedException or OutOfMemoryException or ArgumentException)
+        {
+            NeedsDownload = false;
+            Status = $"{option.Name} kon niet worden geladen op dit apparaat. Kies een ander model.";
+        }
+    }
+
+    private Progress<string> ProgressUpdates() => new(message => { if (IsBusy) Status = message; });
 
     [RelayCommand]
     private void CancelDownload() => DownloadCommand.Cancel();

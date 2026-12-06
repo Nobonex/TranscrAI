@@ -8,6 +8,13 @@ Voer na het klonen `npm ci` uit in de repomap met Node.js 22 of nieuwer. Daarmee
 
 Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig. De controle is lokaal en scant geen binaire inhoud of oudere commits.
 
+## Automatische builds
+
+Open in GitHub **Actions → Build TranscrAI** en download de bestanden onder **Artifacts**.
+
+- **Windows:** pak `TranscrAI-windows-x64.zip` volledig uit en start `TranscrAI.exe`. De uitgepakte map kan later als invoer voor Velopack dienen.
+- **Android:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
+
 ## Bouwen op Windows
 
 Vereist .NET 11 SDK en de `maui-windows`-workload. Gebruik voor een geïnstalleerde systeem-SDK:
@@ -37,11 +44,11 @@ Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
 dotnet publish src/TranscrAI/TranscrAI.csproj -f net11.0-windows10.0.22621.0 -p:TargetFrameworks=net11.0-windows10.0.22621.0 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
 ```
 
-Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Installeer bij het eerste gebruik **Whisper Small Q5_1** (circa 190 MB) via **Instellingen** of **Nieuwe opname**. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account.
+Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Kies via **Instellingen** of **Nieuwe opname** een lokaal transcriptiemodel: **Whisper Small Q5_1** (de standaard, circa 190 MB), **Whisper Large v3 Q5_0** (circa 1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3 INT8** (circa 671 MB). Download elk model dat je wilt gebruiken eenmalig. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account. Parakeet herkent de gesproken taal automatisch; met Whisper kies je de taal vooraf. Whisper Large v3 kan op Android flink achterlopen. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
 
 - **Nieuwe opname:** kies microfoon, systeemgeluid of beide. Als **Audio bewaren** uit staat, verwijdert de app tijdelijke audio na geslaagde transcriptie en opslag.
 - **Sessies:** open en corrigeer transcripties, luister bewaarde audio terug of herstel een onderbroken sessie.
-- **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
+- **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
 Zie [MVP-acceptatie](docs/mvp.md) voor uitgevoerde proeven en de nog openstaande live validatie.
 
@@ -59,7 +66,7 @@ Als de SDK of JDK niet automatisch wordt gevonden, geef de paden mee via `-p:And
 
 Met `-c Release -p:AndroidPackageFormats=apk` en zonder `RuntimeIdentifier` bouw je één test-APK voor beide architecturen. Die staat onder `src/TranscrAI/bin/Release/net11.0-android/`. Deze lokaal ondertekende testbuild is bedoeld voor installatie buiten de Play Store.
 
-- Installeer bij het eerste gebruik het lokale model (circa 190 MB). **Microfoon** staat standaard aan; **App-audio** vereist extra toestemming en werkt alleen voor geschikte afspeelbare media. Systeemgeluid en telefoongesprekken zijn geen beschikbare Android-bronnen.
+- Installeer bij het eerste gebruik een lokaal transcriptiemodel. **Microfoon** staat standaard aan; **App-audio** vereist extra toestemming en werkt alleen voor geschikte afspeelbare media. Systeemgeluid en telefoongesprekken zijn geen beschikbare Android-bronnen.
 - De navigatie onderaan brengt je terug naar dezelfde lopende of gepauzeerde sessie. Een Android-voorgrondservice houdt de actieve opname bij als je van app wisselt.
 - Controleer de tekst vóór generatie en het volledige concept vóór export. Android opent zijn eigen bestandskiezer voor Word en PDF; na deeluitval blijven alleen mislukte formaten aangevinkt.
 

@@ -19,3 +19,9 @@ De app is gebouwd in .NET 11 MAUI op basis van het [goedgekeurde Leesblad-ontwer
 - Microfoonspraak in beide talen op een fysiek ARM64-toestel, herkenbare bronnen tegelijk, en realtime gedrag tijdens een opname van 60 minuten.
 - De ARM64-APK startte ook onder de ARM-vertaling van de x64-emulator. Die vertaling crashte tijdens de modelinstallatie, dus die proef geldt niet als verificatie van transcriptie op ARM64.
 - Directe ChatGPT-aanmelding en generatie met een geschikt abonnement, en generatie met een eigen API-sleutel. Toelating voor distributie via het abonnement is nog niet vastgesteld.
+
+## Extra transcriptiemodellen — 6 december 2026
+
+- De Android 16/x64-emulator herkende offline Nederlandse en Engelse testspraak met Whisper Small, Whisper Large v3 en Parakeet v3. De proef controleerde eveneens bronlabels, tijdmarkeringen en dat al gelezen audio niet nogmaals werd verwerkt.
+- In deze emulatorproef duurde de verwerking van één korte Engelse clip met het geladen model circa 68 seconden met Whisper Large v3 en 0,29 seconde met Parakeet v3. Dat is geen meting van realtime gedrag op een telefoon.
+- De APK bevat arm64-v8a en x86_64. Op de x64-emulator herkende de geforceerde ARM64-uitvoering Engels met beide Whisper-modellen. De Parakeet-runtime kon niet onder die ARM-vertaling worden geladen; de app vangt die combinatie af. Parakeet op een fysiek ARM64-toestel moet nog worden geverifieerd.

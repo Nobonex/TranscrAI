@@ -19,6 +19,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private DateTimeOffset _createdAt;
     private long _sessionStart;
     private string? _language;
+    private SpeechModelOption? _sessionModel;
     private bool _canOpenFolder;
     private bool _keepAudio;
     private long _lastCheck;
@@ -50,6 +51,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public partial bool TranscriptSaved { get; private set; }
 
     public string AudioPolicy => _keepAudio ? "Audio bewaren" : "Audio tijdelijk";
+    public string? SessionModelName => _sessionModel?.Name;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsLive), nameof(Status), nameof(TransportLabel),
@@ -114,7 +116,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         _ => ""
     };
 
-    private bool CanStart() => Model.IsReady && ShowsSetup && !Busy && !Setup.RefreshDevicesCommand.IsRunning &&
+    private bool CanStart() => (IsSelectingSources || Model.IsReady) && ShowsSetup && !Busy && !Setup.RefreshDevicesCommand.IsRunning &&
         (Setup.UseMicrophone || Setup.UseSystemAudio) &&
         (!Setup.UseMicrophone || Setup.Microphone is not null) &&
         (!Setup.UseSystemAudio || Setup.Output is not null);
@@ -139,6 +141,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
             TranscriptSaved = false;
             Duration = TimeSpan.Zero;
             _language = Setup.LanguageIndex == 1 ? "en" : "nl";
+            _sessionModel = Model.SelectedModel;
+            OnPropertyChanged(nameof(SessionModelName));
             SessionTitle = string.IsNullOrWhiteSpace(Setup.Title) ? "Naamloze opname" : Setup.Title.Trim();
             _createdAt = DateTimeOffset.Now;
             _sessionStart = Stopwatch.GetTimestamp();
@@ -206,6 +210,14 @@ public partial class RecordingCaptureViewModel : ObservableObject
         Message = null;
         try
         {
+            if (Phase == RecordingPhase.Ready && Folder is { } folder)
+            {
+                // Preserve the model choice even if the app stops before capture can checkpoint its first tracks.
+                Directory.CreateDirectory(folder);
+                if (!await SaveSessionAsync())
+                    return;
+            }
+
             var interval = await _capture.StartAsync(_sources, Folder, _intervals.Count + 1, _sessionStart);
             _interval = interval;
             if (!await interval.Started)
@@ -228,11 +240,21 @@ public partial class RecordingCaptureViewModel : ObservableObject
         {
             Message = ex.Message;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Message = "De opname kon niet worden opgeslagen. Controleer de toegang tot de opnamemap.";
+        }
         finally
         {
             Busy = false;
         }
     }
+
+    partial void OnPhaseChanged(RecordingPhase value) => UpdateModelLock();
+
+    partial void OnBusyChanged(bool value) => UpdateModelLock();
+
+    private void UpdateModelLock() => Model.SelectionLocked = Busy || HasOpenRecording;
 
     private IDispatcherTimer CreateTimer()
     {
@@ -355,13 +377,14 @@ public partial class RecordingCaptureViewModel : ObservableObject
         var additions = new List<TranscriptSegment>();
         try
         {
-            await _transcription.ReadAvailableAsync(_language!, tracks, _positions, additions.Add);
+            await _transcription.ReadAvailableAsync(_sessionModel!, _language!, tracks, _positions, additions.Add);
             if (active is not null)
                 TranscriptStatus = null;
             return true;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException
-            or DllNotFoundException or TypeInitializationException or ArgumentException or FormatException or InvalidDataException)
+            or DllNotFoundException or EntryPointNotFoundException or TypeInitializationException
+            or BadImageFormatException or OutOfMemoryException or ArgumentException or FormatException or InvalidDataException)
         {
             TranscriptStatus = "Transcriptie onderbroken. Audio blijft beschikbaar voor herstel.";
             return false;
@@ -389,7 +412,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
                 intervals = [.. intervals, new CaptureResult(active.Offset, active.Elapsed, tracks, null)];
             }
             var manifest = new RecordingManifest(SessionTitle!, _language!, _createdAt,
-                Phase == RecordingPhase.Finished, intervals, _keepAudio);
+                Phase == RecordingPhase.Finished, intervals, _keepAudio, _sessionModel!.Id);
             await _recordings.SaveAsync(Folder, manifest);
             return true;
         }

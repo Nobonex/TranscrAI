@@ -174,7 +174,12 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     "Transcript herstellen", "Annuleren"))
                 return;
             ClosePlayback();
-            Status = "Opgeslagen audio transcriberen…";
+            var option = SpeechModelCatalog.Find(_manifest?.SpeechModelId)
+                ?? throw new InvalidOperationException("Het transcriptiemodel van deze opname is niet beschikbaar.");
+            Status = $"{option.Name} controleren…";
+            if (!await speech.PrepareAsync(option, cancellationToken: token))
+                throw new InvalidOperationException($"Download {option.Name} via Instellingen om deze opname te herstellen.");
+            Status = $"Opgeslagen audio transcriberen met {option.Name}…";
             var folder = _session!.Folder;
             var savedTracks = _manifest?.Intervals.SelectMany(interval => interval.Tracks
                 .Where(track => track.File is not null && Path.GetFileName(track.File) == track.File && File.Exists(Path.Combine(folder, track.File)))
@@ -187,7 +192,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     TimeSpan.Zero, true))).ToArray();
             var segments = new List<TranscriptSegment>();
             var language = _manifest?.Language ?? (RecoveryLanguageIndex == 1 ? "en" : "nl");
-            await speech.ReadAvailableAsync(language, tracks, [], segments.Add, token);
+            await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token);
             var transcript = new TranscriptDocument(Title ?? _session.Title, language,
                 Guid.NewGuid(), segments.OrderBy(segment => segment.Offset).ToArray());
             await recordings.SaveTranscriptAsync(folder, transcript);
@@ -206,9 +211,11 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             }
         }
         catch (OperationCanceledException) { Status = "Herstel geannuleerd. De audio is bewaard."; }
-        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
+        { Status = ex.Message; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or
-            TypeInitializationException or ArgumentException or FormatException or InvalidDataException)
+            EntryPointNotFoundException or TypeInitializationException or BadImageFormatException or OutOfMemoryException
+            or ArgumentException or FormatException or InvalidDataException)
         { Status = "Herstel mislukt. De originele fragmenten blijven beschikbaar."; }
         finally { Busy = false; }
     }

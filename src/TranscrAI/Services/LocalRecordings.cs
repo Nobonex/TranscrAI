@@ -5,7 +5,8 @@ using NAudio.Wave;
 namespace TranscrAI.Services;
 
 public sealed record RecordingManifest(
-    string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals, bool KeepAudio = true);
+    string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals,
+    bool KeepAudio = true, string? SpeechModelId = null);
 
 public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder);
 

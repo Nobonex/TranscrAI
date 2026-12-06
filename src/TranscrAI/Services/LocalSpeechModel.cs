@@ -1,91 +1,98 @@
 using System.Security.Cryptography;
-using Whisper.net;
 
 namespace TranscrAI.Services;
 
 public sealed class LocalSpeechModel(HttpClient http)
 {
-    private const int Size = 190085487;
-    private const string Sha256 = "AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB";
-    private const string Url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin";
     private readonly SemaphoreSlim _installation = new(1, 1);
-    private volatile bool _ready;
 
     public string Folder => Path.Combine(FileSystem.AppDataDirectory, "Models");
-    public string ModelPath => Path.Combine(Folder, "ggml-small-q5_1.bin");
-    public bool IsReady => _ready;
+    internal string ModelFolder(SpeechModelOption option) =>
+        option.Subfolder is null ? Folder : Path.Combine(Folder, option.Subfolder);
 
-    public async Task CheckAsync(CancellationToken cancellationToken = default)
+    internal async Task<bool> CheckAsync(SpeechModelOption option, CancellationToken cancellationToken)
     {
         await _installation.WaitAsync(cancellationToken);
-        try { _ready = await IsValidAsync(ModelPath, cancellationToken); }
+        try { return await AreFilesValidAsync(option, ModelFolder(option), cancellationToken); }
         finally { _installation.Release(); }
     }
 
-    public async Task InstallAsync(IProgress<string> progress, CancellationToken cancellationToken)
+    public async Task InstallAsync(SpeechModelOption option, IProgress<string> progress,
+        CancellationToken cancellationToken)
     {
         await _installation.WaitAsync(cancellationToken);
-        var partial = ModelPath + "." + Guid.NewGuid().ToString("N") + ".download";
+        var staging = Path.Combine(Folder, Guid.NewGuid().ToString("N") + ".download");
         try
         {
-            Directory.CreateDirectory(Folder);
-            if (await IsValidAsync(ModelPath, cancellationToken))
-            {
-                _ready = true;
+            var destination = ModelFolder(option);
+            if (await AreFilesValidAsync(option, destination, cancellationToken))
                 return;
-            }
 
-            _ready = false;
-            using var response = await http.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-            await using (var destination = File.Create(partial))
+            Directory.CreateDirectory(staging);
+            long downloaded = 0, lastReported = -1;
+            var buffer = new byte[128 * 1024];
+            foreach (var file in option.Files)
             {
-                var buffer = new byte[128 * 1024];
-                long reported = -1;
+                var url = option.Source + file.Name + "?download=true";
+                using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var output = File.Create(Path.Combine(staging, file.Name));
                 int count;
                 while ((count = await source.ReadAsync(buffer, cancellationToken)) > 0)
                 {
-                    if (destination.Length + count > Size)
+                    if (output.Length + count > file.Bytes)
                         throw new InvalidDataException("Het modelbestand is groter dan verwacht.");
-                    await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
-                    var downloaded = destination.Length / 1_000_000;
-                    if (downloaded != reported)
+                    await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                    downloaded += count;
+                    var megabytes = downloaded / 1_000_000;
+                    if (megabytes != lastReported)
                     {
-                        progress.Report($"Downloaden: {downloaded} van {Size / 1_000_000} MB");
-                        reported = downloaded;
+                        progress.Report($"Downloaden: {megabytes:N0} van {option.DownloadSize}");
+                        lastReported = megabytes;
                     }
                 }
             }
 
             progress.Report("Model controleren…");
-            if (!await IsValidAsync(partial, cancellationToken))
+            if (!await AreFilesValidAsync(option, staging, cancellationToken))
                 throw new InvalidDataException("De download komt niet overeen met het verwachte model.");
 
-            progress.Report("Model laden…");
-            await Task.Run(() =>
-            {
-                using var factory = WhisperFactory.FromPath(partial);
-                using var processor = factory.CreateBuilder().WithLanguage("nl").Build();
-            }, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(partial, ModelPath, overwrite: true);
-            _ready = true;
+            if (option.Subfolder is null)
+            {
+                var name = option.Files[0].Name;
+                File.Move(Path.Combine(staging, name), Path.Combine(destination, name), overwrite: true);
+            }
+            else
+            {
+                // Publish the full ONNX set at once. Only an already invalid set may be replaced.
+                if (Directory.Exists(destination))
+                    Directory.Delete(destination, recursive: true);
+                Directory.Move(staging, destination);
+            }
         }
         finally
         {
-            try { File.Delete(partial); }
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             _installation.Release();
         }
     }
 
-    private static async Task<bool> IsValidAsync(string file, CancellationToken cancellationToken)
+    private static async Task<bool> AreFilesValidAsync(SpeechModelOption option, string folder,
+        CancellationToken cancellationToken)
     {
-        if (!File.Exists(file) || new FileInfo(file).Length != Size)
-            return false;
-        await using var stream = File.OpenRead(file);
-        var hash = await SHA256.HashDataAsync(stream, cancellationToken);
-        return Convert.ToHexString(hash) == Sha256;
+        foreach (var file in option.Files)
+        {
+            var path = Path.Combine(folder, file.Name);
+            if (!File.Exists(path) || new FileInfo(path).Length != file.Bytes)
+                return false;
+            await using var stream = File.OpenRead(path);
+            var hash = await SHA256.HashDataAsync(stream, cancellationToken);
+            if (Convert.ToHexString(hash) != file.Sha256)
+                return false;
+        }
+        return true;
     }
 }

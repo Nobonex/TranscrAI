@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using NAudio.Wave;
-using Whisper.net;
 
 namespace TranscrAI.Services;
 
@@ -11,32 +10,45 @@ public sealed record TranscriptTrack(string File, string Source, TimeSpan Offset
 public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
 {
     private readonly SemaphoreSlim _processing = new(1, 1);
-    private WhisperFactory? _factory;
-    private const int SampleRate = 16_000;
+    private LocalSpeechEngine? _engine;
+    private SpeechModelOption? _loadedModel;
+    internal const int SampleRate = 16_000;
     private const int MinimumSeconds = 2;
     private const int TargetSeconds = 6;
     private const int MaximumSeconds = 7;
     private const float SilenceLevel = .003f;
 
-    public Task ReadAvailableAsync(string language, IReadOnlyList<TranscriptTrack> tracks,
-        Dictionary<string, long> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
-        Task.Run(async () =>
-        {
-            if (!model.IsReady)
-                throw new InvalidOperationException("Installeer eerst het transcriptiemodel.");
+    public async Task<bool> PrepareAsync(SpeechModelOption option, IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var installed = await model.CheckAsync(option, cancellationToken);
+        if (installed)
+            progress?.Report("Model laden…");
 
+        await Task.Run(async () =>
+        {
             await _processing.WaitAsync(cancellationToken);
             try
             {
-                _factory ??= WhisperFactory.FromPath(model.ModelPath);
-                var builder = _factory.CreateBuilder().WithLanguage(language)
-                    .WithThreads(Math.Clamp(Environment.ProcessorCount / 2, 1, 8));
-#if ANDROID
-                // A window contains at most seven seconds. Keep ten seconds of encoder context on mobile.
-                builder.WithAudioContextSize(512);
-#endif
-                using var processor = builder.Build();
+                if (installed)
+                    GetEngine(option);
+                else
+                    LocalSpeechEngine.CheckRuntime(option);
+            }
+            finally { _processing.Release(); }
+        }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return installed;
+    }
 
+    public Task ReadAvailableAsync(SpeechModelOption option, string language, IReadOnlyList<TranscriptTrack> tracks,
+        Dictionary<string, long> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            await _processing.WaitAsync(cancellationToken);
+            try
+            {
+                var engine = GetEngine(option);
                 foreach (var track in tracks)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -77,12 +89,12 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                         if (speechEnd > 0 && speechLength >= SampleRate / 10)
                         {
                             var segments = new List<TranscriptSegment>();
-                            await foreach (var segment in processor.ProcessAsync(samples.AsMemory(0, speechLength), cancellationToken))
+                            await engine.RecognizeAsync(samples, speechLength, language, (segmentStart, value) =>
                             {
-                                var text = segment.Text.Trim();
+                                var text = value.Trim();
                                 if (IsSpeech(text))
-                                    segments.Add(new TranscriptSegment(offset + segment.Start, track.Source, text));
-                            }
+                                    segments.Add(new TranscriptSegment(offset + segmentStart, track.Source, text));
+                            }, cancellationToken);
                             foreach (var segment in segments)
                                 publish(segment);
                         }
@@ -96,9 +108,24 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             finally { _processing.Release(); }
         }, cancellationToken);
 
+    private LocalSpeechEngine GetEngine(SpeechModelOption option)
+    {
+        if (_loadedModel == option && _engine is not null)
+            return _engine;
+
+        // Never hold the weights of two models in memory at the same time.
+        _engine?.Dispose();
+        _engine = null;
+        _loadedModel = null;
+        LocalSpeechEngine.CheckRuntime(option);
+        _engine = LocalSpeechEngine.Load(option, model.ModelFolder(option));
+        _loadedModel = option;
+        return _engine;
+    }
+
     public void Dispose()
     {
-        _factory?.Dispose();
+        _engine?.Dispose();
         _processing.Dispose();
     }
 
