@@ -70,6 +70,10 @@ public partial class WorkspaceViewModel(
 
         if (Capture.ShowsSetup && Capture.Setup.RefreshDevicesCommand.CanExecute(null))
             await Capture.Setup.RefreshDevicesCommand.ExecuteAsync(null);
+#if ANDROID
+        if (ShowsRecording && Capture.ShowsSetup)
+            await Capture.Setup.PrepareRecordingAccessAsync();
+#endif
     }
 
     public Task ReloadSessionsAsync()

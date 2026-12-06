@@ -23,6 +23,7 @@ public partial class App : Application
         var page = _services.GetRequiredService<MainPage>();
 #if ANDROID
         var window = new Window(page) { Title = "TranscrAI" };
+        window.Resumed += async (_, _) => await page.ViewModel.Capture.Setup.RefreshRecordingAccessAsync();
         window.Stopped += (_, _) => page.ViewModel.Detail.ClosePlayback();
 #else
         var window = new Window(page)

@@ -9,6 +9,9 @@ public partial class RecordingSetupViewModel : ObservableObject
 {
     private readonly IAudioDevices _audioDevices;
     private bool _hasLoadedDevices;
+#if ANDROID
+    private bool _requestedMicrophoneAccess;
+#endif
 
     public RecordingSetupViewModel(IAudioDevices audioDevices)
     {
@@ -30,10 +33,16 @@ public partial class RecordingSetupViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DeviceStatus), nameof(HasDeviceStatus))]
+#if ANDROID
+    [NotifyPropertyChangedFor(nameof(NeedsMicrophoneAccess))]
+#endif
     public partial bool UseMicrophone { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DeviceStatus), nameof(HasDeviceStatus))]
+#if ANDROID
+    [NotifyPropertyChangedFor(nameof(NeedsMicrophoneAccess))]
+#endif
     public partial bool UseSystemAudio { get; set; }
 
     [ObservableProperty]
@@ -65,6 +74,43 @@ public partial class RecordingSetupViewModel : ObservableObject
             ? "Kies een apparaat voor elke ingeschakelde bron."
             : null);
     public bool HasDeviceStatus => DeviceStatus is not null;
+
+#if ANDROID
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsMicrophoneAccess))]
+    public partial bool HasRecordingAccess { get; private set; }
+
+    public bool NeedsMicrophoneAccess => (UseMicrophone || UseSystemAudio) && !HasRecordingAccess;
+
+    internal async Task PrepareRecordingAccessAsync()
+    {
+        await RefreshRecordingAccessAsync();
+        if (NeedsMicrophoneAccess && !_requestedMicrophoneAccess && RequestMicrophoneAccessCommand.CanExecute(null))
+            await RequestMicrophoneAccessCommand.ExecuteAsync(null);
+    }
+
+    internal async Task RefreshRecordingAccessAsync() =>
+        HasRecordingAccess = await Permissions.CheckStatusAsync<Permissions.Microphone>() == PermissionStatus.Granted;
+
+    [RelayCommand]
+    private async Task RequestMicrophoneAccessAsync()
+    {
+        await RefreshRecordingAccessAsync();
+        if (!NeedsMicrophoneAccess)
+            return;
+
+        if (_requestedMicrophoneAccess && !Permissions.ShouldShowRationale<Permissions.Microphone>())
+        {
+            AppInfo.ShowSettingsUI();
+            return;
+        }
+
+        _requestedMicrophoneAccess = true;
+        HasRecordingAccess = await Permissions.RequestAsync<Permissions.Microphone>() == PermissionStatus.Granted;
+    }
+#else
+    public bool HasRecordingAccess => true;
+#endif
 
     [RelayCommand]
     private async Task RefreshDevicesAsync()

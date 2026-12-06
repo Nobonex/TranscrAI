@@ -120,6 +120,11 @@
                                                        Style="{StaticResource MutedLabel}" />
                                             </VerticalStackLayout>
                                         </Border>
+                                        <VerticalStackLayout Spacing="6" IsVisible="{Binding NeedsMicrophoneAccess}">
+                                            <Label Text="Android vereist microfoontoegang voor de microfoon en voor app-audio."
+                                                   Style="{StaticResource MutedLabel}" />
+                                            <Button Text="Microfoontoegang regelen" Command="{Binding RequestMicrophoneAccessCommand}" />
+                                        </VerticalStackLayout>
                                         <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}" Style="{StaticResource MutedLabel}" />
                                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsRecordingDetails}">
                                             <Label Text="Audio bewaren" VerticalOptions="Center" />

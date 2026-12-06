@@ -117,6 +117,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     };
 
     private bool CanStart() => (IsSelectingSources || Model.IsReady) && ShowsSetup && !Busy && !Setup.RefreshDevicesCommand.IsRunning &&
+        Setup.HasRecordingAccess &&
         (Setup.UseMicrophone || Setup.UseSystemAudio) &&
         (!Setup.UseMicrophone || Setup.Microphone is not null) &&
         (!Setup.UseSystemAudio || Setup.Output is not null);

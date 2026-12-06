@@ -20,24 +20,32 @@ public sealed class LocalSpeechModel(HttpClient http)
     public async Task InstallAsync(SpeechModelOption option, IProgress<string> progress,
         CancellationToken cancellationToken)
     {
-        await _installation.WaitAsync(cancellationToken);
         var staging = Path.Combine(Folder, Guid.NewGuid().ToString("N") + ".download");
+        await _installation.WaitAsync(cancellationToken);
         try
         {
             var destination = ModelFolder(option);
             if (await AreFilesValidAsync(option, destination, cancellationToken))
                 return;
 
+            // The Android model directory is private to the app and needs no runtime permission.
             Directory.CreateDirectory(staging);
+#if ANDROID
+            using (var storage = new Android.OS.StatFs(staging))
+            {
+                if (storage.AvailableBytes < option.DownloadBytes)
+                    throw new InsufficientModelStorageException();
+            }
+#endif
             long downloaded = 0, lastReported = -1;
             var buffer = new byte[128 * 1024];
             foreach (var file in option.Files)
             {
+                await using var output = File.Create(Path.Combine(staging, file.Name));
                 var url = option.Source + file.Name + "?download=true";
                 using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var output = File.Create(Path.Combine(staging, file.Name));
                 int count;
                 while ((count = await source.ReadAsync(buffer, cancellationToken)) > 0)
                 {
@@ -95,4 +103,8 @@ public sealed class LocalSpeechModel(HttpClient http)
         }
         return true;
     }
+}
+
+internal sealed class InsufficientModelStorageException : IOException
+{
 }

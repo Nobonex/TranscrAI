@@ -105,9 +105,17 @@ public partial class SpeechModelViewModel : ObservableObject
         {
             Status = ex.Message;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (InsufficientModelStorageException)
         {
-            Status = "Model opslaan mislukt. Controleer vrije schijfruimte en toegang tot de modelmap.";
+            Status = $"Onvoldoende opslagruimte voor {option.Name} ({option.DownloadSize}). Maak ruimte vrij en probeer opnieuw.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Status = "TranscrAI kan niet schrijven naar de eigen modelmap. Herstart de app en probeer opnieuw.";
+        }
+        catch (IOException)
+        {
+            Status = "Model opslaan mislukt. Controleer de vrije opslagruimte en probeer opnieuw.";
         }
         finally { IsBusy = false; }
     }
