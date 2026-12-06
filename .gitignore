@@ -5,6 +5,7 @@ bin/
 obj/
 .vs/
 *.user
+node_modules/
 
 # Lokale configuratie, ondertekening en release-uitvoer
 .env

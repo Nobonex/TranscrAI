@@ -2,6 +2,12 @@
 
 App voor Windows 11 en Android voor lokale live transcriptie en het maken van documenten uit een transcript. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
 
+## Git-controle instellen
+
+Voer na het klonen `npm ci` uit in de repomap met Node.js 22 of nieuwer. Daarmee activeer je de lokale Husky-hook. Bij een commit controleert Secretlint gestagede tekst op onder meer API-sleutels, tokens, privésleutels en lokale Windows-paden. De hook weigert ook gestagede bestanden die volgens Git genegeerd horen te worden, zoals `.env` en releasesleutels.
+
+Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig. De controle is lokaal en scant geen binaire inhoud of oudere commits.
+
 ## Bouwen op Windows
 
 Vereist .NET 11 SDK en de `maui-windows`-workload. Gebruik voor een geïnstalleerde systeem-SDK:
