@@ -65,6 +65,12 @@
                         <Button Text="Beschikbare modellen laden" Command="{Binding LoadModelsCommand}" />
                         <Picker Title="Model van deze koppeling" ItemsSource="{Binding Models}" SelectedItem="{Binding Model}"
                                 SemanticProperties.Description="OpenAI-model" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsReasoningChoices}">
+                            <Label Text="Redeneerniveau" FontFamily="OpenSansSemibold" />
+                            <Picker Title="Standaard van het model" ItemsSource="{Binding ReasoningChoices}"
+                                    SelectedItem="{Binding SelectedReasoning}" IsEnabled="{Binding CanChooseReasoning}"
+                                    SemanticProperties.Description="Redeneerniveau" />
+                        </VerticalStackLayout>
                         <Button Text="Gebruik beheren" Command="{Binding Settings.ManageUsageCommand}"
                                 IsVisible="{Binding ShowsChatGptUsage}" HorizontalOptions="Start" />
                     </VerticalStackLayout>
@@ -103,27 +109,31 @@
             <Grid Grid.Row="{OnPlatform Android=0, Default=1}"
                   ColumnDefinitions="{OnPlatform Android='*', Default='*,Auto'}"
                   ColumnSpacing="12" IsVisible="{Binding ShowsPage}">
-                <Grid RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowsPrintPage}">
-                    <FlexLayout Wrap="Wrap" AlignItems="Center">
-                        <Button Text="‹" SemanticProperties.Description="Vorige pagina" Command="{Binding PreviousPageCommand}" />
-                        <Label Text="{Binding PageLabel}" Margin="8,0" />
-                        <Button Text="›" SemanticProperties.Description="Volgende pagina" Command="{Binding NextPageCommand}" />
-                        <Button Text="Leesweergave" Command="{Binding TogglePageSizeCommand}" Margin="8,0,0,0">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding EnlargedPage}" Value="True">
-                                    <Setter Property="Text" Value="Pagina passend" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-                        <Button Text="Visualisatie selecteren" Command="{Binding ToggleChartSourcesCommand}" Margin="8,0,0,0"
-                                IsVisible="{Binding HasVisualizations}">
-                            <Button.Triggers>
-                                <DataTrigger TargetType="Button" Binding="{Binding ShowsChartSources}" Value="True">
-                                    <Setter Property="Text" Value="Selectie sluiten" />
-                                </DataTrigger>
-                            </Button.Triggers>
-                        </Button>
-                    </FlexLayout>
+                 <Grid RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowsPrintPage}">
+                     <VerticalStackLayout Spacing="8">
+                         <FlexLayout Wrap="Wrap" AlignItems="Center">
+                             <Button Text="‹" SemanticProperties.Description="Vorige pagina" Command="{Binding PreviousPageCommand}" />
+                             <Label Text="{Binding PageLabel}" Margin="8,0" />
+                             <Button Text="›" SemanticProperties.Description="Volgende pagina" Command="{Binding NextPageCommand}" />
+                             <Button Text="Leesweergave" Command="{Binding TogglePageSizeCommand}" Margin="8,0,0,0">
+                                 <Button.Triggers>
+                                     <DataTrigger TargetType="Button" Binding="{Binding EnlargedPage}" Value="True">
+                                         <Setter Property="Text" Value="Pagina passend" />
+                                     </DataTrigger>
+                                 </Button.Triggers>
+                             </Button>
+                             <Button Text="Visualisatie selecteren" Command="{Binding ToggleChartSourcesCommand}" Margin="8,0,0,0"
+                                     IsVisible="{Binding HasVisualizations}">
+                                 <Button.Triggers>
+                                     <DataTrigger TargetType="Button" Binding="{Binding ShowsChartSources}" Value="True">
+                                         <Setter Property="Text" Value="Selectie sluiten" />
+                                     </DataTrigger>
+                                 </Button.Triggers>
+                             </Button>
+                         </FlexLayout>
+                         <Label Text="{Binding DraftReasoningLabel}" IsVisible="{Binding HasDraftReasoning}"
+                                Style="{StaticResource MutedLabel}" />
+                     </VerticalStackLayout>
                     <Image Grid.Row="1" Source="{Binding PreviewPage}" Aspect="AspectFit"
                            SemanticProperties.Description="Afdrukvoorbeeld">
                         <Image.Triggers>

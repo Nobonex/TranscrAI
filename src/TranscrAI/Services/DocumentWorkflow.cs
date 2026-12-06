@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml;
 
@@ -16,6 +17,8 @@ public sealed record WorkflowChoice(string Id, string Title, string Description,
 
 public sealed record OpenAiModel(string Id, string Name)
 {
+    internal string[]? CatalogReasoningEfforts { get; init; }
+
     public override string ToString() => Name;
 }
 
@@ -31,6 +34,9 @@ public sealed record DocumentDraft(Guid Id, Guid TranscriptRevision, string Work
     string[]? ChartSources = null, string[][]? TableSources = null, Guid? ReviewedAgainstRevision = null,
     int WorkflowVersion = 1)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReasoningEffort { get; init; }
+
     public string Label => $"{Content.Title} — {CreatedAt.LocalDateTime:dd-MM HH:mm}" + (Approved ? " · Gecontroleerd" : "");
     public override string ToString() => Label;
 }
@@ -42,8 +48,12 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
     private const int MaxOutput = 256_000;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectNullableAnnotations = true
+    };
+    private static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     public static WorkflowChoice[] Choices { get; } =
@@ -70,7 +80,10 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
         if (route == OpenAiRoute.ChatGpt)
             return json.RootElement.GetProperty("models").EnumerateArray()
                 .Where(model => model.TryGetProperty("visibility", out var visibility) && visibility.GetString() == "list")
-                .Select(model => new OpenAiModel(model.GetProperty("slug").GetString()!, model.GetProperty("display_name").GetString()!))
+                .Select(model => new OpenAiModel(model.GetProperty("slug").GetString()!, model.GetProperty("display_name").GetString()!)
+                {
+                    CatalogReasoningEfforts = ReadCatalogReasoningEfforts(model)
+                })
                 .ToArray();
 
         return json.RootElement.GetProperty("data").EnumerateArray()
@@ -80,6 +93,54 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
             .Order(StringComparer.Ordinal)
             .Select(id => new OpenAiModel(id, id))
             .ToArray();
+    }
+
+    private static string[]? ReadCatalogReasoningEfforts(JsonElement model)
+    {
+        // The richer OpenAI catalog uses the snake_case Codex model-info shape.
+        if (!model.TryGetProperty("supported_reasoning_levels", out var levels))
+            return null;
+        if (levels.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return levels.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty("effort", out var effort) && effort.ValueKind == JsonValueKind.String)
+            .Select(item => item.GetProperty("effort").GetString()!)
+            .ToArray();
+    }
+
+    internal static string[] ReasoningEffortsFor(OpenAiRoute route, OpenAiModel model)
+    {
+        // Exact IDs with documented streaming Responses support; see docs/openai-integratie.md.
+        string[] documented = model.Id switch
+        {
+            "gpt-6.2-astra" or "gpt-6.2-sol" or "gpt-6.1-sol" or "gpt-6-astra" =>
+                ["low", "medium", "high", "xhigh", "max"],
+            "gpt-6.1-terra" or "gpt-6-sol" or "gpt-6-luna" or
+                "gpt-5.6" or "gpt-5.6-sol" or "gpt-5.6-terra" or "gpt-5.6-luna" =>
+                ["none", "low", "medium", "high", "xhigh", "max"],
+            "gpt-5.5" or "gpt-5.5-2026-04-23" or "gpt-5.4" or "gpt-5.4-2026-03-05" or
+                "gpt-5.4-mini" or "gpt-5.4-mini-2026-03-17" or "gpt-5.4-nano" or "gpt-5.4-nano-2026-03-17" or
+                "gpt-5.2" or "gpt-5.2-2025-12-11" =>
+                ["none", "low", "medium", "high", "xhigh"],
+            "gpt-5.3-codex" => ["low", "medium", "high", "xhigh"],
+            "gpt-5.2-pro" or "gpt-5.2-pro-2025-12-11" => ["medium", "high", "xhigh"],
+            "gpt-5.1" or "gpt-5.1-2025-11-13" => ["none", "low", "medium", "high"],
+            "gpt-5" or "gpt-5-2025-08-07" or "gpt-5-mini" or "gpt-5-mini-2025-08-07" or
+                "gpt-5-nano" or "gpt-5-nano-2025-08-07" => ["minimal", "low", "medium", "high"],
+            _ => []
+        };
+
+        if (route == OpenAiRoute.ApiKey)
+            return documented;
+        if (route != OpenAiRoute.ChatGpt)
+            return [];
+        if (model.CatalogReasoningEfforts is { } advertised)
+            return documented.Where(effort => advertised.Contains(effort, StringComparer.Ordinal)).ToArray();
+
+        // The direct ChatGPT-plan docs use only these IDs in their streaming examples.
+        return model.Id is "gpt-6.2-sol" or "gpt-6.1-sol" ? documented : [];
     }
 
     public async Task ValidateKeyAsync(string key, CancellationToken token)
@@ -92,13 +153,16 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
     }
 
     public async Task<DocumentDraft> GenerateAsync(TranscriptDocument transcript, WorkflowChoice workflow,
-        string language, OpenAiRoute route, string? clientId, OpenAiModel model, CancellationToken token)
+        string language, OpenAiRoute route, string? clientId, OpenAiModel model, CancellationToken token,
+        string? reasoningEffort = null)
     {
         var input = Input(transcript);
         if (!transcript.Segments.Any(segment => !string.IsNullOrWhiteSpace(segment.Text)))
             throw new InvalidOperationException("Voeg eerst tekst toe aan het transcript.");
         if (input.Length > MaxInput)
             throw new InvalidOperationException("Het transcript is te lang voor één aanvraag. Kort de invoer in; er is niets verzonden.");
+        if (reasoningEffort is not null && !ReasoningEffortsFor(route, model).Contains(reasoningEffort, StringComparer.Ordinal))
+            throw new InvalidOperationException("Kies een redeneerniveau dat dit model ondersteunt, of kies de standaard. Er is niets verzonden.");
 
         var bearer = await connections.BearerAsync(route, clientId, token);
         using var request = Request(HttpMethod.Post, "responses", bearer);
@@ -120,8 +184,8 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
         request.Content = JsonContent.Create(new
         {
             model = model.Id, instructions, input = new[] { new { role = "user", content = input } },
-            store = false, stream = true
-        });
+            store = false, stream = true, reasoning = reasoningEffort is null ? null : new { effort = reasoningEffort }
+        }, options: RequestJson);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         await EnsureSuccessAsync(response, token);
         await using var stream = await response.Content.ReadAsStreamAsync(token);
@@ -142,7 +206,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
         };
         return new DocumentDraft(Guid.NewGuid(), transcript.Revision, workflow.Id, language,
             model.Id, route, DateTimeOffset.UtcNow, content, ChartSources: ChartEvidence(content.Chart, transcript),
-            TableSources: TableEvidence(content.Tables, transcript));
+            TableSources: TableEvidence(content.Tables, transcript)) { ReasoningEffort = reasoningEffort };
     }
 
     internal static async Task<string> ReadOutputAsync(Stream stream, CancellationToken token)
@@ -296,6 +360,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
             return;
 
         string? error = null;
+        bool reasoningRejected = false;
         using (var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token)))
         {
             var buffer = new char[8192];
@@ -304,6 +369,10 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
             {
                 using var body = JsonDocument.Parse(buffer.AsMemory(0, count));
                 error = ErrorCode(body.RootElement);
+                reasoningRejected = body.RootElement.ValueKind == JsonValueKind.Object &&
+                    body.RootElement.TryGetProperty("error", out var details) && details.ValueKind == JsonValueKind.Object &&
+                    details.TryGetProperty("param", out var parameter) && parameter.ValueKind == JsonValueKind.String &&
+                    parameter.GetString() is "reasoning" or "reasoning.effort";
             }
             catch (JsonException) { }
         }
@@ -312,6 +381,7 @@ public sealed class DocumentWorkflow(HttpClient http, OpenAiConnections connecti
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Deze koppeling heeft geen toegang. Controleer de sleutel of meld je opnieuw aan.",
             HttpStatusCode.TooManyRequests => "Gebruiksgrens bereikt. Controleer de limieten van deze koppeling.",
+            HttpStatusCode.BadRequest when reasoningRejected => "OpenAI accepteert dit redeneerniveau niet. Kies een ander niveau of de standaard en probeer opnieuw.",
             HttpStatusCode.BadRequest => "OpenAI accepteert deze aanvraag niet. Controleer het model en het transcript.",
             _ => "OpenAI is tijdelijk niet bereikbaar. Probeer het later opnieuw."
         });

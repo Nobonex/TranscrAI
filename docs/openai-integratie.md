@@ -49,6 +49,28 @@ Dit is een begrensde tekstgeneratietaak. De geïnjecteerde documentservice gebru
 
 Het model bepaalt dus inhoud en passende visualisaties; de app verzorgt de bestandsopbouw. De app rendert grafieken lokaal en gebruikt Open XML SDK voor Word en MigraDoc/PDFsharp voor PDF. De afdrukweergave wordt geladen uit dezelfde PDF-renderer als de export.
 
+### Redeneerniveau
+
+Onder het model staat een keuzelijst als voor de combinatie van model en koppeling bruikbare niveaus bekend zijn. **Standaard van het model** laat het hele `reasoning`-veld weg; **Uit** stuurt expliciet `{"reasoning":{"effort":"none"}}` en verschijnt alleen waar `none` beschikbaar is. Bij een model- of koppelingwissel en na het opnieuw laden van de catalogus begint de keuze op de standaard. Een expliciet gevraagd niveau wordt samen met model-ID en betaalroute lokaal in het concept bewaard en na heropenen getoond. Oudere concepten blijven leesbaar.
+
+De [Responses-referentie](https://developers.openai.com/api/reference/resources/responses/methods/create#responses-create-reasoning) en de [OpenAI-modelgids](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort) beschrijven `reasoning.effort`. De [modelcatalogusdocumentatie](https://developers.openai.com/api/reference/resources/models/methods/list) voor API-sleutels noemt geen effort-metadata. Daarom gebruikt TranscrAI alleen exacte model-ID's en gedateerde varianten die in de officiële modeldocumentatie staan en voor streaming Responses zijn gedocumenteerd (geraadpleegd op 6 december 2026):
+
+| Model-ID's, inclusief de in de app herkende snapshots | Expliciete API-niveaus |
+|---|---|
+| [GPT-6.2 Astra/Sol](https://developers.openai.com/api/docs/models), [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol), [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | `low`, `medium`, `high`, `xhigh`, `max` |
+| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra), [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol)/[Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [GPT-5.6 (Sol/Terra/Luna)](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.6) | `none`, `low`, `medium`, `high`, `xhigh`, `max` |
+| [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4)/[mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini)/[nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano), [GPT-5.2](https://developers.openai.com/api/docs/models/gpt-5.2) | `none`, `low`, `medium`, `high`, `xhigh` |
+| [GPT-5.3-Codex](https://developers.openai.com/api/docs/models/gpt-5.3-codex) | `low`, `medium`, `high`, `xhigh` |
+| [GPT-5.2 Pro](https://developers.openai.com/api/docs/models/gpt-5.2-pro) | `medium`, `high`, `xhigh` |
+| [GPT-5.1](https://developers.openai.com/api/docs/models/gpt-5.1) | `none`, `low`, `medium`, `high` |
+| [GPT-5/mini/nano](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5) | `minimal`, `low`, `medium`, `high` |
+
+Voor de ChatGPT-route blijft de catalogus van het geselecteerde account leidend. Bevat een item het aanvullende veld `supported_reasoning_levels` in de [OpenAI Codex-catalogusvorm](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/openai_models.rs), dan beperkt de app de opties tot de doorsnede met de gedocumenteerde API-niveaus. Dat veld is geen garantie van het [directe ChatGPT-cataloguscontract](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). Zonder het veld biedt de app alleen de niveaus van exacte `gpt-6.2-sol` en `gpt-6.1-sol` aan als die in de catalogus staan: de directe voorbeelden gebruiken die modellen via dezelfde streaming-endpoint, en de [previewbeperkingen](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) sluiten `reasoning` niet uit. Toegang en aanvaarding van de niveaus per abonnement of werkruimte zijn niet live geverifieerd.
+
+Bij onbekende modellen of onbruikbare metadata blijft het standaardpayload beschikbaar. Als OpenAI een gekozen niveau afwijst, kan de gebruiker zelf een nieuwe aanvraag starten met de standaard of een ander getoond niveau. De app wisselt model en betaalroute nooit automatisch.
+
+Een lokale HTTP-fixture verifieerde beide catalogusformaten en Bearer-routes, een expliciet niveau op beide routes, volledig weglaten van `reasoning` bij de standaard, heropening van concepten en een handmatige herpoging op dezelfde koppeling en hetzelfde model na een afwijzing. De fixture deed geen echte OpenAI-aanvragen.
+
 ## Beperkingen voor abonnementsgebruik
 
 - De gedocumenteerde preview ondersteunt geen Code Interpreter, image generation, Files-upload-API of transcriptie-API. Voor de gedeelde MVP-pipeline zijn die ook via de API-key-route geen vereiste.

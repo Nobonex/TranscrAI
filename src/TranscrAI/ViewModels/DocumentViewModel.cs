@@ -21,6 +21,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private Windows.Data.Pdf.PdfDocument? _preview;
 #endif
     private uint _pageIndex;
+    private int _modelCatalogVersion;
 
     public OpenAiSettingsViewModel Settings { get; } = settings;
     public WorkflowChoice[] Workflows => DocumentWorkflow.Choices;
@@ -36,6 +37,12 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public bool ShowsChatGptUsage => Route == OpenAiRoute.ChatGpt && RouteConnected;
     private bool RouteConnected => Route == OpenAiRoute.ChatGpt ? Settings.Account?.Connected == true : Settings.HasKey;
     public OpenAiRoute Route => RouteIndex == 1 ? OpenAiRoute.ApiKey : OpenAiRoute.ChatGpt;
+    public bool ShowsReasoningChoices => ReasoningChoices.Length > 0;
+    public bool CanChooseReasoning => !Busy && ShowsReasoningChoices;
+    public bool HasDraftReasoning => Draft?.ReasoningEffort is not null;
+    public string? DraftReasoningLabel => Draft is { ReasoningEffort: { } effort } draft
+        ? $"{draft.Model} · {(draft.Route == OpenAiRoute.ApiKey ? ConnectionTypes[1] : ConnectionTypes[0])} · Redeneerniveau: {ReasoningLabel(effort)}"
+        : null;
     public bool RequiresChartReview => Draft?.Content.Chart is not null;
     public bool HasVisualizations => RequiresChartReview || Draft?.Content.Tables.Length > 0;
     public bool HasDraft => Draft is not null;
@@ -96,6 +103,13 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial OpenAiModel? Model { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsReasoningChoices), nameof(CanChooseReasoning))]
+    public partial ReasoningChoice[] ReasoningChoices { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial ReasoningChoice? SelectedReasoning { get; set; }
+
+    [ObservableProperty]
     public partial DocumentDraft[]? Drafts { get; private set; }
 
     [ObservableProperty]
@@ -105,7 +119,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDraft), nameof(RequiresChartReview), nameof(HasVisualizations), nameof(Evidence), nameof(IsOlderTranscript),
         nameof(ShowsSetup), nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPage), nameof(ShowsPrintPage),
-        nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
+        nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence), nameof(HasDraftReasoning), nameof(DraftReasoningLabel))]
     [NotifyCanExecuteChangedFor(nameof(ApproveCommand), nameof(ExportCommand), nameof(RemoveChartCommand), nameof(ShowExportCommand))]
     public partial DocumentDraft? Draft { get; private set; }
 
@@ -139,6 +153,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial bool ShowsExport { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChooseReasoning))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(ApproveCommand), nameof(OpenDraftCommand),
         nameof(ExportCommand), nameof(RemoveChartCommand), nameof(ShowExportCommand),
         nameof(PreviousPageCommand), nameof(NextPageCommand), nameof(LoadModelsCommand))]
@@ -180,8 +195,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         ShowsExport = false;
         ClearPreview();
         Draft = SelectedDraft = null;
-        Model = null;
-        Models = [];
+        ClearModels();
         Status = null;
         LanguageIndex = transcript.Language == "en" ? 1 : 0;
         SelectedWorkflow = Workflows[0];
@@ -197,18 +211,41 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         }, default);
     }
 
-    partial void OnRouteIndexChanged(int value)
+    partial void OnRouteIndexChanged(int value) => ClearModels();
+
+    partial void OnModelChanged(OpenAiModel? value)
     {
-        Models = [];
+        SelectedReasoning = null;
+        string[] efforts = value is null ? [] : DocumentWorkflow.ReasoningEffortsFor(Route, value);
+        ReasoningChoices = efforts.Length == 0 ? [] :
+            [new(null, "Standaard van het model"), .. efforts.Select(effort => new ReasoningChoice(effort, ReasoningLabel(effort)))];
+        SelectedReasoning = ReasoningChoices.FirstOrDefault();
+    }
+
+    private static string ReasoningLabel(string effort) => effort switch
+    {
+        "none" => "Uit",
+        "minimal" => "Minimaal",
+        "low" => "Laag",
+        "medium" => "Gemiddeld",
+        "high" => "Hoog",
+        "xhigh" => "Extra hoog",
+        "max" => "Maximaal",
+        _ => effort
+    };
+
+    private void ClearModels()
+    {
+        _modelCatalogVersion++;
         Model = null;
+        Models = [];
     }
 
     private void ConnectionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         if (args.PropertyName is not (nameof(OpenAiSettingsViewModel.Account) or nameof(OpenAiSettingsViewModel.KeyLabel)))
             return;
-        Models = [];
-        Model = null;
+        ClearModels();
         OnPropertyChanged(nameof(RouteLabel));
         OnPropertyChanged(nameof(ShowsChatGptConnection));
         OnPropertyChanged(nameof(ShowsKeyConnection));
@@ -289,9 +326,11 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     {
         var route = Route;
         var client = Settings.Account?.ClientId;
+        var catalogVersion = _modelCatalogVersion;
         var models = await workflow.ListModelsAsync(route, client, deadline);
-        if (route != Route || client != Settings.Account?.ClientId || !RouteConnected)
+        if (catalogVersion != _modelCatalogVersion || !RouteConnected)
             return;
+        Model = null;
         Models = models;
         Model = models.FirstOrDefault();
         OnPropertyChanged(nameof(RouteLabel));
@@ -303,7 +342,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     {
         Status = "Concept genereren…";
         var draft = await workflow.GenerateAsync(_transcript!, SelectedWorkflow!, LanguageIndex == 1 ? "en" : "nl",
-            Route, Settings.Account?.ClientId, Model!, deadline);
+            Route, Settings.Account?.ClientId, Model!, deadline, SelectedReasoning?.Effort);
         await StoreAndOpenAsync(draft, deadline);
         Status = DocumentExport.CanRenderChart(draft) ? "Concept klaar voor controle." :
             "De grafiek bevat een waarde zonder geldige bron. Verwijder de grafiek of genereer een nieuw concept.";
@@ -582,6 +621,11 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     }
 
     private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}
+
+public sealed record ReasoningChoice(string? Effort, string Label)
+{
+    public override string ToString() => Label;
 }
 
 public sealed class EditableSection(string heading, string text)
