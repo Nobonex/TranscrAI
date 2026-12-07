@@ -59,8 +59,8 @@ jobs:
           $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
             foreach ($file in 'TranscrAI.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll') {
-              $entry = $zip.GetEntry($file)
-              if ($null -eq $entry -or $entry.Length -eq 0) {
+              $entry = $zip.Entries | Where-Object { $_.FullName -eq $file -and $_.Length -gt 0 }
+              if (-not $entry) {
                 throw "Windows ZIP is missing a non-empty $file at its root."
               }
             }
