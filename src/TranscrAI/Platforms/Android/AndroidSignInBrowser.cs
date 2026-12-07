@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using AndroidX.Browser.CustomTabs;
 
@@ -13,40 +14,33 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
     {
         var activity = Platform.CurrentActivity;
         var context = Platform.AppContext;
-        if (activity is null || CustomTabsClient.GetPackageName(context, null) is not { } package)
+        using var url = Android.Net.Uri.Parse(address.AbsoluteUri);
+        if (activity is null || url is null || FindPackage(context, url) is not { } package)
             return null;
 
-        var connection = new Connection();
-        var browser = new AndroidSignInBrowser(context, connection);
+        var browser = new AndroidSignInBrowser(context, new Connection());
         var launched = false;
         try
         {
-            browser._bound = CustomTabsClient.BindCustomTabsService(context, package, connection);
-            if (!browser._bound)
-                return null;
-
-            var client = await connection.Client.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
-            client?.Warmup(0);
-            using var session = client?.NewSession((CustomTabsCallback?)null);
-            if (session is null)
-                return null;
+            using var session = await browser.TryCreateSessionAsync(package, token);
 
             token.ThrowIfCancellationRequested();
-            using var builder = new CustomTabsIntent.Builder(session);
+            using var builder = session is null ? new CustomTabsIntent.Builder() : new CustomTabsIntent.Builder(session);
             using var tab = builder.Build();
             if (tab?.Intent is not { } intent)
                 return null;
 
+            // A Custom Tab can launch without a session. Still send it to the browser that supports Custom Tabs.
+            intent.SetPackage(package);
             // Chromium binds to this service while the tab is visible and raises the app's process priority.
             using var keepAlive = new Intent(context, typeof(AndroidSignInKeepAliveService));
             intent.PutExtra("android.support.customtabs.extra.KEEP_ALIVE", keepAlive);
             AndroidSignInKeepAliveService.SignInPending = true;
-            using var url = Android.Net.Uri.Parse(address.AbsoluteUri);
-            tab.LaunchUrl(activity, url!);
+            tab.LaunchUrl(activity, url);
             launched = true;
             return browser;
         }
-        catch (Exception ex) when (ex is TimeoutException or ActivityNotFoundException or Java.Lang.SecurityException)
+        catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.SecurityException)
         {
             return null;
         }
@@ -54,6 +48,57 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         {
             if (!launched)
                 browser.Dispose();
+        }
+    }
+
+    private static string? FindPackage(Context context, Android.Net.Uri address)
+    {
+        var packageManager = context.PackageManager;
+        if (packageManager is null)
+            return null;
+
+        using var browserIntent = new Intent(Intent.ActionView, address).AddCategory(Intent.CategoryBrowsable);
+        using var defaultBrowser = ResolveBrowserActivity(packageManager, browserIntent);
+        var preferredPackage = defaultBrowser?.ActivityInfo?.PackageName;
+
+        // Android can restrict an unqualified HTTPS intent to the default browser's activities.
+        using var serviceIntent = new Intent(CustomTabsService.ActionCustomTabsConnection);
+        var services = OperatingSystem.IsAndroidVersionAtLeast(33)
+            ? packageManager.QueryIntentServices(serviceIntent, PackageManager.ResolveInfoFlags.Of(0))
+            : packageManager.QueryIntentServices(serviceIntent, 0);
+        var packages = services.Select(service => service.ServiceInfo?.PackageName).OfType<string>()
+            .Distinct().OrderByDescending(package => package == preferredPackage);
+        foreach (var package in packages)
+        {
+            browserIntent.SetPackage(package);
+            using var browser = ResolveBrowserActivity(packageManager, browserIntent);
+            if (browser?.ActivityInfo?.Exported == true)
+                return package;
+        }
+
+        return null;
+    }
+
+    private static ResolveInfo? ResolveBrowserActivity(PackageManager packageManager, Intent browserIntent) =>
+        OperatingSystem.IsAndroidVersionAtLeast(33)
+            ? packageManager.ResolveActivity(browserIntent, PackageManager.ResolveInfoFlags.Of((long)PackageInfoFlags.MatchDefaultOnly))
+            : packageManager.ResolveActivity(browserIntent, PackageInfoFlags.MatchDefaultOnly);
+
+    private async Task<CustomTabsSession?> TryCreateSessionAsync(string package, CancellationToken token)
+    {
+        try
+        {
+            _bound = CustomTabsClient.BindCustomTabsService(context, package, connection);
+            if (!_bound)
+                return null;
+
+            var client = await connection.Client.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
+            client?.Warmup(0);
+            return client?.NewSession((CustomTabsCallback?)null);
+        }
+        catch (Exception ex) when (ex is TimeoutException or Java.Lang.SecurityException)
+        {
+            return null;
         }
     }
 
