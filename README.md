@@ -10,10 +10,12 @@ Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig.
 
 ## Automatische builds
 
-Open in GitHub **Actions → Build TranscrAI** en download de bestanden onder **Artifacts**.
+Pull requests naar `main` compileren de Windows- en Android-app zonder distributiepakketten te maken. Een push of merge naar `main` start op zichzelf geen build.
 
-- **Windows:** pak `TranscrAI-windows-x64.zip` volledig uit en start `TranscrAI.exe`. De uitgepakte map kan later als invoer voor Velopack dienen.
-- **Android:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
+Push een nieuwe versietag, bijvoorbeeld `v1.2.3` of `1.2.3`, op de gewenste commit uit `main`. Zodra beide platformbuilds slagen, koppelt GitHub Actions de downloads aan de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) van die tag:
+
+- **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
+- **Android ARM64 en x64:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
 
 ## Bouwen op Windows
 
@@ -42,6 +44,13 @@ Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
 
 ```powershell
 dotnet publish src/TranscrAI/TranscrAI.csproj -f net11.0-windows10.0.22621.0 -p:TargetFrameworks=net11.0-windows10.0.22621.0 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
+```
+
+Om van deze build lokaal dezelfde Windows-installers te maken als de releaseworkflow:
+
+```powershell
+dotnet tool restore
+dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex --packVersion 0.1.0 --packDir src/TranscrAI/bin/Release/net11.0-windows10.0.22621.0/win-x64/publish --mainExe TranscrAI.exe --runtime win-x64 --msi --outputDir Releases
 ```
 
 Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Kies via **Instellingen** of **Nieuwe opname** een lokaal transcriptiemodel: **Whisper Small Q5_1** (de standaard, circa 190 MB), **Whisper Large v3 Q5_0** (circa 1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3 INT8** (circa 671 MB). Download elk model dat je wilt gebruiken eenmalig. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account. Parakeet herkent de gesproken taal automatisch; met Whisper kies je de taal vooraf. Whisper Large v3 kan op Android flink achterlopen. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
