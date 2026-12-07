@@ -49,6 +49,14 @@ internal static class AndroidUpdateInstaller
         using var install = new Intent(Intent.ActionView);
         install.SetDataAndType(uri, "application/vnd.android.package-archive");
         install.AddFlags(ActivityFlags.GrantReadUriPermission);
+        // Android 10 can finish InstallStart before its staging activity opens the URI.
+        // Grant the system installer access to this APK across that activity handoff.
+        using var handler = activity.PackageManager.ResolveActivity(install,
+            PackageInfoFlags.MatchDefaultOnly | PackageInfoFlags.MatchSystemOnly);
+        var installer = handler?.ActivityInfo?.PackageName ??
+            throw new InvalidOperationException("Android kan de pakketinstaller niet openen.");
+        install.SetPackage(installer);
+        activity.GrantUriPermission(installer, uri, ActivityFlags.GrantReadUriPermission);
         activity.StartActivity(install);
     }
 }
