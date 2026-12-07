@@ -1,0 +1,196 @@
+name: Release TranscrAI
+
+on:
+  push:
+    tags: ['v[0-9]*.*.*', '[0-9]*.*.*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  version:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release tag and main ancestry
+        id: tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a release tag such as v1.2.3."
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::The tag must point to a commit on main."; exit 1; }
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      TARGET_FRAMEWORK: net11.0-windows10.0.22621.0
+      RELEASE_VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: "${{ runner.temp }}\\dotnet"
+        with:
+          global-json-file: global.json
+          skip-lts-prepass: true
+
+      - name: Install MAUI Windows workload
+        run: dotnet workload install maui-windows --version (dotnet --version)
+
+      - name: Publish self-contained Windows app
+        env:
+          # Keep WinUI XAML compiler reference paths short.
+          NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
+        run: |
+          dotnet publish src/TranscrAI/TranscrAI.csproj `
+            -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
+            -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true `
+            "-p:Version=$env:RELEASE_VERSION" "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" `
+            --output "$env:RUNNER_TEMP/windows-publish"
+
+      - name: Package Windows installers and portable ZIP
+        run: |
+          $publish = "$env:RUNNER_TEMP/windows-publish"
+          foreach ($file in 'TranscrAI.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll') {
+            if ((Get-Item -LiteralPath "$publish/$file").Length -eq 0) {
+              throw "Windows publish contains an empty $file."
+            }
+          }
+          dotnet tool restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex `
+            --packVersion $env:RELEASE_VERSION --packDir $publish --mainExe TranscrAI.exe `
+            --runtime win-x64 --msi --outputDir "$env:RUNNER_TEMP/windows-release"
+
+      - name: Stage Windows release downloads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: |
+            ${{ runner.temp }}/windows-release/*.msi
+            ${{ runner.temp }}/windows-release/*-Setup.exe
+            ${{ runner.temp }}/windows-release/*-Portable.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  android:
+    needs: version
+    name: Android ARM64 + x64
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      TARGET_FRAMEWORK: net11.0-android
+      RELEASE_VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: "${{ runner.temp }}\\dotnet"
+        with:
+          global-json-file: global.json
+          skip-lts-prepass: true
+
+      - name: Set up Microsoft OpenJDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: microsoft
+          java-version: '21'
+          overwrite-settings: false
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android --version (dotnet --version)
+
+      - name: Ensure Android SDK platform and build tools
+        run: |
+          $androidJar = "$env:ANDROID_HOME/platforms/android-37.0/android.jar"
+          $apkSigner = "$env:ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar"
+          if (-not (Test-Path -LiteralPath $androidJar) -or -not (Test-Path -LiteralPath $apkSigner)) {
+            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" `
+              "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
+          }
+
+      - name: Publish Release APK with the Android debug key
+        env:
+          NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
+        run: |
+          # The project sets both runtime identifiers; a single RID would produce a single-ABI APK.
+          dotnet publish src/TranscrAI/TranscrAI.csproj `
+            -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
+            -c Release -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false `
+            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" "-p:ApplicationVersion=$env:GITHUB_RUN_NUMBER" `
+            "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" `
+            --output "$env:RUNNER_TEMP/android-publish"
+
+      - name: Verify APK signature and both ABIs
+        run: |
+          $apk = "$env:RUNNER_TEMP/android-publish/com.nobonex.transcrai-Signed.apk"
+          & "$env:JAVA_HOME/bin/java.exe" -jar "$env:ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" `
+            verify --print-certs $apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $entries = tar.exe -tf $apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($abi in 'arm64-v8a', 'x86_64') {
+            if (-not ($entries -match "^lib/$abi/.+\.so$")) {
+              throw "APK is missing native libraries for $abi."
+            }
+          }
+          Copy-Item -LiteralPath $apk -Destination "$env:RUNNER_TEMP/TranscrAI-android-arm64-x64-test.apk"
+
+      - name: Upload Android test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-android
+          path: "${{ runner.temp }}/TranscrAI-android-arm64-x64-test.apk"
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publish-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          path: downloads
+          merge-multiple: true
+
+      - name: Attach downloads to the tagged GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: |
+            downloads/*.msi
+            downloads/*-Setup.exe
+            downloads/*-Portable.zip
+            downloads/TranscrAI-android-arm64-x64-test.apk
