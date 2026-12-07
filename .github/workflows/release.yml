@@ -150,25 +150,40 @@ jobs:
               "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
           }
 
-      - name: Publish Release APK with the Android debug key
+      - name: Publish Android release APK
         env:
           NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
         run: |
+          # Use the same versionCode for stable and prerelease to allow in-place switches in both directions.
           # The project sets both runtime identifiers; a single RID would produce a single-ABI APK.
           dotnet publish src/TranscrAI/TranscrAI.csproj `
             -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
             -c Release -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false `
-            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" "-p:ApplicationVersion=$env:GITHUB_RUN_NUMBER" `
+            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" -p:ApplicationVersion=1000000 `
             "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" `
             --output "$env:RUNNER_TEMP/android-publish"
 
-      - name: Verify APK signature and both ABIs
-        run: |
-          $apk = "$env:RUNNER_TEMP/android-publish/com.nobonex.transcrai-Signed.apk"
-          & "$env:JAVA_HOME/bin/java.exe" -jar "$env:ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" `
-            verify --print-certs $apk
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Set up Microsoft OpenJDK 25 for ML-DSA signing
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: microsoft
+          java-version: '25'
+          overwrite-settings: false
 
+      - name: Sign and verify classical and post-quantum APK signatures
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          bash scripts/sign-android-release.sh "$RUNNER_TEMP/android-publish/com.nobonex.transcrai.apk" \
+            "$RUNNER_TEMP/TranscrAI-android-arm64-x64.apk"
+
+      - name: Verify both APK ABIs
+        run: |
+          $apk = "$env:RUNNER_TEMP/TranscrAI-android-arm64-x64.apk"
           $entries = tar.exe -tf $apk
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($abi in 'arm64-v8a', 'x86_64') {
@@ -176,13 +191,12 @@ jobs:
               throw "APK is missing native libraries for $abi."
             }
           }
-          Copy-Item -LiteralPath $apk -Destination "$env:RUNNER_TEMP/TranscrAI-android-arm64-x64-test.apk"
 
-      - name: Upload Android test APK
+      - name: Upload Android release APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-android
-          path: "${{ runner.temp }}/TranscrAI-android-arm64-x64-test.apk"
+          path: "${{ runner.temp }}/TranscrAI-android-arm64-x64.apk"
           compression-level: 0
           if-no-files-found: error
 
@@ -209,4 +223,4 @@ jobs:
             downloads/*.msi
             downloads/*-Setup.exe
             downloads/*-Portable.zip
-            downloads/TranscrAI-android-arm64-x64-test.apk
+            downloads/TranscrAI-android-arm64-x64.apk

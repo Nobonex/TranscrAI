@@ -1,6 +1,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:local="clr-namespace:TranscrAI" x:Name="PageRoot"
              xmlns:views="clr-namespace:TranscrAI.Views"
              x:Class="TranscrAI.MainPage" x:DataType="vm:WorkspaceViewModel"
              SafeAreaEdges="All"
@@ -40,7 +41,12 @@
         <BoxView Grid.Row="1" Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
         <Grid Grid.Row="2" Padding="16,12">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12" IsVisible="{Binding ShowsSessions}">
-                <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                    <Button Text="{Binding Updates.Notice, Source={x:Reference PageRoot}, x:DataType=local:MainPage}"
+                            IsVisible="{Binding Updates.Available, Source={x:Reference PageRoot}, x:DataType=local:MainPage}"
+                            Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Settings}" />
+                </VerticalStackLayout>
                 <SearchBar Grid.Row="1" Text="{Binding Sessions.Search}" Placeholder="Zoeken in sessies"
                            SemanticProperties.Description="Zoeken in sessies" />
                 <Button Grid.Row="2" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
@@ -195,6 +201,18 @@
             <ScrollView IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="16">
                     <Label Text="Instellingen" Style="{StaticResource Heading}" />
+                    <VerticalStackLayout Spacing="6" x:DataType="local:AndroidUpdateViewModel"
+                            BindingContext="{Binding Updates, Source={x:Reference PageRoot}, x:DataType=local:MainPage}">
+                        <Label Text="App-updates" FontFamily="OpenSansSemibold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding IncludePrereleases, Mode=TwoWay}"
+                                    IsEnabled="{Binding CanChangeChannel}" SemanticProperties.Description="Prereleases ontvangen" />
+                        </Grid>
+                        <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+                        <Button Text="Op updates controleren" Command="{Binding CheckCommand}" />
+                        <Button Text="{Binding ActionLabel}" Command="{Binding ApplyCommand}" IsVisible="{Binding Available}" />
+                    </VerticalStackLayout>
                     <Label Text="Thema" FontFamily="OpenSansSemibold" />
                     <Picker Title="Thema" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
                             SemanticProperties.Description="Thema" />
