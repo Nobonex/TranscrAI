@@ -17,6 +17,8 @@ Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel.
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
 - **Android ARM64 en x64:** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Daarna controleert TranscrAI bij het starten op nieuwe stabiele versies. Tik bij **Sessies** op de beschikbare update of open **Instellingen → App-updates**. Kies **Update downloaden** en daarna **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Je sessies en modellen blijven bij een normale update bewaard.
 
+Onder **Instellingen → App-updates** staat **Prereleases ontvangen** standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem op een prerelease weer uit, dan biedt TranscrAI de nieuwste beschikbare stabiele Android-versie aan, ook als het versienummer lager is. Je bevestigt de download en installatie op dezelfde manier. De app onthoudt je keuze.
+
 Oudere test-APK’s hebben een debughandtekening. Android weigert een update als de ondertekening verschilt. Exporteer belangrijke documenten en stel benodigde opnamebestanden veilig vóór je zo’n testinstallatie verwijdert. Verwijderen wist de lokale appgegevens.
 
 ### Android-releases ondertekenen
@@ -36,7 +38,7 @@ Stel vóór de eerste tag deze GitHub Actions-repositorysecrets in:
 | `ANDROID_STORE_PASS` | Het wachtwoord van de keystore. |
 | `ANDROID_KEY_PASS` | Het wachtwoord van de sleutel. |
 
-De releaseworkflow gebruikt het oplopende GitHub Actions-runnummer als Android-versiecode. Publiceer stabiele versies met een hoger versienummer. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent. Prereleases kun je handmatig installeren.
+De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemVer). Onderling uitwisselbare Android-releases gebruiken dezelfde `versionCode` (1000000). Daardoor kan Android beide kanten van een kanaalwissel over de bestaande installatie heen uitvoeren. Houd opgeslagen sessies en instellingen in prereleases leesbaar voor de stabiele versie. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent.
 
 ## Bouwen op Windows
 

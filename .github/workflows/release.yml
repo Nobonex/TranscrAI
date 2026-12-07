@@ -167,13 +167,14 @@ jobs:
           if (-not $env:ANDROID_KEY_ALIAS -or -not $env:ANDROID_STORE_PASS -or -not $env:ANDROID_KEY_PASS) {
             throw "Configure ANDROID_KEY_ALIAS, ANDROID_STORE_PASS and ANDROID_KEY_PASS for Android releases."
           }
+          # Use the same versionCode for stable and prerelease to allow in-place switches in both directions.
           # The project sets both runtime identifiers; a single RID would produce a single-ABI APK.
           dotnet publish src/TranscrAI/TranscrAI.csproj `
             -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
             -c Release -p:AndroidPackageFormats=apk -p:AndroidKeyStore=true `
             "-p:AndroidSigningKeyStore=$env:RUNNER_TEMP/transcrai.keystore" "-p:AndroidSigningKeyAlias=$env:ANDROID_KEY_ALIAS" `
             -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS `
-            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" "-p:ApplicationVersion=$env:GITHUB_RUN_NUMBER" `
+            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" -p:ApplicationVersion=1000000 `
             "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" `
             --output "$env:RUNNER_TEMP/android-publish"
 

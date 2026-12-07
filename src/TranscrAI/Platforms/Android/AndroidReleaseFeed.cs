@@ -1,34 +1,57 @@
-using System.Net;
+using Semver;
 using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace TranscrAI;
 
-internal sealed record AndroidRelease(string VersionName, Uri Download, long Size, string Digest);
+internal sealed record AndroidRelease(string VersionName, Uri Download, long Size, string Digest, bool IsRollback);
 
 internal sealed class AndroidReleaseFeed(HttpClient http)
 {
     private const string Repository = "Nobonex/TranscrAI";
     private const string ApkName = "TranscrAI-android-arm64-x64.apk";
 
-    internal async Task<AndroidRelease?> CheckAsync(string installedVersion, CancellationToken token)
+    internal async Task<AndroidRelease?> CheckAsync(string installedVersion, bool includePrereleases, CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
-        request.Headers.UserAgent.ParseAdd("TranscrAI-Android");
-        using var response = await http.SendAsync(request, token);
-        if (response.StatusCode == HttpStatusCode.NotFound) return null;
-        response.EnsureSuccessStatusCode();
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(token));
-        var release = json.RootElement;
-        if (release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean()) return null;
+        if (!SemVersion.TryParse(installedVersion, SemVersionStyles.Strict, out var installed))
+            throw new InvalidDataException("De geïnstalleerde versie is niet herkenbaar.");
 
-        var tag = release.GetProperty("tag_name").GetString() ?? "";
-        var name = tag.StartsWith('v') ? tag[1..] : tag;
-        var installed = installedVersion.Split('-', 2);
-        if (!Version.TryParse(name, out var latest) || latest.Build < 0 || latest.Revision >= 0 ||
-            latest.ToString() != name || !Version.TryParse(installed[0], out var current) ||
-            latest < current || (latest == current && installed.Length == 1)) return null;
+        AndroidRelease? best = null;
+        SemVersion? bestVersion = null;
+        for (var page = 1; ; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"https://api.github.com/repos/{Repository}/releases?per_page=100&page={page}");
+            request.Headers.UserAgent.ParseAdd("TranscrAI-Android");
+            using var response = await http.SendAsync(request, token);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(token));
+            foreach (var release in json.RootElement.EnumerateArray())
+            {
+                if (release.GetProperty("draft").GetBoolean()) continue;
+                var prerelease = release.GetProperty("prerelease").GetBoolean();
+                if (prerelease && !includePrereleases) continue;
 
+                var tag = release.GetProperty("tag_name").GetString() ?? "";
+                var name = tag.StartsWith('v') ? tag[1..] : tag;
+                if (!SemVersion.TryParse(name, SemVersionStyles.Strict, out var version) ||
+                    version.Metadata.Length > 0 || version.IsPrerelease != prerelease ||
+                    (bestVersion != null && version.ComparePrecedenceTo(bestVersion) <= 0)) continue;
+                var order = version.ComparePrecedenceTo(installed);
+                var rollback = order < 0 && installed.IsPrerelease && !includePrereleases;
+                if (order <= 0 && !rollback) continue;
+                if (ReadApk(release, tag, name, rollback) is { } apk)
+                {
+                    bestVersion = version;
+                    best = apk;
+                }
+            }
+            if (json.RootElement.GetArrayLength() < 100) return best;
+        }
+    }
+
+    private static AndroidRelease? ReadApk(JsonElement release, string tag, string name, bool rollback)
+    {
         foreach (var asset in release.GetProperty("assets").EnumerateArray())
         {
             if (asset.GetProperty("name").GetString() != ApkName) continue;
@@ -36,7 +59,8 @@ internal sealed class AndroidReleaseFeed(HttpClient http)
             var size = asset.GetProperty("size").GetInt64();
             if (size <= 0 || digest is not { Length: 71 } || !digest.StartsWith("sha256:", StringComparison.Ordinal) ||
                 !digest[7..].All(Uri.IsHexDigit)) throw new InvalidDataException("De APK-controlesom of bestandsgrootte ontbreekt.");
-            return new(name, new Uri($"https://github.com/{Repository}/releases/download/{tag}/{ApkName}"), size, digest[7..]);
+            return new(name, new Uri($"https://github.com/{Repository}/releases/download/{tag}/{ApkName}"),
+                size, digest[7..], rollback);
         }
         return null;
     }

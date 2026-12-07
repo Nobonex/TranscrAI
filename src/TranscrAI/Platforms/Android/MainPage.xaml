@@ -204,6 +204,11 @@
                     <VerticalStackLayout Spacing="6" x:DataType="local:AndroidUpdateViewModel"
                             BindingContext="{Binding Updates, Source={x:Reference PageRoot}, x:DataType=local:MainPage}">
                         <Label Text="App-updates" FontFamily="OpenSansSemibold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding IncludePrereleases, Mode=TwoWay}"
+                                    IsEnabled="{Binding CanChangeChannel}" SemanticProperties.Description="Prereleases ontvangen" />
+                        </Grid>
                         <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
                         <Button Text="Op updates controleren" Command="{Binding CheckCommand}" />
                         <Button Text="{Binding ActionLabel}" Command="{Binding ApplyCommand}" IsVisible="{Binding Available}" />

@@ -10,6 +10,8 @@ public sealed partial class AndroidUpdateViewModel : ObservableObject
     private readonly RecordingCaptureViewModel _capture;
     private AndroidRelease? _release;
     private bool _downloaded;
+    private const string PrereleasePreference = "Android.IncludePrereleases";
+    private bool _includePrereleases = Preferences.Default.Get(PrereleasePreference, false);
 
     internal AndroidUpdateViewModel(HttpClient http, RecordingCaptureViewModel capture)
     {
@@ -26,14 +28,41 @@ public sealed partial class AndroidUpdateViewModel : ObservableObject
     public partial string Status { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeChannel))]
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(CheckCommand))]
     public partial bool Busy { get; private set; }
 
+    public bool CanChangeChannel => !Busy;
+    public bool IncludePrereleases
+    {
+        get => _includePrereleases;
+        set
+        {
+            if (Busy || !SetProperty(ref _includePrereleases, value)) return;
+            Preferences.Default.Set(PrereleasePreference, value);
+            SetRelease(null);
+            _ = CheckCommand.ExecuteAsync(null);
+        }
+    }
+
     public bool Available => _release is not null;
-    public string Notice => $"Update naar {_release?.VersionName} beschikbaar";
+    public string Notice => _release is { IsRollback: true } stable
+        ? $"Terug naar stabiele versie {stable.VersionName}"
+        : $"Update naar {_release?.VersionName} beschikbaar";
     public string ActionLabel => _downloaded ? "Update installeren" : "Update downloaden";
     private bool CanCheck() => !Busy;
     private bool CanApply() => Available && !Busy && !_capture.HasOpenRecording && !_capture.Busy;
+
+    private void SetRelease(AndroidRelease? release)
+    {
+        if (release == _release) return;
+        _release = release;
+        _downloaded = false;
+        OnPropertyChanged(nameof(Available));
+        OnPropertyChanged(nameof(Notice));
+        OnPropertyChanged(nameof(ActionLabel));
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanCheck))]
     private async Task CheckAsync()
@@ -43,13 +72,10 @@ public sealed partial class AndroidUpdateViewModel : ObservableObject
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var release = await _feed.CheckAsync(AppInfo.VersionString, timeout.Token);
-            if (release != _release) _downloaded = false;
-            _release = release;
-            OnPropertyChanged(nameof(Available));
-            OnPropertyChanged(nameof(Notice));
-            OnPropertyChanged(nameof(ActionLabel));
-            Status = Available ? Notice : $"Geen update beschikbaar voor versie {AppInfo.VersionString}.";
+            SetRelease(await _feed.CheckAsync(AppInfo.VersionString, IncludePrereleases, timeout.Token));
+            Status = Available ? Notice : !IncludePrereleases && AppInfo.VersionString.Contains('-')
+                ? "Er is nog geen stabiele Android-release beschikbaar."
+                : $"Geen update beschikbaar voor versie {AppInfo.VersionString}.";
         }
         catch (Exception ex)
         {

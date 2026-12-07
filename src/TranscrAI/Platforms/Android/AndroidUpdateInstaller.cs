@@ -20,8 +20,8 @@ internal static class AndroidUpdateInstaller
         using var apk = packages.GetPackageArchiveInfo(ApkPath, archiveFlags);
         using var installed = packages.GetPackageInfo(context.PackageName!, PackageInfoFlags.SigningCertificates);
         if (apk?.PackageName != context.PackageName || apk?.VersionName != versionName ||
-            apk.LongVersionCode <= installed!.LongVersionCode)
-            throw new InvalidDataException("Deze APK is geen nieuwere versie van TranscrAI.");
+            apk.LongVersionCode < installed!.LongVersionCode || apk.VersionName == installed.VersionName)
+            throw new InvalidDataException("Deze APK kan de geïnstalleerde versie van TranscrAI niet vervangen.");
 
         var signers = apk.SigningInfo?.GetApkContentsSigners();
         var current = installed.SigningInfo?.GetApkContentsSigners();
