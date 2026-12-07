@@ -1,8 +1,8 @@
-name: Release TranscrAI
+name: Verify release packages for PR 18
 
 on:
   push:
-    tags: ['v[0-9]*.*.*', '[0-9]*.*.*']
+    branches: [verify/rc-packaging-18]
 
 permissions:
   contents: read
@@ -13,7 +13,6 @@ defaults:
 
 jobs:
   version:
-    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     outputs:
       number: ${{ steps.tag.outputs.version }}
@@ -28,6 +27,7 @@ jobs:
         id: tag
         shell: bash
         run: |
+          GITHUB_REF_NAME=v0.1.0-rc.1
           version=${GITHUB_REF_NAME#v}
           number='(0|[1-9][0-9]*)'
           identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -36,7 +36,6 @@ jobs:
             echo "::error::Expected a release tag such as v1.2.3 or v1.2.3-rc.1."
             exit 1
           fi
-          git merge-base --is-ancestor HEAD origin/main || { echo "::error::The tag must point to a commit on main."; exit 1; }
           prerelease=false
           if [[ $version == *-* ]]; then prerelease=true; fi
           {
@@ -97,6 +96,14 @@ jobs:
           dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex `
             --packVersion $env:RELEASE_VERSION --packDir $publish --mainExe TranscrAI.exe `
             --runtime win-x64 --msi --outputDir "$env:RUNNER_TEMP/windows-release"
+
+      - name: Check Windows release downloads
+        run: |
+          foreach ($pattern in '*.msi', '*-Setup.exe', '*-Portable.zip') {
+            $files = @(Get-ChildItem "$env:RUNNER_TEMP/windows-release/$pattern")
+            if ($files.Count -ne 1 -or $files[0].Length -le 0) { throw "Missing or empty $pattern" }
+            Write-Output "$($files[0].Name) ($($files[0].Length) bytes)"
+          }
 
       - name: Stage Windows release downloads
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -185,28 +192,3 @@ jobs:
           path: "${{ runner.temp }}/TranscrAI-android-arm64-x64-test.apk"
           compression-level: 0
           if-no-files-found: error
-
-  release:
-    needs: [version, windows, android]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency: publish-${{ github.ref }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          pattern: release-*
-          path: downloads
-          merge-multiple: true
-
-      - name: Attach downloads to the tagged GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          tag_name: ${{ github.ref_name }}
-          prerelease: ${{ needs.version.outputs.prerelease }}
-          fail_on_unmatched_files: true
-          files: |
-            downloads/*.msi
-            downloads/*-Setup.exe
-            downloads/*-Portable.zip
-            downloads/TranscrAI-android-arm64-x64-test.apk
