@@ -15,6 +15,8 @@ public sealed record AccountChoice(string ClientId, string Label, bool SignedIn,
 
 public partial class OpenAiSettingsViewModel(OpenAiConnections connections, DocumentWorkflow workflow) : ObservableObject
 {
+    private const string InvalidSignInAddress = "Kopieer het volledige 127.0.0.1-adres van deze aanmelding uit je browser en plak het opnieuw.";
+
     [ObservableProperty]
     public partial AccountChoice[]? Accounts { get; private set; }
 
@@ -25,7 +27,7 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddAccountCommand), nameof(SignInAgainCommand), nameof(SignOutCommand),
-        nameof(SaveKeyCommand), nameof(RemoveKeyCommand), nameof(AddOrReconnectCommand))]
+        nameof(SaveKeyCommand), nameof(RemoveKeyCommand), nameof(AddOrReconnectCommand), nameof(PasteSignInAddressCommand))]
     public partial bool Busy { get; private set; }
 
     [ObservableProperty]
@@ -42,7 +44,15 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PasteSignInAddressCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowsSignInAddress))]
     public partial bool WaitingForBrowser { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PasteSignInAddressCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowsSignInAddress))]
+    private partial bool RecoverableSignIn { get; set; }
+
+    public bool ShowsSignInAddress => WaitingForBrowser || RecoverableSignIn;
 
     public string AccountStatus => Account switch
     {
@@ -59,7 +69,16 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     public async Task ReloadAsync()
     {
-        try { await RefreshAsync(); }
+        try
+        {
+            await RefreshAsync();
+            if (!Busy)
+            {
+                RecoverableSignIn = await connections.HasRecoverableSignInAsync();
+                if (RecoverableSignIn)
+                    Message = "Kopieer het volledige 127.0.0.1-adres uit je browser en kies Aanmeldadres plakken.";
+            }
+        }
         catch (Exception ex) when (IsConnectionError(ex))
         {
             Message = "De opgeslagen koppelingen konden niet worden gelezen.";
@@ -88,14 +107,37 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
     private bool HasAccount() => !Busy && Account is not null;
     private bool CanSignOut() => !Busy && Account is { SignedIn: true };
     private bool CanRemoveKey() => !Busy && HasKey;
-    private bool CanPasteSignInAddress() => WaitingForBrowser;
+    private bool CanPasteSignInAddress() => WaitingForBrowser || (!Busy && RecoverableSignIn);
 
     [RelayCommand(CanExecute = nameof(CanPasteSignInAddress))]
-    private async Task PasteSignInAddressAsync()
+    private async Task PasteSignInAddressAsync(CancellationToken token)
     {
         var address = await Clipboard.Default.GetTextAsync();
-        if (WaitingForBrowser && !connections.TrySubmitSignInAddress(address))
-            Message = "Kopieer het volledige 127.0.0.1-adres van deze aanmelding uit je browser en plak het opnieuw.";
+        if (WaitingForBrowser)
+        {
+            if (!connections.TrySubmitSignInAddress(address))
+                Message = InvalidSignInAddress;
+            return;
+        }
+        if (Busy || !RecoverableSignIn)
+            return;
+
+        await RunAsync(async deadline =>
+        {
+            var account = await connections.ResumeSignInAsync(address, deadline, () =>
+            {
+                RecoverableSignIn = false;
+                Message = "ChatGPT-koppeling afronden…";
+            });
+            if (account is not null)
+                await ShowSignedInAccountAsync(account);
+            else
+            {
+                RecoverableSignIn = await connections.HasRecoverableSignInAsync();
+                Message = RecoverableSignIn ? InvalidSignInAddress :
+                    "Deze ChatGPT-aanmelding is verlopen. Start de aanmelding opnieuw.";
+            }
+        }, token, TimeSpan.FromSeconds(30));
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -113,12 +155,14 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
         AddAccountCommand.Cancel();
         SignInAgainCommand.Cancel();
         AddOrReconnectCommand.Cancel();
+        PasteSignInAddressCommand.Cancel();
         SignOutCommand.Cancel();
         SaveKeyCommand.Cancel();
     }
 
     private async Task SignInAsync(string? id, CancellationToken token)
     {
+        RecoverableSignIn = false;
         Message = OperatingSystem.IsAndroid()
             ? "Rond de aanmelding af in je browser. Krijg je een time-out bij 127.0.0.1? Kopieer het volledige adres en kies hier Aanmeldadres plakken."
             : "Rond de ChatGPT-aanmelding af in je browser.";
@@ -141,10 +185,15 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
                 throw new InvalidOperationException("De browser heeft de aanmelding niet teruggestuurd. Start de koppeling opnieuw vanuit TranscrAI.");
             }
             finally { WaitingForBrowser = false; }
-            await RefreshAsync(account.ClientId);
-            Message = account.CanUsePlan ? "Voor deze koppeling wordt je ChatGPT-abonnement gebruikt." :
-                "Aangemeld. Kies Abonnementstoegang toestaan om je abonnement voor documenten te gebruiken.";
-        }, token, TimeSpan.FromMinutes(OperatingSystem.IsAndroid() ? 8 : 4));
+            await ShowSignedInAccountAsync(account);
+        }, token, OpenAiConnections.SignInTimeout);
+    }
+
+    private async Task ShowSignedInAccountAsync(ChatGptAccount account)
+    {
+        await RefreshAsync(account.ClientId);
+        Message = account.CanUsePlan ? "Voor deze koppeling wordt je ChatGPT-abonnement gebruikt." :
+            "Aangemeld. Kies Abonnementstoegang toestaan om je abonnement voor documenten te gebruiken.";
     }
 
     [RelayCommand(CanExecute = nameof(CanSignOut))]

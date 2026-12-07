@@ -26,8 +26,10 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
     private const string TokenEndpoint = Issuer + "/api/accounts/oauth/token";
     private const string Discovery = Issuer + "/.well-known/openid-configuration";
     internal const string PlanScope = "chatgpt.tokens.use.direct";
+    internal static TimeSpan SignInTimeout => TimeSpan.FromMinutes(OperatingSystem.IsAndroid() ? 8 : 4);
     private const string AccountKey = "openai.chatgpt.accounts";
     private const string ApiKey = "openai.platform.key";
+    private const string PendingSignInKey = "openai.chatgpt.pending-sign-in";
     private readonly SemaphoreSlim _credentials = new(1, 1);
     private readonly SemaphoreSlim _signIn = new(1, 1);
     private SignInCallback? _pendingCallback;
@@ -45,6 +47,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
     public async Task<ChatGptAccount> SignInAsync(string? clientId, CancellationToken token, Action? onCallback = null)
     {
         await _signIn.WaitAsync(token);
+        var savedAttempt = false;
         try
         {
             var old = (await AccountsAsync()).SingleOrDefault(account => account.ClientId == clientId);
@@ -55,25 +58,23 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
                 Preferences.Default.Set("openai.host", hostId);
             }
 
-            var verifier = RandomValue();
-            var state = RandomValue();
-            var nonce = RandomValue();
             using var listener = OpenLoopback(out var origin);
-            var callback = origin + "auth/callback";
-            var pending = new SignInCallback(callback, state);
+            var attempt = new SignInAttempt(old?.ClientId, origin + "auth/callback", RandomValue(), RandomValue(),
+                RandomValue(), DateTimeOffset.UtcNow.Add(SignInTimeout));
+            var pending = new SignInCallback(attempt);
             _pendingCallback = pending;
             var args = new Dictionary<string, string>
             {
                 ["client_id"] = old?.ClientId ?? "dynamic_agent_client",
                 ["ext_agent_host_id"] = hostId,
                 ["response_type"] = "code",
-                ["redirect_uri"] = callback,
+                ["redirect_uri"] = attempt.Redirect,
                 ["scope"] = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
                 ["resource"] = Resource,
-                ["state"] = state,
-                ["nonce"] = nonce,
+                ["state"] = attempt.State,
+                ["nonce"] = attempt.Nonce,
                 ["code_challenge_method"] = "S256",
-                ["code_challenge"] = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))
+                ["code_challenge"] = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(attempt.Verifier)))
             };
             if (old is null)
                 args["agent_name_hint"] = "TranscrAI";
@@ -85,6 +86,9 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             var query = string.Join("&", args.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
             var authorizationUri = new Uri($"{Issuer}/api/accounts/authorize?{query}");
 #if ANDROID
+            // Android can stop the process while the system browser is handling sign-in.
+            await storage.SetAsync(PendingSignInKey, JsonSerializer.Serialize(attempt));
+            savedAttempt = true;
             using var foreground = await AndroidSignInForegroundService.TryStartAsync(token);
             using var browser = await AndroidSignInBrowser.TryOpenAsync(authorizationUri, token);
             if (browser is null && !await launcher.OpenAsync(authorizationUri))
@@ -95,48 +99,109 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
 
             var result = await pending.ReceiveAsync(listener, token);
             _pendingCallback = null;
-            onCallback?.Invoke();
-            if (result["error"] == "access_denied")
-                throw new InvalidOperationException("De aanmelding of abonnementstoestemming is geweigerd in ChatGPT.");
-            if (result["error"] is not null)
-                throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
-            var code = result["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
-            var issued = result["client_id"] ?? old?.ClientId ?? "";
-            if (issued.Length == 0 || issued.Length > 256 || issued == "dynamic_agent_client" ||
-                (old is not null && issued != old.ClientId))
-                throw new InvalidOperationException("ChatGPT heeft geen geldige appregistratie teruggegeven.");
-
-            using var credentials = await ExchangeAsync(new()
+            if (savedAttempt)
             {
-                ["grant_type"] = "authorization_code", ["client_id"] = issued, ["code"] = code,
-                ["code_verifier"] = verifier, ["redirect_uri"] = callback, ["resource"] = Resource
-            }, token);
-            var idToken = Required(credentials.RootElement, "id_token");
-            var identity = await ValidateAsync(idToken, issued, nonce, token);
-            if (old is not null && old.Subject != identity.Subject)
-                throw new InvalidOperationException("De aangemelde account hoort niet bij deze registratie.");
-
-            var account = ReadCredentials(credentials.RootElement,
-                new ChatGptAccount(issued, identity.Subject, identity.Label, null, null, idToken, default), true);
-            await _credentials.WaitAsync(token);
-            try
-            {
-                await using var mutex = await LockRefreshAsync(token);
-                await ReplaceAsync(account);
+                storage.Remove(PendingSignInKey);
+                savedAttempt = false;
             }
-            finally { _credentials.Release(); }
-            return account;
+            onCallback?.Invoke();
+            return await CompleteSignInAsync(attempt, result, old, token);
         }
         finally
         {
             _pendingCallback = null;
-            _signIn.Release();
+            try
+            {
+                if (savedAttempt)
+                    storage.Remove(PendingSignInKey);
+            }
+            finally { _signIn.Release(); }
         }
     }
 
     internal bool TrySubmitSignInAddress(string? text) =>
-        text is { Length: > 0 and <= 8192 } && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var address) &&
-        _pendingCallback?.TrySubmit(address) == true;
+        ParseSignInAddress(text) is { } address && _pendingCallback?.TrySubmit(address) == true;
+
+    internal async Task<bool> HasRecoverableSignInAsync()
+    {
+        if (!OperatingSystem.IsAndroid() || !await _signIn.WaitAsync(0))
+            return false;
+        try { return await ReadPendingSignInAsync() is not null; }
+        finally { _signIn.Release(); }
+    }
+
+    internal async Task<ChatGptAccount?> ResumeSignInAsync(string? text, CancellationToken token, Action onCallback)
+    {
+        if (!OperatingSystem.IsAndroid() || ParseSignInAddress(text) is not { } address)
+            return null;
+
+        await _signIn.WaitAsync(token);
+        try
+        {
+            var attempt = await ReadPendingSignInAsync();
+            if (attempt is null || ReadSignInCallback(attempt, address) is not { } result)
+                return null;
+
+            storage.Remove(PendingSignInKey);
+            onCallback();
+            var old = attempt.ClientId is null ? null : (await AccountsAsync())
+                .SingleOrDefault(account => account.ClientId == attempt.ClientId);
+            if (attempt.ClientId is not null && old is null)
+                throw new InvalidOperationException("De ChatGPT-registratie is niet meer beschikbaar. Start de aanmelding opnieuw.");
+
+            return await CompleteSignInAsync(attempt, result, old, token);
+        }
+        finally { _signIn.Release(); }
+    }
+
+    private async Task<SignInAttempt?> ReadPendingSignInAsync()
+    {
+        var stored = await storage.GetAsync(PendingSignInKey);
+        if (stored is null)
+            return null;
+
+        var attempt = JsonSerializer.Deserialize<SignInAttempt>(stored);
+        if (attempt is not null && attempt.ExpiresAt > DateTimeOffset.UtcNow)
+            return attempt;
+
+        storage.Remove(PendingSignInKey);
+        return null;
+    }
+
+    private async Task<ChatGptAccount> CompleteSignInAsync(SignInAttempt attempt, NameValueCollection result,
+        ChatGptAccount? old, CancellationToken token)
+    {
+        if (result["error"] == "access_denied")
+            throw new InvalidOperationException("De aanmelding of abonnementstoestemming is geweigerd in ChatGPT.");
+        if (result["error"] is not null)
+            throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
+        var code = result["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
+        var issued = result["client_id"] ?? attempt.ClientId ?? "";
+        if (issued.Length == 0 || issued.Length > 256 || issued == "dynamic_agent_client" ||
+            (attempt.ClientId is not null && issued != attempt.ClientId))
+            throw new InvalidOperationException("ChatGPT heeft geen geldige appregistratie teruggegeven.");
+
+        using var credentials = await ExchangeAsync(new()
+        {
+            ["grant_type"] = "authorization_code", ["client_id"] = issued, ["code"] = code,
+            ["code_verifier"] = attempt.Verifier, ["redirect_uri"] = attempt.Redirect, ["resource"] = Resource
+        }, token);
+        var idToken = Required(credentials.RootElement, "id_token");
+        var identity = await ValidateAsync(idToken, issued, attempt.Nonce, token);
+        if (old is not null && old.Subject != identity.Subject)
+            throw new InvalidOperationException("De aangemelde account hoort niet bij deze registratie.");
+
+        var account = ReadCredentials(credentials.RootElement,
+            new ChatGptAccount(issued, identity.Subject, identity.Label, null, null, idToken, default), true);
+        await _credentials.WaitAsync(token);
+        try
+        {
+            await using var mutex = await LockRefreshAsync(token);
+            await ReplaceAsync(account);
+        }
+        finally { _credentials.Release(); }
+        return account;
+    }
 
     public async Task<string> BearerAsync(OpenAiRoute route, string? clientId, CancellationToken token)
     {
@@ -317,11 +382,33 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
 
     private static string RandomValue() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
 
-    private sealed class SignInCallback(string redirect, string state)
+    private sealed record SignInAttempt(string? ClientId, string Redirect, string State, string Nonce, string Verifier,
+        DateTimeOffset ExpiresAt);
+
+    private static Uri? ParseSignInAddress(string? text) =>
+        text is { Length: > 0 and <= 8192 } && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var address)
+            ? address : null;
+
+    private static NameValueCollection? ReadSignInCallback(SignInAttempt attempt, Uri? address)
+    {
+        if (address is null || address.Fragment.Length != 0 ||
+            !address.AbsoluteUri.StartsWith(attempt.Redirect + "?", StringComparison.Ordinal))
+            return null;
+
+        var query = HttpUtility.ParseQueryString(address.Query);
+        var returnedState = query["state"];
+        if (returnedState is null || !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(attempt.State), Encoding.UTF8.GetBytes(returnedState)))
+            return null;
+
+        return string.IsNullOrEmpty(query["code"]) && string.IsNullOrEmpty(query["error"]) ? null : query;
+    }
+
+    private sealed class SignInCallback(SignInAttempt attempt)
     {
         private readonly TaskCompletionSource<NameValueCollection> _pasted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        internal bool TrySubmit(Uri address) => Read(address) is { } result && _pasted.TrySetResult(result);
+        internal bool TrySubmit(Uri address) => ReadSignInCallback(attempt, address) is { } result && _pasted.TrySetResult(result);
 
         internal async Task<NameValueCollection> ReceiveAsync(HttpListener listener, CancellationToken token)
         {
@@ -338,21 +425,6 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             }
         }
 
-        private NameValueCollection? Read(Uri? address)
-        {
-            if (address is null || address.Fragment.Length != 0 ||
-                !address.AbsoluteUri.StartsWith(redirect + "?", StringComparison.Ordinal))
-                return null;
-
-            var query = HttpUtility.ParseQueryString(address.Query);
-            var returnedState = query["state"];
-            if (returnedState is null || !CryptographicOperations.FixedTimeEquals(
-                    Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(returnedState)))
-                return null;
-
-            return string.IsNullOrEmpty(query["code"]) && string.IsNullOrEmpty(query["error"]) ? null : query;
-        }
-
         private async Task<NameValueCollection> ReadBrowserAsync(HttpListener listener, CancellationToken token)
         {
             while (true)
@@ -360,7 +432,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
                 token.ThrowIfCancellationRequested();
                 var context = await listener.GetContextAsync();
                 var request = context.Request;
-                var result = request.HttpMethod == "GET" ? Read(request.Url) : null;
+                var result = request.HttpMethod == "GET" ? ReadSignInCallback(attempt, request.Url) : null;
                 context.Response.StatusCode = result is null ? 400 : 200;
                 context.Response.ContentType = "text/plain; charset=utf-8";
                 context.Response.Headers["Cache-Control"] = "no-store";

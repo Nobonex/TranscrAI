@@ -54,7 +54,7 @@
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsChatGptConnection}">
                             <Button Text="{Binding Settings.AddOrReconnectLabel}" Command="{Binding Settings.AddOrReconnectCommand}" />
                             <Button Text="Aanmeldadres plakken" Command="{Binding Settings.PasteSignInAddressCommand}"
-                                    IsVisible="{Binding Settings.WaitingForBrowser}" />
+                                    IsVisible="{Binding Settings.ShowsSignInAddress}" />
                             <Label Text="{Binding Settings.Message}" />
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsKeyConnection}">
