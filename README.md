@@ -23,20 +23,33 @@ Oudere test-APK’s hebben een debughandtekening. Android weigert een update als
 
 ### Android-releases ondertekenen
 
-Gebruik voor alle tags dezelfde keystore en alias. Bewaar een beveiligde reservekopie. Als je nog geen releasesleutel hebt, maak die eenmalig buiten de repo aan. Onderstaande opdracht vraagt interactief om het wachtwoord.
+Android 17 en nieuwer controleren twee handtekeningen via APK Signature Scheme v3.2: ECDSA en ML-DSA-65. Android 10 t/m 16 controleren de v3-handtekening van de oorspronkelijke releasesleutel. Dit werkt voor APK’s uit GitHub Releases. Gebruik voor stabiele versies en prereleases dezelfde drie sleutels. De appbuild gebruikt JDK 21, het ondertekenen gebruikt JDK 25. [Android-specificatie voor v3.2](https://source.android.com/docs/security/features/apksigning/v3-2)
 
-```powershell
-keytool -genkeypair -keystore transcrai-release.jks -storetype JKS -alias transcrai -keyalg RSA -keysize 3072 -validity 10000
-```
+**Eenmalig instellen.** Open PowerShell in een beveiligde map buiten de repo. Gebruik `keytool` uit JDK 25. Heb je al een releasesleutel, maak dan eerst een back-up van die keystore en ga direct naar stap 2 met je bestaande bestand.
 
-Stel vóór de eerste tag deze GitHub Actions-repositorysecrets in:
+1. Maak voor een **nieuwe app** de oorspronkelijke RSA-sleutel aan:
 
-| Secret | Waarde |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | De keystore als Base64. In PowerShell kun je de waarde rechtstreeks doorgeven met `[Convert]::ToBase64String([IO.File]::ReadAllBytes("transcrai-release.jks")) \| gh secret set ANDROID_KEYSTORE_BASE64`. |
-| `ANDROID_KEY_ALIAS` | De alias van de releasesleutel (hier `transcrai`). |
-| `ANDROID_STORE_PASS` | Het wachtwoord van de keystore. |
-| `ANDROID_KEY_PASS` | Het wachtwoord van de sleutel. |
+   ```powershell
+   keytool -genkeypair -keystore transcrai-release.jks -storetype JKS -alias transcrai -keyalg RSA -keysize 3072 -validity 10000
+   ```
+
+2. Voeg de twee nieuwe sleutels toe aan dezelfde keystore. Gebruik voor beide privésleutels hetzelfde sleutelwachtwoord als voor de oorspronkelijke sleutel. Bewaar een beveiligde back-up van het bijgewerkte bestand en de wachtwoorden.
+
+   ```powershell
+   keytool -genkeypair -keystore transcrai-release.jks -alias transcrai-hybrid -keyalg EC -groupname secp384r1 -validity 10000
+   keytool -genkeypair -keystore transcrai-release.jks -alias transcrai-pqc -keyalg ML-DSA-65 -validity 10000
+   ```
+
+3. Zet de **hele bijgewerkte keystore** in GitHub Actions. Onderstaande opdracht gebruikt de GitHub CLI en stuurt de Base64-waarde rechtstreeks naar de TranscrAI-repo.
+
+   ```powershell
+   $bestand = (Resolve-Path .\transcrai-release.jks).Path
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes($bestand)) | gh secret set ANDROID_KEYSTORE_BASE64 --repo Nobonex/TranscrAI
+   ```
+
+   Controleer bij **Settings → Secrets and variables → Actions** ook `ANDROID_KEY_ALIAS` (de oorspronkelijke alias, bijvoorbeeld `transcrai`), `ANDROID_STORE_PASS` (keystorewachtwoord) en `ANDROID_KEY_PASS` (sleutelwachtwoord). De workflow gebruikt de vaste aliassen uit stap 2 voor de hybride handtekeningen.
+
+**Later overstappen.** De oorspronkelijke sleutel ondertekent het rotatiebewijs voor elk van de twee nieuwe sleutels. Zo kan Android 17 een bestaande klassieke installatie in-place bijwerken. Heeft die installatie nog een updater die exact hetzelfde certificaat eist, open dan de eerste hybride APK eenmalig vanuit de officiële GitHub Release en bevestig de update in Android. Publiceer ook een hybride stabiele APK vóór je gebruikers laat terugschakelen vanaf een hybride prerelease.
 
 De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemVer). Onderling uitwisselbare Android-releases gebruiken dezelfde `versionCode` (1000000). Daardoor kan Android beide kanten van een kanaalwissel over de bestaande installatie heen uitvoeren. Houd opgeslagen sessies en instellingen in prereleases leesbaar voor de stabiele versie. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent.
 

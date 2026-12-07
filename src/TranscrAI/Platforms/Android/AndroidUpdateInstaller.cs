@@ -23,11 +23,12 @@ internal static class AndroidUpdateInstaller
             apk.LongVersionCode < installed!.LongVersionCode || apk.VersionName == installed.VersionName)
             throw new InvalidDataException("Deze APK kan de geïnstalleerde versie van TranscrAI niet vervangen.");
 
-        var signers = apk.SigningInfo?.GetApkContentsSigners();
+        // Android verifies the proof of rotation before exposing the archive's signing history.
+        // On Android 17 this history contains the original signer followed by the hybrid signers.
+        var history = apk.SigningInfo?.GetSigningCertificateHistory();
         var current = installed.SigningInfo?.GetApkContentsSigners();
-        if (signers is not { Length: 1 } || current is not { Length: 1 } ||
-            signers[0].ToByteArray() is not { Length: > 0 } candidate ||
-            current[0].ToByteArray() is not { } expected || !candidate.AsSpan().SequenceEqual(expected))
+        if (current is not { Length: 1 } || current[0].ToByteArray() is not { Length: > 0 } expected ||
+            history is null || !history.Any(signer => signer.ToByteArray() is { } cert && cert.AsSpan().SequenceEqual(expected)))
             throw new InvalidDataException("Deze APK is met een andere sleutel ondertekend dan de geïnstalleerde app.");
     }
 
