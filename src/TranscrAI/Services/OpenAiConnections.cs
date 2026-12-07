@@ -1,8 +1,10 @@
+using System.Collections.Specialized;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Web;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -28,6 +30,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
     private const string ApiKey = "openai.platform.key";
     private readonly SemaphoreSlim _credentials = new(1, 1);
     private readonly SemaphoreSlim _signIn = new(1, 1);
+    private SignInCallback? _pendingCallback;
 
     public Task<string?> GetApiKeyAsync() => storage.GetAsync(ApiKey);
     public Task SaveApiKeyAsync(string key) => storage.SetAsync(ApiKey, key.Trim());
@@ -57,6 +60,8 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             var nonce = RandomValue();
             using var listener = OpenLoopback(out var origin);
             var callback = origin + "auth/callback";
+            var pending = new SignInCallback(callback, state);
+            _pendingCallback = pending;
             var args = new Dictionary<string, string>
             {
                 ["client_id"] = old?.ClientId ?? "dynamic_agent_client",
@@ -80,6 +85,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             var query = string.Join("&", args.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
             var authorizationUri = new Uri($"{Issuer}/api/accounts/authorize?{query}");
 #if ANDROID
+            using var foreground = await AndroidSignInForegroundService.TryStartAsync(token);
             using var browser = await AndroidSignInBrowser.TryOpenAsync(authorizationUri, token);
             if (browser is null && !await launcher.OpenAsync(authorizationUri))
 #else
@@ -87,41 +93,18 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
 #endif
                 throw new InvalidOperationException("De browser kon niet worden geopend.");
 
-            string code;
-            string issued;
-            while (true)
-            {
-                var context = await listener.GetContextAsync().WaitAsync(token);
-                var request = context.Request;
-                var returnedState = request.QueryString["state"];
-                var valid = request.HttpMethod == "GET" && request.Url?.AbsoluteUri.StartsWith(callback + "?", StringComparison.Ordinal) == true &&
-                    returnedState is not null && CryptographicOperations.FixedTimeEquals(
-                        Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(returnedState));
-                context.Response.StatusCode = valid ? 200 : 400;
-                context.Response.ContentType = "text/plain; charset=utf-8";
-                context.Response.Headers["Cache-Control"] = "no-store";
-                var page = Encoding.UTF8.GetBytes(valid
-                    ? "Ga terug naar TranscrAI om de aanmelding af te ronden."
-                    : "Ongeldige aanmeldcallback.");
-                context.Response.ContentLength64 = page.Length;
-                try { await context.Response.OutputStream.WriteAsync(page, token); }
-                catch (HttpListenerException) { }
-                finally { context.Response.Close(); }
-                if (!valid)
-                    continue;
-
-                onCallback?.Invoke();
-                if (request.QueryString["error"] == "access_denied")
-                    throw new InvalidOperationException("De aanmelding of abonnementstoestemming is geweigerd in ChatGPT.");
-                if (request.QueryString["error"] is not null)
-                    throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
-                code = request.QueryString["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
-                issued = request.QueryString["client_id"] ?? old?.ClientId ?? "";
-                if (issued.Length == 0 || issued.Length > 256 || issued == "dynamic_agent_client" ||
-                    (old is not null && issued != old.ClientId))
-                    throw new InvalidOperationException("ChatGPT heeft geen geldige appregistratie teruggegeven.");
-                break;
-            }
+            var result = await pending.ReceiveAsync(listener, token);
+            _pendingCallback = null;
+            onCallback?.Invoke();
+            if (result["error"] == "access_denied")
+                throw new InvalidOperationException("De aanmelding of abonnementstoestemming is geweigerd in ChatGPT.");
+            if (result["error"] is not null)
+                throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
+            var code = result["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
+            var issued = result["client_id"] ?? old?.ClientId ?? "";
+            if (issued.Length == 0 || issued.Length > 256 || issued == "dynamic_agent_client" ||
+                (old is not null && issued != old.ClientId))
+                throw new InvalidOperationException("ChatGPT heeft geen geldige appregistratie teruggegeven.");
 
             using var credentials = await ExchangeAsync(new()
             {
@@ -144,8 +127,16 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             finally { _credentials.Release(); }
             return account;
         }
-        finally { _signIn.Release(); }
+        finally
+        {
+            _pendingCallback = null;
+            _signIn.Release();
+        }
     }
+
+    internal bool TrySubmitSignInAddress(string? text) =>
+        text is { Length: > 0 and <= 8192 } && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var address) &&
+        _pendingCallback?.TrySubmit(address) == true;
 
     public async Task<string> BearerAsync(OpenAiRoute route, string? clientId, CancellationToken token)
     {
@@ -325,6 +316,65 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             ? text : throw new InvalidOperationException("OpenAI gaf een onvolledig aanmeldantwoord terug.");
 
     private static string RandomValue() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
+
+    private sealed class SignInCallback(string redirect, string state)
+    {
+        private readonly TaskCompletionSource<NameValueCollection> _pasted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal bool TrySubmit(Uri address) => Read(address) is { } result && _pasted.TrySetResult(result);
+
+        internal async Task<NameValueCollection> ReceiveAsync(HttpListener listener, CancellationToken token)
+        {
+            var browser = ReadBrowserAsync(listener, token);
+            try
+            {
+                var completed = await Task.WhenAny(browser, _pasted.Task).WaitAsync(token);
+                return await completed;
+            }
+            finally
+            {
+                listener.Close();
+                await ((Task)browser).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+        }
+
+        private NameValueCollection? Read(Uri? address)
+        {
+            if (address is null || address.Fragment.Length != 0 ||
+                !address.AbsoluteUri.StartsWith(redirect + "?", StringComparison.Ordinal))
+                return null;
+
+            var query = HttpUtility.ParseQueryString(address.Query);
+            var returnedState = query["state"];
+            if (returnedState is null || !CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(returnedState)))
+                return null;
+
+            return string.IsNullOrEmpty(query["code"]) && string.IsNullOrEmpty(query["error"]) ? null : query;
+        }
+
+        private async Task<NameValueCollection> ReadBrowserAsync(HttpListener listener, CancellationToken token)
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var context = await listener.GetContextAsync();
+                var request = context.Request;
+                var result = request.HttpMethod == "GET" ? Read(request.Url) : null;
+                context.Response.StatusCode = result is null ? 400 : 200;
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                context.Response.Headers["Cache-Control"] = "no-store";
+                var page = Encoding.UTF8.GetBytes(result is null ? "Ongeldige aanmeldcallback." :
+                    "Ga terug naar TranscrAI om de aanmelding af te ronden.");
+                context.Response.ContentLength64 = page.Length;
+                try { await context.Response.OutputStream.WriteAsync(page, token); }
+                catch (HttpListenerException) { }
+                finally { context.Response.Close(); }
+                if (result is not null)
+                    return result;
+            }
+        }
+    }
 
     private static HttpListener OpenLoopback(out string origin)
     {

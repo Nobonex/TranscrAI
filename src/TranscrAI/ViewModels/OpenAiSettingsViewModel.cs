@@ -40,6 +40,10 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
     [ObservableProperty]
     public partial string? Message { get; private set; }
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PasteSignInAddressCommand))]
+    public partial bool WaitingForBrowser { get; private set; }
+
     public string AccountStatus => Account switch
     {
         { Connected: true } => "ChatGPT-abonnement gekoppeld",
@@ -84,6 +88,15 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
     private bool HasAccount() => !Busy && Account is not null;
     private bool CanSignOut() => !Busy && Account is { SignedIn: true };
     private bool CanRemoveKey() => !Busy && HasKey;
+    private bool CanPasteSignInAddress() => WaitingForBrowser;
+
+    [RelayCommand(CanExecute = nameof(CanPasteSignInAddress))]
+    private async Task PasteSignInAddressAsync()
+    {
+        var address = await Clipboard.Default.GetTextAsync();
+        if (WaitingForBrowser && !connections.TrySubmitSignInAddress(address))
+            Message = "Kopieer het volledige 127.0.0.1-adres van deze aanmelding uit je browser en plak het opnieuw.";
+    }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task AddAccountAsync(CancellationToken token) => SignInAsync(null, token);
@@ -106,16 +119,20 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     private async Task SignInAsync(string? id, CancellationToken token)
     {
-        Message = "Rond de ChatGPT-aanmelding af in je browser.";
+        Message = OperatingSystem.IsAndroid()
+            ? "Rond de aanmelding af in je browser. Krijg je een time-out bij 127.0.0.1? Kopieer het volledige adres en kies hier Aanmeldadres plakken."
+            : "Rond de ChatGPT-aanmelding af in je browser.";
         var callbackReceived = false;
         await RunAsync(async deadline =>
         {
             ChatGptAccount account;
+            WaitingForBrowser = OperatingSystem.IsAndroid();
             try
             {
                 account = await connections.SignInAsync(id, deadline, () =>
                 {
                     callbackReceived = true;
+                    WaitingForBrowser = false;
                     Message = "Browserterugkeer ontvangen. ChatGPT-koppeling afronden…";
                 });
             }
@@ -123,6 +140,7 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
             {
                 throw new InvalidOperationException("De browser heeft de aanmelding niet teruggestuurd. Start de koppeling opnieuw vanuit TranscrAI.");
             }
+            finally { WaitingForBrowser = false; }
             await RefreshAsync(account.ClientId);
             Message = account.CanUsePlan ? "Voor deze koppeling wordt je ChatGPT-abonnement gebruikt." :
                 "Aangemeld. Kies Abonnementstoegang toestaan om je abonnement voor documenten te gebruiken.";
