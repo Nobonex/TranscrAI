@@ -51,12 +51,22 @@ jobs:
       - name: Archive Windows publish folder
         run: |
           $publish = "$env:RUNNER_TEMP/windows-publish"
-          foreach ($file in 'TranscrAI.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll') {
-            if (-not (Test-Path -LiteralPath "$publish/$file" -PathType Leaf)) {
-              throw "Windows publish is missing $file."
+          $zipPath = "$env:RUNNER_TEMP/TranscrAI-windows-x64.zip"
+
+          # Windows Explorer does not show entries prefixed with "./".
+          [IO.Compression.ZipFile]::CreateFromDirectory($publish, $zipPath)
+
+          $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            foreach ($file in 'TranscrAI.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll') {
+              $entry = $zip.GetEntry($file)
+              if ($null -eq $entry -or $entry.Length -eq 0) {
+                throw "Windows ZIP is missing a non-empty $file at its root."
+              }
             }
+          } finally {
+            $zip.Dispose()
           }
-          tar.exe -a -cf "$env:RUNNER_TEMP/TranscrAI-windows-x64.zip" -C $publish .
 
       - name: Upload Windows ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
