@@ -15,7 +15,28 @@ Pull requests naar `main` compileren de Windows- en Android-app zonder distribut
 Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel. Gebruik bijvoorbeeld `v1.2.3` voor een stabiele release of `v0.1.0-rc.1` voor een release candidate. GitHub markeert versies met een prerelease-aanduiding als **Pre-release**. Zodra beide platformbuilds slagen, koppelt GitHub Actions de downloads aan de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) van die tag:
 
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
-- **Android ARM64 en x64:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
+- **Android ARM64 en x64:** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Daarna controleert TranscrAI bij het starten op nieuwe stabiele versies. Tik bij **Sessies** op de beschikbare update of open **Instellingen → App-updates**. Kies **Update downloaden** en daarna **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Je sessies en modellen blijven bij een normale update bewaard.
+
+Oudere test-APK’s hebben een debughandtekening. Android weigert een update als de ondertekening verschilt. Exporteer belangrijke documenten en stel benodigde opnamebestanden veilig vóór je zo’n testinstallatie verwijdert. Verwijderen wist de lokale appgegevens.
+
+### Android-releases ondertekenen
+
+Gebruik voor alle tags dezelfde keystore en alias. Bewaar een beveiligde reservekopie. Als je nog geen releasesleutel hebt, maak die eenmalig buiten de repo aan. Onderstaande opdracht vraagt interactief om het wachtwoord.
+
+```powershell
+keytool -genkeypair -keystore transcrai-release.jks -storetype JKS -alias transcrai -keyalg RSA -keysize 3072 -validity 10000
+```
+
+Stel vóór de eerste tag deze GitHub Actions-repositorysecrets in:
+
+| Secret | Waarde |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | De keystore als Base64. In PowerShell kun je de waarde rechtstreeks doorgeven met `[Convert]::ToBase64String([IO.File]::ReadAllBytes("transcrai-release.jks")) \| gh secret set ANDROID_KEYSTORE_BASE64`. |
+| `ANDROID_KEY_ALIAS` | De alias van de releasesleutel (hier `transcrai`). |
+| `ANDROID_STORE_PASS` | Het wachtwoord van de keystore. |
+| `ANDROID_KEY_PASS` | Het wachtwoord van de sleutel. |
+
+De releaseworkflow gebruikt het oplopende GitHub Actions-runnummer als Android-versiecode. Publiceer stabiele versies met een hoger versienummer. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent. Prereleases kun je handmatig installeren.
 
 ## Bouwen op Windows
 

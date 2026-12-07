@@ -6,8 +6,12 @@ public partial class MainPage : ContentPage
 {
     internal WorkspaceViewModel ViewModel { get; }
 
-    public MainPage(WorkspaceViewModel viewModel)
+    public AndroidUpdateViewModel Updates { get; }
+    private bool _checkedForUpdates;
+
+    public MainPage(WorkspaceViewModel viewModel, HttpClient http)
     {
+        Updates = new AndroidUpdateViewModel(http, viewModel.Capture);
         InitializeComponent();
         ViewModel = viewModel;
         BindingContext = viewModel;
@@ -24,6 +28,11 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!_checkedForUpdates)
+        {
+            _checkedForUpdates = true;
+            _ = Updates.CheckCommand.ExecuteAsync(null);
+        }
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
         await ViewModel.Capture.Model.CheckAsync();
