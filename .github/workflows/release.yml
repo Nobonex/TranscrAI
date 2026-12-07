@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       number: ${{ steps.tag.outputs.version }}
+      core: ${{ steps.tag.outputs.core }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,12 +28,22 @@ jobs:
         id: tag
         shell: bash
         run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Expected a release tag such as v1.2.3."
+          version=${GITHUB_REF_NAME#v}
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          pattern="^${number}\.${number}\.${number}(-${identifier}(\.${identifier})*)?$"
+          if [[ ! $version =~ $pattern ]]; then
+            echo "::error::Expected a release tag such as v1.2.3 or v1.2.3-rc.1."
             exit 1
           fi
           git merge-base --is-ancestor HEAD origin/main || { echo "::error::The tag must point to a commit on main."; exit 1; }
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          prerelease=false
+          if [[ $version == *-* ]]; then prerelease=true; fi
+          {
+            echo "version=$version"
+            echo "core=${version%%-*}"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
 
   windows:
     needs: version
@@ -41,6 +53,7 @@ jobs:
     env:
       TARGET_FRAMEWORK: net11.0-windows10.0.22621.0
       RELEASE_VERSION: ${{ needs.version.outputs.number }}
+      WINDOWS_DISPLAY_VERSION: ${{ needs.version.outputs.core }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,6 +65,8 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: "${{ runner.temp }}\\dotnet"
         with:
+          # Velopack's packaging CLI runs on .NET 10. The app SDK comes from global.json.
+          dotnet-version: '10.0.x'
           global-json-file: global.json
           skip-lts-prepass: true
 
@@ -66,7 +81,7 @@ jobs:
           dotnet publish src/TranscrAI/TranscrAI.csproj `
             -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
             -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true `
-            "-p:Version=$env:RELEASE_VERSION" "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" `
+            "-p:Version=$env:RELEASE_VERSION" "-p:ApplicationDisplayVersion=$env:WINDOWS_DISPLAY_VERSION" `
             --output "$env:RUNNER_TEMP/windows-publish"
 
       - name: Package Windows installers and portable ZIP
@@ -172,7 +187,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [windows, android]
+    needs: [version, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -188,6 +203,7 @@ jobs:
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.ref_name }}
+          prerelease: ${{ needs.version.outputs.prerelease }}
           fail_on_unmatched_files: true
           files: |
             downloads/*.msi

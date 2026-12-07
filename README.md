@@ -12,7 +12,7 @@ Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig.
 
 Pull requests naar `main` compileren de Windows- en Android-app zonder distributiepakketten te maken. Een push of merge naar `main` start op zichzelf geen build.
 
-Push een nieuwe versietag, bijvoorbeeld `v1.2.3` of `1.2.3`, op de gewenste commit uit `main`. Zodra beide platformbuilds slagen, koppelt GitHub Actions de downloads aan de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) van die tag:
+Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel. Gebruik bijvoorbeeld `v1.2.3` voor een stabiele release of `v0.1.0-rc.1` voor een release candidate. GitHub markeert versies met een prerelease-aanduiding als **Pre-release**. Zodra beide platformbuilds slagen, koppelt GitHub Actions de downloads aan de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) van die tag:
 
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
 - **Android ARM64 en x64:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
@@ -46,7 +46,7 @@ Maak desgewenst een zelfstandige Windows x64-map, inclusief de runtimes:
 dotnet publish src/TranscrAI/TranscrAI.csproj -f net11.0-windows10.0.22621.0 -p:TargetFrameworks=net11.0-windows10.0.22621.0 -c Release -r win-x64 --self-contained true -p:WindowsAppSDKSelfContained=true
 ```
 
-Om van deze build lokaal dezelfde Windows-installers te maken als de releaseworkflow:
+Voor de Windows-installers heeft Velopack ook de x64-runtime van .NET 10 nodig in dezelfde .NET-installatie. Maak de installers met:
 
 ```powershell
 dotnet tool restore
