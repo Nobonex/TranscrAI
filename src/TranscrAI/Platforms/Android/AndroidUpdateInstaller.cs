@@ -13,7 +13,11 @@ internal static class AndroidUpdateInstaller
     {
         var context = Android.App.Application.Context;
         var packages = context.PackageManager!;
-        using var apk = packages.GetPackageArchiveInfo(ApkPath, PackageInfoFlags.SigningCertificates);
+        // Android 10 only collects archive certificates when GET_SIGNATURES is also requested.
+#pragma warning disable CS0618
+        const PackageInfoFlags archiveFlags = PackageInfoFlags.Signatures | PackageInfoFlags.SigningCertificates;
+#pragma warning restore CS0618
+        using var apk = packages.GetPackageArchiveInfo(ApkPath, archiveFlags);
         using var installed = packages.GetPackageInfo(context.PackageName!, PackageInfoFlags.SigningCertificates);
         if (apk?.PackageName != context.PackageName || apk?.VersionName != versionName ||
             apk.LongVersionCode <= installed!.LongVersionCode)
@@ -21,7 +25,9 @@ internal static class AndroidUpdateInstaller
 
         var signers = apk.SigningInfo?.GetApkContentsSigners();
         var current = installed.SigningInfo?.GetApkContentsSigners();
-        if (signers is not { Length: 1 } || current is not { Length: 1 } || !signers[0].Equals(current[0]))
+        if (signers is not { Length: 1 } || current is not { Length: 1 } ||
+            signers[0].ToByteArray() is not { Length: > 0 } candidate ||
+            current[0].ToByteArray() is not { } expected || !candidate.AsSpan().SequenceEqual(expected))
             throw new InvalidDataException("Deze APK is met een andere sleutel ondertekend dan de geïnstalleerde app.");
     }
 
