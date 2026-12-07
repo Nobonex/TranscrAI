@@ -39,7 +39,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
         return stored is null ? [] : JsonSerializer.Deserialize<ChatGptAccount[]>(stored) ?? [];
     }
 
-    public async Task<ChatGptAccount> SignInAsync(string? clientId, CancellationToken token)
+    public async Task<ChatGptAccount> SignInAsync(string? clientId, CancellationToken token, Action? onCallback = null)
     {
         await _signIn.WaitAsync(token);
         try
@@ -72,13 +72,19 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
             };
             if (old is null)
                 args["agent_name_hint"] = "TranscrAI";
-            if (old?.IdToken is { } hint)
-                args["id_token_hint"] = hint;
             if (old is { CanUsePlan: false })
                 args["prompt"] = "consent";
+            else if (old?.IdToken is { } hint)
+                args["id_token_hint"] = hint;
 
             var query = string.Join("&", args.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
-            if (!await launcher.OpenAsync(new Uri($"{Issuer}/api/accounts/authorize?{query}")))
+            var authorizationUri = new Uri($"{Issuer}/api/accounts/authorize?{query}");
+#if ANDROID
+            using var browser = await AndroidSignInBrowser.TryOpenAsync(authorizationUri, token);
+            if (browser is null && !await launcher.OpenAsync(authorizationUri))
+#else
+            if (!await launcher.OpenAsync(authorizationUri))
+#endif
                 throw new InvalidOperationException("De browser kon niet worden geopend.");
 
             string code;
@@ -93,6 +99,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
                         Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(returnedState));
                 context.Response.StatusCode = valid ? 200 : 400;
                 context.Response.ContentType = "text/plain; charset=utf-8";
+                context.Response.Headers["Cache-Control"] = "no-store";
                 var page = Encoding.UTF8.GetBytes(valid
                     ? "Ga terug naar TranscrAI om de aanmelding af te ronden."
                     : "Ongeldige aanmeldcallback.");
@@ -103,6 +110,9 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
                 if (!valid)
                     continue;
 
+                onCallback?.Invoke();
+                if (request.QueryString["error"] == "access_denied")
+                    throw new InvalidOperationException("De aanmelding of abonnementstoestemming is geweigerd in ChatGPT.");
                 if (request.QueryString["error"] is not null)
                     throw new InvalidOperationException("ChatGPT heeft de aanmelding of toestemming niet voltooid.");
                 code = request.QueryString["code"] ?? throw new InvalidOperationException("Geen aanmeldcode ontvangen.");
@@ -322,7 +332,7 @@ public sealed class OpenAiConnections(HttpClient http, ISecureStorage storage, I
         port.Start();
         origin = $"http://127.0.0.1:{((IPEndPoint)port.LocalEndpoint).Port}/";
         port.Stop();
-        var listener = new HttpListener();
+        var listener = new HttpListener { IgnoreWriteExceptions = true };
         try { listener.Prefixes.Add(origin); listener.Start(); return listener; }
         catch { listener.Close(); throw; }
     }

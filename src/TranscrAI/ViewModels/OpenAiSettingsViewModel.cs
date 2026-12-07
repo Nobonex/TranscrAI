@@ -10,7 +10,7 @@ public sealed record AccountChoice(string ClientId, string Label, bool SignedIn,
 {
     public bool Connected => SignedIn && PlanEnabled;
     public override string ToString() => $"{Label} · {ClientId[^Math.Min(6, ClientId.Length)..]}" +
-        (Connected ? "" : " · niet aangemeld");
+        (Connected ? "" : SignedIn ? " · toestemming nodig" : " · niet aangemeld");
 }
 
 public partial class OpenAiSettingsViewModel(OpenAiConnections connections, DocumentWorkflow workflow) : ObservableObject
@@ -20,7 +20,7 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SignInAgainCommand), nameof(SignOutCommand))]
-    [NotifyPropertyChangedFor(nameof(AccountStatus))]
+    [NotifyPropertyChangedFor(nameof(AccountStatus), nameof(SignInAgainLabel), nameof(AddOrReconnectLabel))]
     public partial AccountChoice? Account { get; set; }
 
     [ObservableProperty]
@@ -47,6 +47,11 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
         not null => "Meld je opnieuw aan met ChatGPT",
         _ => "Geen ChatGPT-account gekoppeld"
     };
+
+    public string SignInAgainLabel => Account is { SignedIn: true, PlanEnabled: false }
+        ? "Abonnementstoegang toestaan" : "Opnieuw aanmelden";
+
+    public string AddOrReconnectLabel => Account is null ? "Continue with ChatGPT" : SignInAgainLabel;
 
     public async Task ReloadAsync()
     {
@@ -102,13 +107,26 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
     private async Task SignInAsync(string? id, CancellationToken token)
     {
         Message = "Rond de ChatGPT-aanmelding af in je browser.";
+        var callbackReceived = false;
         await RunAsync(async deadline =>
         {
-            var account = await connections.SignInAsync(id, deadline);
+            ChatGptAccount account;
+            try
+            {
+                account = await connections.SignInAsync(id, deadline, () =>
+                {
+                    callbackReceived = true;
+                    Message = "Browserterugkeer ontvangen. ChatGPT-koppeling afronden…";
+                });
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested && !callbackReceived)
+            {
+                throw new InvalidOperationException("De browser heeft de aanmelding niet teruggestuurd. Start de koppeling opnieuw vanuit TranscrAI.");
+            }
             await RefreshAsync(account.ClientId);
             Message = account.CanUsePlan ? "Voor deze koppeling wordt je ChatGPT-abonnement gebruikt." :
-                "Aangemeld. Geef toestemming om het abonnement voor documenten te gebruiken.";
-        }, token, TimeSpan.FromMinutes(4));
+                "Aangemeld. Kies Abonnementstoegang toestaan om je abonnement voor documenten te gebruiken.";
+        }, token, TimeSpan.FromMinutes(OperatingSystem.IsAndroid() ? 8 : 4));
     }
 
     [RelayCommand(CanExecute = nameof(CanSignOut))]

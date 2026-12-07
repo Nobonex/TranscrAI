@@ -10,7 +10,7 @@
                 SemanticProperties.Description="ChatGPT-account" />
         <FlexLayout Wrap="Wrap">
             <Button Text="Continue with ChatGPT" Command="{Binding AddAccountCommand}" Margin="0,0,8,4" />
-            <Button Text="Opnieuw aanmelden" Command="{Binding SignInAgainCommand}" Margin="0,0,8,4" />
+            <Button Text="{Binding SignInAgainLabel}" Command="{Binding SignInAgainCommand}" Margin="0,0,8,4" />
             <Button Text="Uitloggen" Command="{Binding SignOutCommand}" Margin="0,0,8,4" />
             <Button Text="Gebruik beheren" Command="{Binding ManageUsageCommand}" Margin="0,0,8,4" />
         </FlexLayout>
