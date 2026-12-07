@@ -8,6 +8,7 @@ namespace TranscrAI.Services;
 
 internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser.Connection connection) : IDisposable
 {
+    private const string LoopbackPermission = "android.permission.USE_LOOPBACK_INTERFACE";
     private bool _bound;
 
     internal static async Task<AndroidSignInBrowser?> TryOpenAsync(Uri address, CancellationToken token)
@@ -15,8 +16,16 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         var activity = Platform.CurrentActivity;
         var context = Platform.AppContext;
         using var url = Android.Net.Uri.Parse(address.AbsoluteUri);
-        if (activity is null || url is null || FindPackage(context, url) is not { } package)
+        if (activity is null || url is null)
             return null;
+
+        var package = FindPackage(context, url, out var canUseDefaultBrowser);
+        if (package is null)
+        {
+            if (!canUseDefaultBrowser)
+                throw new InvalidOperationException("ChatGPT-aanmelding vereist een browser die verbinding met 127.0.0.1 toestaat.");
+            return null;
+        }
 
         var browser = new AndroidSignInBrowser(context, new Connection());
         var launched = false;
@@ -27,8 +36,7 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
             token.ThrowIfCancellationRequested();
             using var builder = session is null ? new CustomTabsIntent.Builder() : new CustomTabsIntent.Builder(session);
             using var tab = builder.Build();
-            if (tab?.Intent is not { } intent)
-                return null;
+            var intent = tab?.Intent ?? throw new InvalidOperationException("Het ChatGPT-aanmeldtabblad kon niet worden geopend.");
 
             // A Custom Tab can launch without a session. Still send it to the browser that supports Custom Tabs.
             intent.SetPackage(package);
@@ -42,6 +50,8 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         }
         catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.SecurityException)
         {
+            if (!canUseDefaultBrowser)
+                throw new InvalidOperationException("Het ChatGPT-aanmeldtabblad kon niet worden geopend.", ex);
             return null;
         }
         finally
@@ -51,8 +61,9 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         }
     }
 
-    private static string? FindPackage(Context context, Android.Net.Uri address)
+    private static string? FindPackage(Context context, Android.Net.Uri address, out bool canUseDefaultBrowser)
     {
+        canUseDefaultBrowser = true;
         var packageManager = context.PackageManager;
         if (packageManager is null)
             return null;
@@ -60,6 +71,8 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         using var browserIntent = new Intent(Intent.ActionView, address).AddCategory(Intent.CategoryBrowsable);
         using var defaultBrowser = ResolveBrowserActivity(packageManager, browserIntent);
         var preferredPackage = defaultBrowser?.ActivityInfo?.PackageName;
+        var needsLoopbackPermission = HasLoopbackPermissionRequirement(packageManager);
+        canUseDefaultBrowser = CanUseLoopback(preferredPackage);
 
         // Android can restrict an unqualified HTTPS intent to the default browser's activities.
         using var serviceIntent = new Intent(CustomTabsService.ActionCustomTabsConnection);
@@ -70,6 +83,9 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
             .Distinct().OrderByDescending(package => package == preferredPackage);
         foreach (var package in packages)
         {
+            if (!CanUseLoopback(package))
+                continue;
+
             browserIntent.SetPackage(package);
             using var browser = ResolveBrowserActivity(packageManager, browserIntent);
             if (browser?.ActivityInfo?.Exported == true)
@@ -77,6 +93,25 @@ internal sealed class AndroidSignInBrowser(Context context, AndroidSignInBrowser
         }
 
         return null;
+
+        bool CanUseLoopback(string? browserPackage) => !needsLoopbackPermission ||
+            (browserPackage is not null && packageManager.CheckPermission(LoopbackPermission, browserPackage) == Permission.Granted);
+    }
+
+    private static bool HasLoopbackPermissionRequirement(PackageManager packageManager)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(37))
+            return false;
+
+        try
+        {
+            using var permission = packageManager.GetPermissionInfo(LoopbackPermission, 0);
+            return permission is not null;
+        }
+        catch (PackageManager.NameNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static ResolveInfo? ResolveBrowserActivity(PackageManager packageManager, Intent browserIntent) =>
