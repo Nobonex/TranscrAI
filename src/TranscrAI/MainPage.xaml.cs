@@ -11,6 +11,16 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         ViewModel = viewModel;
         BindingContext = viewModel;
+        viewModel.Capture.PropertyChanged += async (_, args) =>
+        {
+            if (args.PropertyName == nameof(RecordingCaptureViewModel.Status) && Window is { } window)
+                window.Title = viewModel.Capture.IsTeamsRecording
+                    ? $"{viewModel.Capture.Status} · TranscrAI" : "TranscrAI";
+
+            if (args.PropertyName == nameof(RecordingCaptureViewModel.Busy) &&
+                !viewModel.Capture.Busy && viewModel.Capture.Phase == RecordingPhase.Finished && viewModel.ShowsSessions)
+                await viewModel.ReloadSessionsAsync();
+        };
     }
 
     protected override async void OnAppearing()
@@ -19,6 +29,8 @@ public partial class MainPage : ContentPage
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
         await ViewModel.Capture.Model.CheckAsync();
+        if (Window is not null)
+            ViewModel.Teams.Start();
     }
 
     protected override void OnSizeAllocated(double width, double height)

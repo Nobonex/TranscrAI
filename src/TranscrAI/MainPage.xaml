@@ -68,6 +68,8 @@
             <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText" Margin="0,24,0,0"
                     IsVisible="{Binding Capture.HasOpenRecording}" ToolTipProperties.Text="Opname openen"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+            <Label Text="{Binding Teams.Error}" FontSize="14" Margin="12,0"
+                   TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </VerticalStackLayout>
 
         <Grid x:Name="WorkspaceContent" Grid.Row="2" Grid.Column="2" Padding="56,32">
@@ -278,6 +280,23 @@
                             <Button Text="Download annuleren" Command="{Binding Capture.Model.CancelDownloadCommand}"
                                     IsVisible="{Binding Capture.Model.DownloadCommand.IsRunning}" />
                         </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                            <Label Text="Teams-gesprekken automatisch opnemen" FontFamily="OpenSansSemibold"
+                                   VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
+                                    SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
+                        </Grid>
+                        <Label Style="{StaticResource MutedLabel}"
+                               Text="Houd TranscrAI open. De opname start bij deelname in de Teams-desktopapp en stopt bij ophangen. Teams waarschuwt deelnemers niet. Informeer ze zelf en vraag waar nodig toestemming." />
+                        <Label Style="{StaticResource MutedLabel}"
+                               Text="TranscrAI gebruikt de standaardapparaten voor communicatie van Windows. Je microfoon blijft opgenomen als je in Teams gedempt bent. Ook andere apps op dezelfde audio-uitgang zijn hoorbaar. De audio is tijdelijk." />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding Teams.Enabled}">
+                            <Label Text="Zet in Teams onder Instellingen → Privacy → API beheren de API voor apparaten van derden aan."
+                                   Style="{StaticResource MutedLabel}" />
+                            <Label Text="{Binding Teams.Status}" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                     <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
                 </VerticalStackLayout>

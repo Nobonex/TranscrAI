@@ -6,9 +6,15 @@ namespace TranscrAI.ViewModels;
 
 public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
+#if WINDOWS
+    IPreferences preferences,
+#endif
     SessionDetailViewModel detail) : ObservableObject
 {
     public RecordingCaptureViewModel Capture { get; } = capture;
+#if WINDOWS
+    public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
+#endif
     public SessionsViewModel Sessions { get; } = sessions;
     public SessionDetailViewModel Detail { get; } = detail;
     public OpenAiSettingsViewModel Connections => Detail.Documents.Settings;
