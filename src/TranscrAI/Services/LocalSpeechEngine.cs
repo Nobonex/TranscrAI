@@ -25,7 +25,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
     }
 
-    public abstract Task RecognizeAsync(float[] samples, int length, string language,
+    public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
         Action<TimeSpan, string> publish, CancellationToken token);
 
     public abstract void Dispose();
@@ -47,11 +47,11 @@ internal abstract class LocalSpeechEngine : IDisposable
             }
         }
 
-        public override async Task RecognizeAsync(float[] samples, int length, string language,
+        public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
             Action<TimeSpan, string> publish, CancellationToken token)
         {
             var builder = _factory.CreateBuilder().WithLanguage(language).WithThreads(Threads);
-            // The input is at most seven seconds. Keep ten seconds of encoder context
+            // The input is at most nine seconds. Keep ten seconds of encoder context
             // on mobile and for large-v3, where encoding the full 30s is expensive.
             if (_useShortContext)
                 builder.WithAudioContextSize(512);
@@ -59,7 +59,7 @@ internal abstract class LocalSpeechEngine : IDisposable
             try
             {
                 using var processor = builder.Build();
-                await foreach (var segment in processor.ProcessAsync(samples.AsMemory(0, length), token))
+                await foreach (var segment in processor.ProcessAsync(samples, token))
                     publish(segment.Start, segment.Text);
             }
             catch (WhisperProcessingException ex)
@@ -80,26 +80,26 @@ internal abstract class LocalSpeechEngine : IDisposable
             _recognizer = ParakeetRecognizer.Load(folder, Threads);
         }
 
-        public override Task RecognizeAsync(float[] samples, int length, string language,
+        public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
             Action<TimeSpan, string> publish, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             using var stream = _recognizer.CreateStream();
             // Parakeet transcribes the spoken language directly. The selected language
             // is still kept in the session for editing and document defaults.
-            stream.AcceptWaveform(LocalTranscription.SampleRate, PrepareWaveform(samples, length));
+            stream.AcceptWaveform(LocalTranscription.SampleRate, PrepareWaveform(samples.Span));
             _recognizer.Decode(stream);
             token.ThrowIfCancellationRequested();
             var result = stream.Result;
             var seconds = result.Timestamps is { Length: > 0 } times && float.IsFinite(times[0])
-                ? Math.Clamp(times[0], 0, (float)length / LocalTranscription.SampleRate) : 0;
+                ? Math.Clamp(times[0], 0, (float)samples.Length / LocalTranscription.SampleRate) : 0;
             publish(TimeSpan.FromSeconds(seconds), result.Text);
             return Task.CompletedTask;
         }
 
-        private static float[] PrepareWaveform(float[] samples, int length)
+        private static float[] PrepareWaveform(ReadOnlySpan<float> samples)
         {
-            var waveform = length == samples.Length ? samples : samples[..length];
+            var waveform = samples.ToArray();
             var peak = 0f;
             foreach (var sample in waveform)
                 peak = Math.Max(peak, Math.Abs(sample));
@@ -108,8 +108,6 @@ internal abstract class LocalSpeechEngine : IDisposable
             const float targetPeak = .2f;
             if (peak is > 0 and < targetPeak)
             {
-                if (waveform == samples)
-                    waveform = (float[])samples.Clone();
                 var gain = Math.Min(targetPeak / peak, 8);
                 for (var index = 0; index < waveform.Length; index++)
                     waveform[index] *= gain;
