@@ -61,6 +61,20 @@ Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Kies via **Instellin
 
 Zie [MVP-acceptatie](docs/mvp.md) voor uitgevoerde proeven en de nog openstaande live validatie.
 
+### Teams-gesprekken automatisch opnemen op Windows
+
+Deze optie staat standaard uit. Je kunt haar gebruiken met de Teams-desktopapp voor Windows zolang TranscrAI open is, ook als het venster is geminimaliseerd.
+
+1. Installeer in TranscrAI een lokaal transcriptiemodel. Controleer of Teams de Windows-standaardapparaten voor communicatie gebruikt voor zowel de microfoon als de luidspreker.
+2. Open in Teams **Instellingen → Privacy → API beheren** en schakel de [API voor apparaten van derden](https://support.microsoft.com/office/connect-third-party-devices-to-teams-aabca9f2-47bb-407f-9f9b-81a104a883d6) in. Als deze instelling ontbreekt of door de organisatie is geblokkeerd, kun je in TranscrAI handmatig opnemen.
+3. Schakel in TranscrAI onder **Instellingen** de optie **Teams-gesprekken automatisch opnemen** in. Daar zie je ook de verbindingsstatus. De keuze blijft bewaard op dit apparaat.
+
+TranscrAI leest de gespreksstatus van de lokale Teams-API. Bij deelname verschijnt **Teams-opname loopt** in de zijbalk en de venstertitel. Klik in de zijbalk om te pauzeren of eerder te stoppen. Na een handmatige stop wacht TranscrAI op het volgende gesprek. Een bestaande handmatige opname blijft ongemoeid. Bij ophangen, uitschakelen van de optie of verlies van de lokale verbinding rondt TranscrAI de automatische opname af. Het transcript verschijnt in **Sessies**. Na geslaagde verwerking en opslag wordt de tijdelijke audio verwijderd.
+
+**Let op** — TranscrAI neemt de microfoon ook op als je in Teams gedempt bent. De systeemopname bevat ook geluid van andere apps op dezelfde uitgang. Teams toont deelnemers geen melding van deze lokale opname. Informeer hen vooraf en vraag waar nodig toestemming.
+
+De logica is zonder Teams te testen met `dotnet run --file scripts/test-teams.cs`. Controleer op Windows ook een echt gesprek met een hoofdtelefoon, inclusief beide stemmen, dempen, zelf stoppen en opnieuw deelnemen.
+
 ## Android bouwen en installeren
 
 Vereist de .NET 11 SDK, de `maui-android`-workload naast de Windows-workload, Android SDK 37 en JDK 21. De app ondersteunt Android 10 en nieuwer op ARM64 en x64.

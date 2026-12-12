@@ -22,6 +22,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private SpeechModelOption? _sessionModel;
     private bool _canOpenFolder;
     private bool _keepAudio;
+    private bool _startedByTeams;
     private long _lastCheck;
     private Task _transcribing = Task.CompletedTask;
 
@@ -54,7 +55,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public string? SessionModelName => _sessionModel?.Name;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsLive), nameof(Status), nameof(TransportLabel),
+    [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsLive), nameof(IsTeamsRecording), nameof(Status), nameof(TransportLabel),
         nameof(ShowsResume), nameof(HasOpenRecording), nameof(ShowsNewRecording), nameof(IsPreparingNew),
         nameof(IsSelectingSources), nameof(StartLabel), nameof(ShowsSourcesAction), nameof(ShowsFolderAction))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(TogglePauseCommand), nameof(StopCommand),
@@ -103,6 +104,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public bool ShowsFolderAction => Phase == RecordingPhase.Finished && _canOpenFolder;
     public bool CanEditSetup => !Busy;
     public bool HasMessage => Message is not null;
+    public bool IsTeamsRecording => _startedByTeams && HasOpenRecording;
     public bool HasOpenRecording => Phase is RecordingPhase.Capturing or RecordingPhase.Paused or RecordingPhase.SelectingSources;
     public string DurationText => Duration.ToString(@"hh\:mm\:ss");
     public string TransportLabel => Phase == RecordingPhase.Capturing ? "Pauzeren" : "Hervatten";
@@ -110,6 +112,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public string Status => Phase switch
     {
         RecordingPhase.SelectingSources => "Kies de bronnen waarmee je wilt hervatten",
+        RecordingPhase.Capturing when IsTeamsRecording => "Teams-opname loopt",
         RecordingPhase.Capturing => "Opname loopt",
         RecordingPhase.Paused => "Opname gepauzeerd",
         RecordingPhase.Finished => "Opname gestopt",
@@ -123,7 +126,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         (!Setup.UseSystemAudio || Setup.Output is not null);
 
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private async Task StartAsync()
+    private Task StartAsync()
     {
         var sources = new List<RecordingSource>(2);
         if (Setup.UseMicrophone && Setup.Microphone is { } microphone)
@@ -131,9 +134,25 @@ public partial class RecordingCaptureViewModel : ObservableObject
         if (Setup.UseSystemAudio && Setup.Output is { } output)
             sources.Add(new RecordingSource(output, true));
 
-        var isNew = Phase == RecordingPhase.Ready;
-        if (isNew)
+        return StartRecordingAsync(sources.ToArray(), null);
+    }
+
+#if WINDOWS
+    internal Task StartTeamsAsync(RecordingSource[] sources)
+    {
+        if (Busy || HasOpenRecording || !Model.IsReady || sources.Length == 0)
+            return Task.CompletedTask;
+
+        Phase = RecordingPhase.Ready;
+        return StartRecordingAsync(sources, $"Teams-gesprek {DateTime.Now:dd-MM-yyyy HH.mm}");
+    }
+#endif
+
+    private async Task StartRecordingAsync(RecordingSource[] sources, string? teamsTitle)
+    {
+        if (Phase == RecordingPhase.Ready)
         {
+            _startedByTeams = teamsTitle is not null;
             _intervals.Clear();
             _segments.Clear();
             _positions.Clear();
@@ -144,10 +163,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
             _language = Setup.LanguageIndex == 1 ? "en" : "nl";
             _sessionModel = Model.SelectedModel;
             OnPropertyChanged(nameof(SessionModelName));
-            SessionTitle = string.IsNullOrWhiteSpace(Setup.Title) ? "Naamloze opname" : Setup.Title.Trim();
+            SessionTitle = teamsTitle ?? (string.IsNullOrWhiteSpace(Setup.Title) ? "Naamloze opname" : Setup.Title.Trim());
             _createdAt = DateTimeOffset.Now;
             _sessionStart = Stopwatch.GetTimestamp();
-            _keepAudio = Setup.KeepAudio;
+            _keepAudio = !_startedByTeams && Setup.KeepAudio;
             OnPropertyChanged(nameof(AudioPolicy));
             Folder = _recordings.NewFolder();
             _canOpenFolder = false;
@@ -155,7 +174,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowsFolderAction));
         }
 
-        _sources = sources.ToArray();
+        _sources = sources;
         await StartIntervalAsync();
     }
 
