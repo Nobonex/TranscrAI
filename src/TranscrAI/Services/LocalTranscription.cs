@@ -12,11 +12,8 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
     private readonly SemaphoreSlim _processing = new(1, 1);
     private LocalSpeechEngine? _engine;
     private SpeechModelOption? _loadedModel;
-    internal const int SampleRate = 16_000;
+    internal const int SampleRate = SpeechWindow.SampleRate;
     private const int MinimumSeconds = 2;
-    private const int TargetSeconds = 6;
-    private const int MaximumSeconds = 7;
-    private const float SilenceLevel = .003f;
 
     public async Task<bool> PrepareAsync(SpeechModelOption option, IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
@@ -69,27 +66,36 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                     var start = positions.GetValueOrDefault(track.File);
                     reader.Position = start;
                     var minimum = format.AverageBytesPerSecond * MinimumSeconds;
-                    var buffer = new byte[format.AverageBytesPerSecond * MaximumSeconds];
+                    if (start >= reader.Length)
+                        continue;
+
+                    var liveBytes = format.AverageBytesPerSecond * SpeechWindow.LiveSeconds;
+                    var finalBytes = format.AverageBytesPerSecond * SpeechWindow.FinalSeconds;
+                    var buffer = new byte[track.Complete ? finalBytes : liveBytes];
                     while (reader.Length - reader.Position >= minimum || (track.Complete && reader.Position < reader.Length))
                     {
                         var position = reader.Position;
                         var offset = track.Offset + TimeSpan.FromSeconds((double)reader.Position / format.AverageBytesPerSecond);
-                        var count = reader.Read(buffer, 0, (int)Math.Min(buffer.Length, reader.Length - reader.Position));
+                        // Keep a short final remainder with its preceding speech when it fits.
+                        var remaining = reader.Length - position;
+                        var size = remaining <= buffer.Length ? (int)remaining : liveBytes;
+                        var count = reader.Read(buffer, 0, size);
                         if (count == 0)
                             break;
 
                         var samples = ToMono16k(buffer.AsSpan(0, count), format);
-                        var cut = ChooseCut(samples, track.Complete && reader.Position == reader.Length);
+                        var window = SpeechWindow.Select(samples, track.Complete && reader.Position == reader.Length);
+                        var cut = window.Consumed;
                         if (cut == 0)
                             break;
 
-                        var speechEnd = LastSpeechSample(samples.AsSpan(0, cut));
-                        // Keep a short tail so quiet endings are decoded in context.
-                        var speechLength = Math.Min(cut, speechEnd + SampleRate / 5);
-                        if (speechEnd > 0 && speechLength >= SampleRate / 10)
+                        var speechLength = window.End - window.Start;
+                        if (speechLength >= SampleRate / 10)
                         {
+                            offset += TimeSpan.FromSeconds((double)window.Start / SampleRate);
+                            var speech = samples.AsMemory(window.Start, speechLength);
                             var segments = new List<TranscriptSegment>();
-                            await engine.RecognizeAsync(samples, speechLength, language, (segmentStart, value) =>
+                            await engine.RecognizeAsync(speech, language, (segmentStart, value) =>
                             {
                                 var text = value.Trim();
                                 if (IsSpeech(text))
@@ -127,50 +133,6 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
     {
         _engine?.Dispose();
         _processing.Dispose();
-    }
-
-    private static int ChooseCut(ReadOnlySpan<float> samples, bool lastWindow)
-    {
-        if (lastWindow)
-            return samples.Length;
-
-        const int halfPause = SampleRate / 20;
-        const int step = SampleRate / 50;
-        const int target = TargetSeconds * SampleRate;
-        const int maximumDistance = SampleRate * 3 / 2;
-        if (samples.Length < target)
-        {
-            // An utterance followed by a pause can be published without waiting for a full window.
-            return samples.Length - LastSpeechSample(samples) >= SampleRate ? samples.Length : 0;
-        }
-        for (var distance = 0; distance <= maximumDistance; distance += step)
-        {
-            if (IsQuietAt(samples, target - distance, halfPause))
-                return target - distance;
-            if (distance > 0 && IsQuietAt(samples, target + distance, halfPause))
-                return target + distance;
-        }
-
-        // Prefer a natural pause. For continuous speech, cap how long live text waits.
-        return samples.Length >= MaximumSeconds * SampleRate ? samples.Length : 0;
-    }
-
-    private static int LastSpeechSample(ReadOnlySpan<float> samples)
-    {
-        var end = samples.Length;
-        while (end > 0 && Math.Abs(samples[end - 1]) <= SilenceLevel)
-            end--;
-        return end;
-    }
-
-    private static bool IsQuietAt(ReadOnlySpan<float> samples, int center, int halfPause)
-    {
-        if (center + halfPause > samples.Length)
-            return false;
-        foreach (var sample in samples[(center - halfPause)..(center + halfPause)])
-            if (Math.Abs(sample) > SilenceLevel)
-                return false;
-        return true;
     }
 
     private static bool IsSpeech(string text) => text.Length > 0 &&

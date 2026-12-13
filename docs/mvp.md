@@ -32,6 +32,25 @@
 - De zelfstandige Windows x64 Release startte zonder `DOTNET_ROOT` en herkende het geïnstalleerde model. Het [README](../README.md#lokaal-uitvoeren) vermeldt de getoetste publicatieopdracht.
 - Nog te valideren: verstaanbare Nederlandstalige en Engelstalige spraak via een fysieke microfoon, een echt gesprek met twee bronnen en hoofdtelefoon, een opname met het netwerk uitgeschakeld, de duur- en kwaliteitsdoelen hieronder op de referentiehardware, en live generatie met beide OpenAI-koppelingen.
 
+### Nederlandse spraakproef — 12 december 2026
+
+De gedeelde transcriptiecode draaide met de modellen uit de app op Linux x64 en .NET 11. De vergelijking met `cf23b7d` gebruikt [FLEURS, Nederlands](https://huggingface.co/datasets/google/fleurs/viewer/nl_nl/test) (versie `70bb2e84`). De tabel geeft het aantal woordfouten en het woordfoutpercentage (WER). Een lagere waarde is beter.
+
+| Model | Proef | Referentiewoorden | Voor | Na |
+| --- | --- | ---: | ---: | ---: |
+| Whisper Small | 20 losse opnamen | 441 | 135 (30,6%) | 111 (25,2%) |
+| Parakeet | 20 losse opnamen | 441 | 72 (16,3%) | 48 (10,9%) |
+| Whisper Large v3 | 6 losse opnamen | 113 | 11 (9,7%) | 9 (8,0%) |
+| Whisper Small | 6 opnamen achter elkaar | 113 | 32 (28,3%) | 30 (26,5%) |
+| Parakeet | 6 opnamen achter elkaar | 113 | 14 (12,4%) | 7 (6,2%) |
+| Parakeet | 20 andere opnamen achter elkaar | 464 | 76 (16,4%) | 62 (13,4%) |
+
+- Voor de losse proef zijn de eerste 20 respectievelijk 6 WAV-bestanden uit de testset als afgeronde sporen verwerkt. Voor de livesimulatie zijn rijen 0–5 en apart 20–39 in volgorde samengevoegd (48 kHz, mono, PCM16). De simulatie bood iedere seconde nieuwe audio aan en verwerkte het restant na afsluiten. Alleen rijen 20–39 bleven buiten de afstelling.
+- De vergelijking met het veld `transcription` negeert hoofdletters en leestekens. Verschillen in getalnotatie en woordsplitsing tellen mee. De WER is de som van invoegingen, weglatingen en vervangingen gedeeld door het aantal referentiewoorden.
+- Ook na de wijziging verzon Whisper Small soms tekst bij bijgeluiden. De steekproeven zijn klein en verschillen per model. De kwaliteit via fysieke apparaten, de vertraging tijdens het opnemen en Engelstalige gesprekken moeten nog worden getoetst.
+
+Controleer de fragmentgrenzen zonder modeldownload met `dotnet run --file scripts/test-speech-window.cs` vanuit de repomap.
+
 ## Voorlopige meetdoelen voor lokale transcriptie
 
 Deze cijfers zijn startwaarden voor de modelproef in [issue #6](https://github.com/Nobonex/TranscrAI/issues/6), geen gemeten prestaties. Leg daar de werkelijke resultaten en definitieve minimumvereisten vast.
