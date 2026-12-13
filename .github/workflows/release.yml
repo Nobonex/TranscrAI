@@ -19,6 +19,8 @@ jobs:
       number: ${{ steps.tag.outputs.version }}
       core: ${{ steps.tag.outputs.core }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
+      # Set to 'true' to resume building and publishing the signed APK.
+      android: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,6 +113,7 @@ jobs:
 
   android:
     needs: version
+    if: needs.version.outputs.android == 'true'
     name: Android ARM64 + x64
     runs-on: windows-2025
     timeout-minutes: 45
@@ -202,6 +205,10 @@ jobs:
 
   release:
     needs: [version, windows, android]
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.windows.result == 'success' &&
+      (needs.android.result == 'success' ||
+       (needs.version.outputs.android == 'false' && needs.android.result == 'skipped'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -223,4 +230,4 @@ jobs:
             downloads/*.msi
             downloads/*-Setup.exe
             downloads/*-Portable.zip
-            downloads/TranscrAI-android-arm64-x64.apk
+            ${{ needs.android.result == 'success' && 'downloads/TranscrAI-android-arm64-x64.apk' || '' }}
