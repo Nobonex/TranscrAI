@@ -13,6 +13,18 @@ public sealed class WindowsAudioDevices : IAudioDevices
             List(enumerator, DataFlow.Render));
     });
 
+    internal static Task<RecordingSource[]> CallSourcesAsync() => Task.Run(() =>
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        using var microphone = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+        using var output = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Communications);
+        return new RecordingSource[]
+        {
+            new(new AudioEndpoint(microphone.ID, microphone.FriendlyName), false),
+            new(new AudioEndpoint(output.ID, output.FriendlyName), true)
+        };
+    });
+
     private static AudioDeviceList List(MMDeviceEnumerator enumerator, DataFlow flow)
     {
         var endpoints = new List<AudioEndpoint>();

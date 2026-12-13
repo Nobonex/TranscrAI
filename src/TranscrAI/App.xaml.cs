@@ -34,6 +34,7 @@ public partial class App : Application
             MinimumWidth = 860,
             MinimumHeight = 600
         };
+        window.Destroying += (_, _) => page.ViewModel.Teams.Stop();
         // AppWindow lets us defer closing until the active WAV headers are finalized.
         window.Created += (_, _) =>
         {
