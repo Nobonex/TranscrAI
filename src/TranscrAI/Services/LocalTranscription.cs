@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using NAudio.Wave;
 
 namespace TranscrAI.Services;
@@ -83,7 +82,7 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                         if (count == 0)
                             break;
 
-                        var samples = ToMono16k(buffer.AsSpan(0, count), format);
+                        var samples = SpeechAudio.ToMono16k(buffer.AsSpan(0, count), format);
                         var window = SpeechWindow.Select(samples, track.Complete && reader.Position == reader.Length);
                         var cut = window.Consumed;
                         if (cut == 0)
@@ -138,38 +137,4 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
     private static bool IsSpeech(string text) => text.Length > 0 &&
         !(text[0] == '[' && text[^1] == ']' || text[0] == '*' && text[^1] == '*' ||
           text[0] == '(' && text[^1] == ')');
-
-    private static float[] ToMono16k(ReadOnlySpan<byte> audio, WaveFormat format)
-    {
-        var encoding = format is WaveFormatExtensible extended ? extended.ToStandardWaveFormat().Encoding : format.Encoding;
-        var frames = audio.Length / format.BlockAlign;
-        var output = new float[(int)((long)frames * SampleRate / format.SampleRate)];
-        var width = format.BitsPerSample / 8;
-        for (var index = 0; index < output.Length; index++)
-        {
-            var start = index * (long)format.SampleRate / SampleRate;
-            var end = Math.Max(start + 1, (index + 1L) * format.SampleRate / SampleRate);
-            double sum = 0;
-            for (var frame = start; frame < end; frame++)
-            {
-                for (var channel = 0; channel < format.Channels; channel++)
-                {
-                    var sample = audio[((int)frame * format.BlockAlign + channel * width)..];
-                    var value = width switch
-                    {
-                        1 => (sample[0] - 128) / 128d,
-                        2 => BinaryPrimitives.ReadInt16LittleEndian(sample) / 32768d,
-                        3 => ((sample[0] | sample[1] << 8 | sample[2] << 16) << 8) / 2147483648d,
-                        4 when encoding == WaveFormatEncoding.IeeeFloat => BinaryPrimitives.ReadSingleLittleEndian(sample),
-                        4 => BinaryPrimitives.ReadInt32LittleEndian(sample) / 2147483648d,
-                        _ => throw new InvalidDataException("Niet-ondersteund audioformaat.")
-                    };
-                    if (double.IsFinite(value))
-                        sum += value;
-                }
-            }
-            output[index] = (float)Math.Clamp(sum / ((end - start) * format.Channels), -1, 1);
-        }
-        return output;
-    }
 }
