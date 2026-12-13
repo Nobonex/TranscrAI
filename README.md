@@ -15,7 +15,43 @@ Pull requests naar `main` compileren de Windows- en Android-app zonder distribut
 Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel. Gebruik bijvoorbeeld `v1.2.3` voor een stabiele release of `v0.1.0-rc.1` voor een release candidate. GitHub markeert versies met een prerelease-aanduiding als **Pre-release**. Zodra beide platformbuilds slagen, koppelt GitHub Actions de downloads aan de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) van die tag:
 
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
-- **Android ARM64 en x64:** installeer `TranscrAI-android-arm64-x64-test.apk` met `adb install`. De debughandtekening kan per build verschillen. Bij een handtekeningconflict kan Android de bestaande installatie niet bijwerken.
+- **Android ARM64 en x64:** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Daarna controleert TranscrAI bij het starten op nieuwe stabiele versies. Tik bij **Sessies** op de beschikbare update of open **Instellingen → App-updates**. Kies **Update downloaden** en daarna **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Je sessies en modellen blijven bij een normale update bewaard.
+
+Onder **Instellingen → App-updates** staat **Prereleases ontvangen** standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem op een prerelease weer uit, dan biedt TranscrAI de nieuwste beschikbare stabiele Android-versie aan, ook als het versienummer lager is. Je bevestigt de download en installatie op dezelfde manier. De app onthoudt je keuze.
+
+Oudere test-APK’s hebben een debughandtekening. Android weigert een update als de ondertekening verschilt. Exporteer belangrijke documenten en stel benodigde opnamebestanden veilig vóór je zo’n testinstallatie verwijdert. Verwijderen wist de lokale appgegevens.
+
+### Android-releases ondertekenen
+
+Android 17 en nieuwer controleren twee handtekeningen via APK Signature Scheme v3.2: ECDSA en ML-DSA-65. Android 10 t/m 16 controleren de v3-handtekening van de oorspronkelijke releasesleutel. Dit werkt voor APK’s uit GitHub Releases. Gebruik voor stabiele versies en prereleases dezelfde drie sleutels. De appbuild gebruikt JDK 21, het ondertekenen gebruikt JDK 25. [Android-specificatie voor v3.2](https://source.android.com/docs/security/features/apksigning/v3-2)
+
+**Eenmalig instellen.** Open PowerShell in een beveiligde map buiten de repo. Gebruik `keytool` uit JDK 25. Heb je al een releasesleutel, maak dan eerst een back-up van die keystore en ga direct naar stap 2 met je bestaande bestand.
+
+1. Maak voor een **nieuwe app** de oorspronkelijke RSA-sleutel aan:
+
+   ```powershell
+   keytool -genkeypair -keystore transcrai-release.jks -storetype JKS -alias transcrai -keyalg RSA -keysize 3072 -validity 10000
+   ```
+
+2. Voeg de twee nieuwe sleutels toe aan dezelfde keystore. Gebruik voor beide privésleutels hetzelfde sleutelwachtwoord als voor de oorspronkelijke sleutel. Bewaar een beveiligde back-up van het bijgewerkte bestand en de wachtwoorden.
+
+   ```powershell
+   keytool -genkeypair -keystore transcrai-release.jks -alias transcrai-hybrid -keyalg EC -groupname secp384r1 -validity 10000
+   keytool -genkeypair -keystore transcrai-release.jks -alias transcrai-pqc -keyalg ML-DSA-65 -validity 10000
+   ```
+
+3. Zet de **hele bijgewerkte keystore** in GitHub Actions. Onderstaande opdracht gebruikt de GitHub CLI en stuurt de Base64-waarde rechtstreeks naar de TranscrAI-repo.
+
+   ```powershell
+   $bestand = (Resolve-Path .\transcrai-release.jks).Path
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes($bestand)) | gh secret set ANDROID_KEYSTORE_BASE64 --repo Nobonex/TranscrAI
+   ```
+
+   Controleer bij **Settings → Secrets and variables → Actions** ook `ANDROID_KEY_ALIAS` (de oorspronkelijke alias, bijvoorbeeld `transcrai`), `ANDROID_STORE_PASS` (keystorewachtwoord) en `ANDROID_KEY_PASS` (sleutelwachtwoord). De workflow gebruikt de vaste aliassen uit stap 2 voor de hybride handtekeningen.
+
+**Later overstappen.** De oorspronkelijke sleutel ondertekent het rotatiebewijs voor elk van de twee nieuwe sleutels. Zo kan Android 17 een bestaande klassieke installatie in-place bijwerken. Heeft die installatie nog een updater die exact hetzelfde certificaat eist, open dan de eerste hybride APK eenmalig vanuit de officiële GitHub Release en bevestig de update in Android. Publiceer ook een hybride stabiele APK vóór je gebruikers laat terugschakelen vanaf een hybride prerelease.
+
+De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemVer). Onderling uitwisselbare Android-releases gebruiken dezelfde `versionCode` (1000000). Daardoor kan Android beide kanten van een kanaalwissel over de bestaande installatie heen uitvoeren. Houd opgeslagen sessies en instellingen in prereleases leesbaar voor de stabiele versie. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent.
 
 ## Bouwen op Windows
 
