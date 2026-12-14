@@ -47,9 +47,9 @@
                             IsVisible="{Binding Updates.Available, Source={x:Reference PageRoot}, x:DataType=local:MainPage}"
                             Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Settings}" />
                 </VerticalStackLayout>
-                <SearchBar Grid.Row="1" Text="{Binding Sessions.Search}" Placeholder="Zoeken in sessies"
-                           SemanticProperties.Description="Zoeken in sessies" />
-                <Button Grid.Row="2" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
+                <SearchBar Grid.Row="1" Text="{Binding Sessions.Search}" Placeholder="Titel, datum of status"
+                           SemanticProperties.Description="Zoek op titel, datum of status" />
+                <Button Grid.Row="2" Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}"
                         Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
                 <Label Grid.Row="3" Text="{Binding Sessions.Message}" IsVisible="{Binding Sessions.HasMessage}" />
                 <CollectionView Grid.Row="4" ItemsSource="{Binding Sessions.VisibleSessions}" EmptyView="{Binding Sessions.EmptyText}">
@@ -98,6 +98,8 @@
                                     <Button Text="Download annuleren" Command="{Binding Model.CancelDownloadCommand}"
                                             IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
                                  </VerticalStackLayout>
+                                 <views:SpeakerSettingsView IsVisible="{Binding IsPreparingNew, Source={RelativeSource AncestorType={x:Type vm:RecordingCaptureViewModel}}, x:DataType=vm:RecordingCaptureViewModel}"
+                                                            BindingContext="{Binding Model.Speakers, x:DataType=vm:RecordingCaptureViewModel}" />
                                  <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}"
                                         Style="{StaticResource MutedLabel}" />
                                 <VerticalStackLayout Spacing="12" IsEnabled="{Binding CanEditSetup}">
@@ -108,7 +110,9 @@
                                             <Label Text="Naam van de opname" FontFamily="OpenSansSemibold" />
                                             <Entry Text="{Binding Title}" Placeholder="Naamloze opname" SemanticProperties.Description="Opnametitel" />
                                             <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
-                                            <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                            <Picker BindingContext="{Binding Model, Source={RelativeSource AncestorType={x:Type vm:RecordingCaptureViewModel}}, x:DataType=vm:RecordingCaptureViewModel}"
+                                                    x:DataType="vm:SpeechModelViewModel" IsEnabled="{Binding CanSelectModel}"
+                                                    ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
                                                     SemanticProperties.Description="Transcriptietaal" />
                                         </VerticalStackLayout>
                                         <Label Text="Audiobronnen" FontFamily="OpenSansSemibold" />
@@ -122,7 +126,7 @@
                                                     <Label Text="App-audio" VerticalOptions="Center" />
                                                     <Switch Grid.Column="1" IsToggled="{Binding UseSystemAudio}" SemanticProperties.Description="App-audio" />
                                                 </Grid>
-                                                <Label Text="Android vraagt toestemming via het schermopnamevenster. TranscrAI neemt alleen toegestane media-audio op, geen beeld."
+                                                <Label IsVisible="{Binding UseSystemAudio}" Text="Android vraagt toestemming via het schermopnamevenster. TranscrAI neemt alleen toegestane media-audio op, geen beeld."
                                                        Style="{StaticResource MutedLabel}" />
                                             </VerticalStackLayout>
                                         </Border>
@@ -136,11 +140,14 @@
                                             <Label Text="Audio bewaren" VerticalOptions="Center" />
                                             <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
                                         </Grid>
+                                        <Label Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsRecordingDetails}"
+                                               Text="Wil je later terugluisteren? Zet ‘Audio bewaren’ aan. Anders verwijdert TranscrAI de audio na een geslaagde transcriptie." />
                                     </VerticalStackLayout>
                                 </VerticalStackLayout>
                             </VerticalStackLayout>
                         </ScrollView>
                         <VerticalStackLayout Grid.Row="1" Spacing="6">
+                            <Label Text="{Binding StartHint}" IsVisible="{Binding HasStartHint}" Style="{StaticResource MutedLabel}" />
                             <Button Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}" />
                             <Button Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" />
                         </VerticalStackLayout>
@@ -181,11 +188,13 @@
                             </VerticalStackLayout>
                         </ScrollView>
                         <VerticalStackLayout Grid.Row="1" Spacing="6">
-                            <Button Text="Bronnen aanpassen" Command="{Binding ChangeSourcesCommand}" IsVisible="{Binding ShowsSourcesAction}" />
+                            <Button Text="Bronnen kiezen" Command="{Binding ChangeSourcesCommand}" IsVisible="{Binding ShowsSourcesAction}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding ShowsResume}">
                                 <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}" />
                                 <Button Grid.Column="1" Text="Stoppen" Style="{StaticResource PrimaryButton}" Command="{Binding StopCommand}" />
                             </Grid>
+                            <Button Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
+                                    IsVisible="{Binding AnalyzingSpeakers}" />
                             <Button Text="Transcript openen" Style="{StaticResource PrimaryButton}" IsVisible="{Binding TranscriptSaved}"
                                     Command="{Binding OpenLatestTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
                             <Button Text="Nieuwe opname" Command="{Binding NewRecordingCommand}" IsVisible="{Binding ShowsNewRecording}" />
@@ -233,9 +242,15 @@
                 </VerticalStackLayout>
             </ScrollView>
         </Grid>
-        <Button Grid.Row="3" Text="{Binding Capture.Status}" Margin="16,0,16,6"
-                IsVisible="{Binding ShowsRecordingShortcut}" Command="{Binding NavigateCommand}"
-                CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+        <Grid Grid.Row="3" ColumnDefinitions="1.25*,*,*" ColumnSpacing="6" Margin="8,0,8,6" IsVisible="{Binding ShowsRecordingShortcut}">
+            <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" Padding="4,0" FontSize="13" LineBreakMode="WordWrap"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}"
+                    SemanticProperties.Hint="Opname openen" />
+            <Button Grid.Column="1" Text="{Binding Capture.TransportLabel}" Padding="4,0" FontSize="13"
+                    Command="{Binding Capture.TogglePauseCommand}" IsVisible="{Binding Capture.ShowsResume}" />
+            <Button Grid.Column="2" Text="Stoppen" Style="{StaticResource PrimaryButton}" Padding="4,0" FontSize="13"
+                    SemanticProperties.Description="Opname stoppen" Command="{Binding Capture.StopCommand}" />
+        </Grid>
         <BoxView Grid.Row="4" Color="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
         <Grid Grid.Row="5" ColumnDefinitions="*,*,*" ColumnSpacing="4" Padding="8,4"
               BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">

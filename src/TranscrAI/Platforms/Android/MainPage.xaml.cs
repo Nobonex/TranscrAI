@@ -15,13 +15,17 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         ViewModel = viewModel;
         BindingContext = viewModel;
-        viewModel.Capture.PropertyChanged += (_, args) =>
+        viewModel.Capture.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName == nameof(RecordingCaptureViewModel.HasOpenRecording))
                 viewModel.RefreshRecordingShortcut();
-            if (args.PropertyName == nameof(RecordingCaptureViewModel.Busy) &&
-                viewModel.ShowsRecording && viewModel.Capture is { Busy: false, Phase: RecordingPhase.Finished, TranscriptSaved: true })
-                viewModel.OpenLatestTranscriptCommand.Execute(null);
+            if (args.PropertyName != nameof(RecordingCaptureViewModel.Busy) ||
+                viewModel.Capture is not { Busy: false, Phase: RecordingPhase.Finished })
+                return;
+            if (viewModel.ShowsSessions)
+                await viewModel.ReloadSessionsAsync();
+            else if (viewModel.ShowsRecording && viewModel.Capture.TranscriptSaved && !viewModel.Capture.HasMessage)
+                await viewModel.OpenLatestTranscriptCommand.ExecuteAsync(null);
         };
     }
 

@@ -17,7 +17,7 @@
             <Label Style="{StaticResource MutedLabel}" FontSize="14" Text="Sessies" VerticalOptions="Center">
                 <Label.Triggers>
                     <DataTrigger TargetType="Label" Binding="{Binding ShowsRecording}" Value="True">
-                        <Setter Property="Text" Value="Nieuwe opname" />
+                        <Setter Property="Text" Value="{Binding Capture.RecordingLabel}" />
                     </DataTrigger>
                     <DataTrigger TargetType="Label" Binding="{Binding ShowsSettings}" Value="True">
                         <Setter Property="Text" Value="Instellingen / Algemeen" />
@@ -49,7 +49,7 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Text="Nieuwe opname" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
+            <Button Text="{Binding Capture.RecordingLabel}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
                 <Button.Triggers>
                     <DataTrigger TargetType="Button" Binding="{Binding ShowsRecording}" Value="True">
@@ -66,8 +66,15 @@
                 </Button.Triggers>
             </Button>
             <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText" Margin="0,24,0,0"
+                    FontSize="14" Padding="4,0" LineBreakMode="WordWrap"
                     IsVisible="{Binding Capture.HasOpenRecording}" ToolTipProperties.Text="Opname openen"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding ShowsRecordingShortcut}">
+                <Button Text="{Binding Capture.TransportLabel}" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="13"
+                        Command="{Binding Capture.TogglePauseCommand}" IsVisible="{Binding Capture.ShowsResume}" />
+                <Button Grid.Column="1" Text="Stoppen" Style="{StaticResource PrimaryButton}" Padding="4,0" FontSize="13"
+                        SemanticProperties.Description="Opname stoppen" Command="{Binding Capture.StopCommand}" />
+            </Grid>
             <Label Text="{Binding Teams.Error}" FontSize="14" Margin="12,0"
                    TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </VerticalStackLayout>
@@ -76,9 +83,9 @@
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding ShowsSessions}">
                 <Label Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <SearchBar Text="{Binding Sessions.Search}" Placeholder="Zoek op titel"
-                               SemanticProperties.Description="Zoek op titel" />
-                    <Button Grid.Column="1" Text="Nieuwe opname" Style="{StaticResource PrimaryButton}"
+                    <SearchBar Text="{Binding Sessions.Search}" Placeholder="Titel, datum of status"
+                               SemanticProperties.Description="Zoek op titel, datum of status" />
+                    <Button Grid.Column="1" Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}"
                             Command="{Binding NavigateCommand}"
                             CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
                 </Grid>
@@ -106,6 +113,7 @@
                                 <Grid ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
                                       Padding="8,0" HeightRequest="52">
                                     <Button Text="{Binding Title}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
+                                            ToolTipProperties.Text="{Binding Title}"
                                             Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                             CommandParameter="{Binding .}" />
                                     <Label Grid.Column="1" Text="{Binding Date}" FontSize="14"
@@ -147,7 +155,9 @@
                                             </VerticalStackLayout>
                                             <VerticalStackLayout Grid.Column="1" Spacing="8">
                                                 <Label Text="Transcriptietaal" FontFamily="OpenSansSemibold" />
-                                                <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                                <Picker BindingContext="{Binding Model, Source={RelativeSource AncestorType={x:Type vm:RecordingCaptureViewModel}}, x:DataType=vm:RecordingCaptureViewModel}"
+                                                    x:DataType="vm:SpeechModelViewModel" IsEnabled="{Binding CanSelectModel}"
+                                                    ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
                                                         SemanticProperties.Description="Transcriptietaal" />
                                             </VerticalStackLayout>
                                         </Grid>
@@ -165,6 +175,8 @@
                                                     SelectedItem="{Binding Output}" IsEnabled="{Binding UseSystemAudio}"
                                                     SemanticProperties.Description="Uitvoerapparaat" />
                                         </Grid>
+                                        <Label IsVisible="{Binding UseSystemAudio}" Style="{StaticResource MutedLabel}"
+                                               Text="Systeemgeluid bevat alle apps op deze uitgang. Gebruik bij gesprekken een hoofdtelefoon om dubbele stemmen via de microfoon te beperken." />
                                         <Button Text="Audiobronnen vernieuwen" Style="{StaticResource MenuButton}"
                                                 HorizontalOptions="Start" Command="{Binding RefreshDevicesCommand}" />
                                         <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}"
@@ -173,6 +185,8 @@
                                             <Label Text="Audio bewaren" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                                             <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
                                         </Grid>
+                                        <Label Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsRecordingDetails}"
+                                               Text="Wil je later terugluisteren? Zet ‘Audio bewaren’ aan. Anders verwijdert TranscrAI de audio na een geslaagde transcriptie." />
                                     </VerticalStackLayout>
                                 </VerticalStackLayout>
                                  <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPreparingNew}">
@@ -188,15 +202,19 @@
                                                 IsVisible="{Binding Model.DownloadCommand.IsRunning}" />
                                     </HorizontalStackLayout>
                                  </VerticalStackLayout>
+                                 <views:SpeakerSettingsView IsVisible="{Binding IsPreparingNew, Source={RelativeSource AncestorType={x:Type vm:RecordingCaptureViewModel}}, x:DataType=vm:RecordingCaptureViewModel}"
+                                                            BindingContext="{Binding Model.Speakers, x:DataType=vm:RecordingCaptureViewModel}" />
                                  <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}"
                                         Style="{StaticResource MutedLabel}" />
                             </VerticalStackLayout>
                         </ScrollView>
-                        <HorizontalStackLayout Grid.Row="1" Spacing="12" HorizontalOptions="End" Margin="0,16,0,0">
-                            <Button Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}" />
-                            <Button Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}"
-                                    Command="{Binding StartCommand}" />
-                        </HorizontalStackLayout>
+                        <VerticalStackLayout Grid.Row="1" Spacing="8" Margin="0,16,0,0">
+                            <Label Text="{Binding StartHint}" IsVisible="{Binding HasStartHint}" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="End" />
+                            <HorizontalStackLayout Spacing="12" HorizontalOptions="End">
+                                <Button Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}" />
+                                <Button Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
                     </Grid>
                     <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsLive}">
                         <ScrollView x:Name="LiveScroll">
@@ -232,8 +250,8 @@
                             </VerticalStackLayout>
                         </ScrollView>
                         <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="Wrap" Margin="0,16,0,0">
-                            <Button Text="Naar nieuwste tekst" Clicked="ScrollToLatest" IsVisible="{Binding ShowsResume}" Margin="0,0,12,0" />
-                            <Button Text="Bronnen aanpassen" Command="{Binding ChangeSourcesCommand}"
+                            <Button Text="Nieuwste tekst" Clicked="ScrollToLatest" IsVisible="{Binding ShowsResume}" Margin="0,0,12,0" />
+                            <Button Text="Bronnen kiezen" Command="{Binding ChangeSourcesCommand}"
                                     IsVisible="{Binding ShowsSourcesAction}" Margin="0,0,12,0" />
                             <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}"
                                     IsVisible="{Binding ShowsResume}" Margin="0,0,12,0" />
@@ -241,20 +259,19 @@
                                     IsVisible="{Binding ShowsResume}" Style="{StaticResource PrimaryButton}" />
                             <Button Text="Map openen" Command="{Binding OpenFolderCommand}"
                                     IsVisible="{Binding ShowsFolderAction}" Margin="0,0,12,0" />
+                            <Button Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
+                                    IsVisible="{Binding AnalyzingSpeakers}" />
                             <Button Text="Transcript openen" Style="{StaticResource PrimaryButton}"
                                     Command="{Binding OpenLatestTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                     IsVisible="{Binding TranscriptSaved}" Margin="0,0,12,0" />
                             <Button Text="Nieuwe opname" Command="{Binding NewRecordingCommand}"
-                                    IsVisible="{Binding ShowsNewRecording}" Style="{StaticResource PrimaryButton}" />
+                                    IsVisible="{Binding ShowsNewRecording}" Style="{StaticResource SecondaryButton}" />
                         </FlexLayout>
                     </Grid>
                 </Grid>
             </Grid>
-            <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowsDetail}">
+            <Grid IsVisible="{Binding ShowsDetail}">
                 <views:SessionDetailView BindingContext="{Binding Detail}" />
-                <Button Grid.Row="1" Text="Sessie verwijderen" Style="{StaticResource MenuButton}"
-                        HorizontalOptions="Start" Command="{Binding DeleteSessionCommand}"
-                        IsVisible="{Binding Detail.ShowsTranscript}" />
             </Grid>
             <ScrollView IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="24">

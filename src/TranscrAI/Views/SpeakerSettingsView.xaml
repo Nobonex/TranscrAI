@@ -1,0 +1,27 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.SpeakerSettingsView" x:DataType="vm:SpeakerSettingsViewModel">
+    <VerticalStackLayout Spacing="6">
+        <Grid ColumnDefinitions="*,Auto">
+            <Label Text="Sprekers onderscheiden na afloop" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+            <Switch Grid.Column="1" IsVisible="{Binding Ready}" IsToggled="{Binding Enabled}"
+                    SemanticProperties.Description="Sprekers onderscheiden na afloop" />
+        </Grid>
+        <Label Text="De analyse gebeurt lokaal. Bij gelijktijdige stemmen kan tekst ontbreken. Sprekers krijgen per opnamefragment en na vijf minuten nieuwe nummers."
+               Style="{StaticResource MutedLabel}" />
+        <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+        <Button Text="Downloaden en inschakelen" Command="{Binding InstallCommand}" HorizontalOptions="Start">
+            <Button.Triggers>
+                <DataTrigger TargetType="Button" Binding="{Binding Ready}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+                <DataTrigger TargetType="Button" Binding="{Binding InstallCommand.IsRunning}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Button.Triggers>
+        </Button>
+        <Button Text="Download annuleren" Command="{Binding CancelInstallCommand}"
+                IsVisible="{Binding InstallCommand.IsRunning}" HorizontalOptions="Start" />
+    </VerticalStackLayout>
+</ContentView>

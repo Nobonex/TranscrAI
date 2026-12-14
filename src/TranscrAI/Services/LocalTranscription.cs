@@ -2,7 +2,6 @@ using NAudio.Wave;
 
 namespace TranscrAI.Services;
 
-public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Text);
 public sealed record TranscriptDocument(string Title, string Language, Guid Revision, TranscriptSegment[] Segments);
 public sealed record TranscriptTrack(string File, string Source, TimeSpan Offset, bool Complete);
 
@@ -94,11 +93,20 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                             offset += TimeSpan.FromSeconds((double)window.Start / SampleRate);
                             var speech = samples.AsMemory(window.Start, speechLength);
                             var segments = new List<TranscriptSegment>();
-                            await engine.RecognizeAsync(speech, language, (segmentStart, value) =>
+                            await engine.RecognizeAsync(speech, language, (segmentStart, segmentEnd, value) =>
                             {
                                 var text = value.Trim();
                                 if (IsSpeech(text))
-                                    segments.Add(new TranscriptSegment(offset + segmentStart, track.Source, text));
+                                {
+                                    var duration = TimeSpan.FromSeconds((double)speechLength / SampleRate);
+                                    var startTime = TimeSpan.FromTicks(Math.Clamp(segmentStart.Ticks, 0, duration.Ticks));
+                                    var endTime = TimeSpan.FromTicks(Math.Clamp(segmentEnd.Ticks, startTime.Ticks, duration.Ticks));
+                                    segments.Add(new TranscriptSegment(offset + startTime, track.Source, text)
+                                    {
+                                        End = offset + endTime,
+                                        CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(text)
+                                    });
+                                }
                             }, cancellationToken);
                             foreach (var segment in segments)
                                 publish(segment);

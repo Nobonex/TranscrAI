@@ -31,6 +31,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(new HttpClient());
         builder.Services.AddSingleton<LocalSpeechModel>();
         builder.Services.AddSingleton<LocalTranscription>();
+        builder.Services.AddSingleton<TranscriptAnalysis>();
         builder.Services.AddTransient<SpeechModelViewModel>();
         builder.Services.AddSingleton(SecureStorage.Default);
         builder.Services.AddKeyedSingleton("OpenAI", (_, _) => new HttpClient(new HttpClientHandler

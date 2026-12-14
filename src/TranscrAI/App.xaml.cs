@@ -51,7 +51,8 @@ public partial class App : Application
             native.AppWindow.Closing += async (_, args) =>
             {
                 var capture = page.ViewModel.Capture;
-                if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy))
+                var checkEdits = page.ViewModel.ShowsDetail && page.ViewModel.Detail.RequiresLeaveCheck;
+                if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy && !checkEdits))
                     return;
 
                 args.Cancel = true;
@@ -61,11 +62,15 @@ public partial class App : Application
                 confirming = true;
                 try
                 {
-                    if (!await page.DisplayAlertAsync("Opname stoppen?", "Stop de opname voordat je TranscrAI sluit.",
+                    var activeFolder = capture.HasOpenRecording ? capture.Folder : null;
+                    if (activeFolder is not null && !await page.DisplayAlertAsync("Opname stoppen?", "Stop de opname voordat je TranscrAI sluit.",
                             "Stoppen en sluiten", "Doorgaan"))
                         return;
 
-                    await capture.StopForCloseAsync();
+                    if (checkEdits && !await page.ViewModel.Detail.TryLeaveAsync())
+                        return;
+                    if (activeFolder is not null && capture.HasOpenRecording && capture.Folder == activeFolder)
+                        await capture.StopForCloseAsync();
                     closingConfirmed = !capture.HasOpenRecording && !capture.Busy;
                     if (closingConfirmed)
                         native.Close();

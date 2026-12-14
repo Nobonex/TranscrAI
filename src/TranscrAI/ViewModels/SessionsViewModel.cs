@@ -8,7 +8,7 @@ namespace TranscrAI.ViewModels;
 
 public partial class SessionsViewModel(LocalRecordings recordings) : ObservableObject
 {
-    private LocalRecording[] _sessions = [];
+    private SavedSessionRow[] _sessions = [];
 
     public ObservableCollection<SavedSessionRow> VisibleSessions { get; } = [];
 
@@ -21,7 +21,9 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
 
     public bool HasMessage => Message is not null;
     public bool HasResults => VisibleSessions.Count > 0;
-    public string EmptyText => _sessions.Length == 0 ? "Nog geen bewaarde opnames" : "Geen opnames gevonden";
+    public string EmptyText => HasMessage ? "" : _sessions.Length == 0
+        ? "Kies ‘Nieuwe opname’ om je eerste gesprek op te nemen. Je transcript verschijnt hier."
+        : "Geen sessies gevonden. Probeer een andere titel, datum of status.";
 
     [RelayCommand]
     private async Task ReloadAsync(string? activeFolder)
@@ -29,7 +31,7 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
         Message = null;
         try
         {
-            _sessions = await recordings.ListAsync(activeFolder);
+            _sessions = (await recordings.ListAsync(activeFolder)).Select(recording => new SavedSessionRow(recording)).ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -55,10 +57,10 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     {
         var term = Search?.Trim();
         VisibleSessions.Clear();
-        foreach (var session in _sessions)
+        foreach (var row in _sessions)
         {
-            if (string.IsNullOrEmpty(term) || session.Title.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-                VisibleSessions.Add(new SavedSessionRow(session));
+            if (string.IsNullOrEmpty(term) || row.Matches(term))
+                VisibleSessions.Add(row);
         }
         OnPropertyChanged(nameof(HasResults));
         OnPropertyChanged(nameof(EmptyText));
@@ -71,7 +73,12 @@ public sealed class SavedSessionRow(LocalRecording recording)
 
     internal LocalRecording Recording { get; } = recording;
     public string Title => Recording.Title;
-    public string Date => Recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
+    public string Date { get; } = recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
     public string Duration => Recording.Duration == TimeSpan.Zero ? "—" : Recording.Duration.ToString(@"hh\:mm\:ss");
     public string Status => Recording.Status;
+
+    internal bool Matches(string term) =>
+        Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Date.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        Status.Contains(term, StringComparison.CurrentCultureIgnoreCase);
 }

@@ -57,19 +57,28 @@ public sealed partial class DocumentExport
     }, token);
 
 #if WINDOWS
-    public async Task<PdfDocument> PreviewAsync(DocumentDraft draft, CancellationToken token)
+    public async Task<DocumentPreview> PreviewAsync(DocumentDraft draft, CancellationToken token)
     {
         var pdf = await BuildPreviewAsync(draft, token);
-        using var stream = new InMemoryRandomAccessStream();
-        using var writer = new DataWriter(stream);
-        writer.WriteBytes(pdf);
-        await writer.StoreAsync().AsTask(token);
-        writer.DetachStream();
-        stream.Seek(0);
-        return await Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(stream).AsTask(token);
+        var stream = new InMemoryRandomAccessStream();
+        try
+        {
+            using var writer = new DataWriter(stream);
+            writer.WriteBytes(pdf);
+            await writer.StoreAsync().AsTask(token);
+            writer.DetachStream();
+            stream.Seek(0);
+            var document = await PdfDocument.LoadFromStreamAsync(stream).AsTask(token);
+            return new DocumentPreview(document.PageCount, (index, ct) => PageAsync(document, index, ct), stream.Dispose);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 
-    public static async Task<byte[]> PageAsync(PdfDocument document, uint index, CancellationToken token)
+    private static async Task<byte[]> PageAsync(PdfDocument document, uint index, CancellationToken token)
     {
         using var page = document.GetPage(index);
         using var image = new InMemoryRandomAccessStream();
@@ -139,6 +148,13 @@ public sealed partial class DocumentExport
         doc.Styles[StyleNames.Normal]!.Font.Name = "Times New Roman";
         doc.Styles[StyleNames.Normal]!.Font.Size = 11;
         doc.Styles[StyleNames.Normal]!.ParagraphFormat.SpaceAfter = Unit.FromPoint(7);
+        var heading = doc.Styles[StyleNames.Heading2]!;
+        heading.Font.Size = 14;
+        heading.Font.Bold = true;
+        heading.Font.Color = MigraDoc.DocumentObjectModel.Color.FromRgb(124, 54, 87);
+        heading.ParagraphFormat.SpaceBefore = Unit.FromPoint(10);
+        heading.ParagraphFormat.SpaceAfter = Unit.FromPoint(5);
+        heading.ParagraphFormat.KeepWithNext = true;
         var section = doc.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.TopMargin = Unit.FromCentimeter(2);
@@ -147,22 +163,18 @@ public sealed partial class DocumentExport
         section.PageSetup.RightMargin = Unit.FromCentimeter(2);
         var title = section.AddParagraph(draft.Content.Title, StyleNames.Heading1);
         title.Format.Font.Size = 24;
+        title.Format.Font.Bold = true;
+        title.Format.KeepWithNext = true;
         foreach (var paragraph in draft.Content.Sections)
         {
             section.AddParagraph(paragraph.Heading, StyleNames.Heading2);
             section.AddParagraph(paragraph.Text);
         }
-        if (draft.Content.Actions.Length > 0)
-        {
-            section.AddParagraph(draft.Language == "en" ? "Action items" : "Actiepunten", StyleNames.Heading2);
-            foreach (var action in draft.Content.Actions)
-                section.AddParagraph(ActionText(action));
-        }
-        foreach (var data in draft.Content.Tables)
+        foreach (var (data, firstColumnWeight) in DisplayTables(draft))
         {
             if (!string.IsNullOrEmpty(data.Title))
                 section.AddParagraph(data.Title, StyleNames.Heading2);
-            AddPdfTable(section, data.Columns, data.Rows);
+            AddPdfTable(section, data.Columns, data.Rows, firstColumnWeight);
         }
         if (chart is not null)
         {
@@ -182,18 +194,20 @@ public sealed partial class DocumentExport
         return renderer.PdfDocument;
     }
 
-    private static void AddPdfTable(Section section, string[] headings, string[][] rows)
+    private static void AddPdfTable(Section section, string[] headings, string[][] rows, int firstColumnWeight = 1)
     {
         var table = section.AddTable();
         table.Borders.Width = Unit.FromPoint(.4);
         table.Borders.Color = MigraDoc.DocumentObjectModel.Color.FromRgb(207, 195, 205);
-        foreach (var heading in headings)
-            table.AddColumn(Unit.FromCentimeter(17d / headings.Length));
+        foreach (var fraction in ColumnFractions(headings.Length, firstColumnWeight))
+            table.AddColumn(Unit.FromCentimeter(17d * fraction));
         foreach (var values in rows.Prepend(headings))
         {
             var row = table.AddRow();
             row.HeadingFormat = ReferenceEquals(values, headings);
             row.Format.Font.Bold = row.HeadingFormat;
+            if (row.HeadingFormat)
+                row.Shading.Color = MigraDoc.DocumentObjectModel.Color.FromRgb(246, 239, 243);
             for (var column = 0; column < values.Length; column++)
                 row.Cells[column].AddParagraph(values[column]);
         }
@@ -206,22 +220,16 @@ public sealed partial class DocumentExport
         var part = document.AddMainDocumentPart();
         var body = new W.Body();
         part.Document = new W.Document(body);
-        body.Append(Paragraph(draft.Content.Title, 48, bold: true));
+        body.Append(WordHeading(draft.Content.Title, title: true));
         foreach (var paragraph in draft.Content.Sections)
         {
-            body.Append(Paragraph(paragraph.Heading, 28, bold: true), Paragraph(paragraph.Text));
+            body.Append(WordHeading(paragraph.Heading), Paragraph(paragraph.Text));
         }
-        if (draft.Content.Actions.Length > 0)
-        {
-            body.Append(Paragraph(draft.Language == "en" ? "Action items" : "Actiepunten", 28, bold: true));
-            foreach (var action in draft.Content.Actions)
-                body.Append(Paragraph(ActionText(action)));
-        }
-        foreach (var data in draft.Content.Tables)
+        foreach (var (data, firstColumnWeight) in DisplayTables(draft))
         {
             if (!string.IsNullOrEmpty(data.Title))
-                body.Append(Paragraph(data.Title, 28, bold: true));
-            body.Append(WordTable(data.Columns, data.Rows));
+                body.Append(WordHeading(data.Title));
+            body.Append(WordTable(data.Columns, data.Rows, firstColumnWeight));
         }
         if (chart is not null)
         {
@@ -238,7 +246,16 @@ public sealed partial class DocumentExport
         part.Document.Save();
     }
 
-    private static W.Paragraph Paragraph(string text, int size = 22, bool bold = false)
+    private static W.Paragraph WordHeading(string text, bool title = false)
+    {
+        var heading = Paragraph(text, title ? 48 : 28, bold: true, accent: !title);
+        heading.ParagraphProperties = new W.ParagraphProperties(new W.KeepNext(),
+            new W.SpacingBetweenLines { Before = title ? "0" : "200", After = "100" },
+            new W.OutlineLevel { Val = title ? 0 : 1 });
+        return heading;
+    }
+
+    private static W.Paragraph Paragraph(string text, int size = 22, bool bold = false, bool accent = false)
     {
         var paragraph = new W.Paragraph();
         foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
@@ -248,21 +265,38 @@ public sealed partial class DocumentExport
             var properties = new W.RunProperties(new W.RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" });
             if (bold)
                 properties.Append(new W.Bold());
+            if (accent)
+                properties.Append(new W.Color { Val = "7C3657" });
             properties.Append(new W.FontSize { Val = size.ToString(CultureInfo.InvariantCulture) });
             paragraph.Append(new W.Run(properties, new W.Text(line) { Space = SpaceProcessingModeValues.Preserve }));
         }
         return paragraph;
     }
 
-    private static W.Table WordTable(string[] headings, string[][] rows)
+    private static W.Table WordTable(string[] headings, string[][] rows, int firstColumnWeight = 1)
     {
         var table = new W.Table(new W.TableProperties(new W.TableWidth { Type = W.TableWidthUnitValues.Pct, Width = "5000" },
             new W.TableBorders(new W.TopBorder { Val = W.BorderValues.Single }, new W.LeftBorder { Val = W.BorderValues.Single },
                 new W.BottomBorder { Val = W.BorderValues.Single }, new W.RightBorder { Val = W.BorderValues.Single },
                 new W.InsideHorizontalBorder { Val = W.BorderValues.Single }, new W.InsideVerticalBorder { Val = W.BorderValues.Single })));
-        table.Append(new W.TableGrid(headings.Select(_ => new W.GridColumn { Width = (9638 / headings.Length).ToString(CultureInfo.InvariantCulture) })));
+        var widths = ColumnFractions(headings.Length, firstColumnWeight)
+            .Select(fraction => ((int)(9638 * fraction)).ToString(CultureInfo.InvariantCulture)).ToArray();
+        table.Append(new W.TableGrid(widths.Select(width => new W.GridColumn { Width = width })));
         foreach (var row in rows.Prepend(headings))
-            table.Append(new W.TableRow(row.Select(value => new W.TableCell(Paragraph(value, 20, ReferenceEquals(row, headings))))));
+        {
+            var header = ReferenceEquals(row, headings);
+            var wordRow = new W.TableRow();
+            if (header)
+                wordRow.Append(new W.TableRowProperties(new W.TableHeader()));
+            for (var index = 0; index < row.Length; index++)
+            {
+                var cell = new W.TableCellProperties(new W.TableCellWidth { Type = W.TableWidthUnitValues.Dxa, Width = widths[index] });
+                if (header)
+                    cell.Append(new W.Shading { Val = W.ShadingPatternValues.Clear, Fill = "F6EFF3" });
+                wordRow.Append(new W.TableCell(cell, Paragraph(row[index], 20, header)));
+            }
+            table.Append(wordRow);
+        }
         return table;
     }
 
@@ -285,6 +319,32 @@ public sealed partial class DocumentExport
         draft.Language == "en" ? ["Label", "Value"] : ["Label", "Waarde"];
     private static string[][] ChartRows(DocumentDraft draft) =>
         draft.Content.Chart!.Points.Select(point => new[] { point.Label, Value(point.Value, draft) }).ToArray();
-    private static string ActionText(DocumentAction action) =>
-        string.Join(" — ", new[] { action.Text, action.Owner, action.Deadline }.Where(text => !string.IsNullOrWhiteSpace(text)));
+
+    // Both exports and the preview use the same action columns. Omit a column if nobody filled it in.
+    private static IEnumerable<(DocumentTable Table, int FirstColumnWeight)> DisplayTables(DocumentDraft draft)
+    {
+        var actions = draft.Content.Actions;
+        if (actions.Length > 0)
+        {
+            var english = draft.Language == "en";
+            var owners = actions.Any(action => !string.IsNullOrWhiteSpace(action.Owner));
+            var deadlines = actions.Any(action => !string.IsNullOrWhiteSpace(action.Deadline));
+            string[] Columns(string task, string? owner, string? deadline)
+            {
+                var cells = new List<string> { task };
+                if (owners) cells.Add(owner ?? "");
+                if (deadlines) cells.Add(deadline ?? "");
+                return cells.ToArray();
+            }
+
+            var headers = english ? Columns("Task", "Owner", "Due") : Columns("Taak", "Wie", "Wanneer");
+            var rows = actions.Select(action => Columns(action.Text, action.Owner, action.Deadline)).ToArray();
+            yield return (new DocumentTable(english ? "Action items" : "Actiepunten", headers, rows), 2);
+        }
+        foreach (var table in draft.Content.Tables)
+            yield return (table, 1);
+    }
+
+    private static IEnumerable<double> ColumnFractions(int count, int firstColumnWeight) =>
+        Enumerable.Range(0, count).Select(i => (i == 0 ? firstColumnWeight : 1d) / (count + firstColumnWeight - 1));
 }

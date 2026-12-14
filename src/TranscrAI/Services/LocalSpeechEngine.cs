@@ -26,7 +26,7 @@ internal abstract class LocalSpeechEngine : IDisposable
     }
 
     public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
-        Action<TimeSpan, string> publish, CancellationToken token);
+        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token);
 
     public abstract void Dispose();
 
@@ -48,24 +48,51 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
-            Action<TimeSpan, string> publish, CancellationToken token)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
         {
-            var builder = _factory.CreateBuilder().WithLanguage(language).WithThreads(Threads);
-            // The input is at most nine seconds. Keep ten seconds of encoder context
-            // on mobile and for large-v3, where encoding the full 30s is expensive.
-            if (_useShortContext)
-                builder.WithAudioContextSize(512);
-
-            try
-            {
-                using var processor = builder.Build();
-                await foreach (var segment in processor.ProcessAsync(samples, token))
-                    publish(segment.Start, segment.Text);
-            }
+            if (language is not ("nl" or "en"))
+                throw new InvalidOperationException("Kies Nederlands of Engels voor Whisper.");
+            List<(TimeSpan Start, TimeSpan End, string Text)> segments;
+            try { segments = await DecodeAsync(samples, language, retry: false, token); }
             catch (WhisperProcessingException ex)
             {
                 throw new InvalidOperationException("Whisper kon dit audiofragment niet transcriberen.", ex);
             }
+            if (language == "nl" && segments.Any(s => DutchTranscript.LooksEnglish(s.Text)))
+            {
+                var original = string.Join(" ", segments.Select(s => s.Text));
+                // Retry only suspicious windows. Full encoder context and beam search are
+                // deliberately more expensive, especially on Android.
+                try
+                {
+                    var retry = await DecodeAsync(samples, language, retry: true, token);
+                    if (DutchTranscript.PreferRetry(original, string.Join(" ", retry.Select(s => s.Text))))
+                        segments = retry;
+                }
+                catch (WhisperProcessingException) { /* Keep the first pass for manual review. */ }
+            }
+            foreach (var segment in segments)
+                publish(segment.Start, segment.End, segment.Text);
+        }
+
+        private async Task<List<(TimeSpan Start, TimeSpan End, string Text)>> DecodeAsync(
+            ReadOnlyMemory<float> samples, string language, bool retry, CancellationToken token)
+        {
+            // Independent windows can belong to different sources or even different recordings.
+            var builder = _factory.CreateBuilder().WithLanguage(language).WithNoContext().WithThreads(Threads);
+            if (retry)
+            {
+                builder.WithPrompt("Nederlandstalig gesprek.").WithTemperature(0).WithTemperatureInc(0);
+                builder.WithBeamSearchSamplingStrategy(strategy => strategy.WithBeamSize(4));
+            }
+            else if (_useShortContext)
+                builder.WithAudioContextSize(512);
+
+            var result = new List<(TimeSpan, TimeSpan, string)>();
+            using var processor = builder.Build();
+            await foreach (var segment in processor.ProcessAsync(samples, token))
+                result.Add((segment.Start, segment.End, segment.Text));
+            return result;
         }
 
         public override void Dispose() => _factory.Dispose();
@@ -81,19 +108,19 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
-            Action<TimeSpan, string> publish, CancellationToken token)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
+            if (language != "auto")
+                throw new InvalidOperationException("Kies Whisper voor een vaste transcriptietaal.");
             using var stream = _recognizer.CreateStream();
-            // Parakeet transcribes the spoken language directly. The selected language
-            // is still kept in the session for editing and document defaults.
             stream.AcceptWaveform(LocalTranscription.SampleRate, PrepareWaveform(samples.Span));
             _recognizer.Decode(stream);
             token.ThrowIfCancellationRequested();
             var result = stream.Result;
             var seconds = result.Timestamps is { Length: > 0 } times && float.IsFinite(times[0])
                 ? Math.Clamp(times[0], 0, (float)samples.Length / LocalTranscription.SampleRate) : 0;
-            publish(TimeSpan.FromSeconds(seconds), result.Text);
+            publish(TimeSpan.FromSeconds(seconds), TimeSpan.FromSeconds((double)samples.Length / LocalTranscription.SampleRate), result.Text);
             return Task.CompletedTask;
         }
 

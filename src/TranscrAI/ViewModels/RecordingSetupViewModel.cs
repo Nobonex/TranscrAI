@@ -23,13 +23,8 @@ public partial class RecordingSetupViewModel : ObservableObject
         ShowsRecordingDetails = true;
     }
 
-    public string[] Languages { get; } = ["Nederlands", "Engels"];
-
     [ObservableProperty]
     public partial string Title { get; set; }
-
-    [ObservableProperty]
-    public partial int LanguageIndex { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DeviceStatus), nameof(HasDeviceStatus))]
