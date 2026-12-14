@@ -13,7 +13,7 @@ static void Check(bool success, string scenario)
 }
 
 var transcript = new TranscriptDocument("Overleg", "nl", Guid.NewGuid(), [
-    new(TimeSpan.Zero, "Microfoon · Spreker 1 · overlap", "Peter is vrijdag afwezig."),
+    new(TimeSpan.Zero, "Microfoon · Spreker 1 · overlap", "Peter is vrijdag afwezig.") { OverlapSuggestion = "Dit is niet bevestigd." },
     new(TimeSpan.Zero, "Systeem · Spreker 2 · overlap", "Sandra verstuurt de offerte donderdag.")
 ]);
 
@@ -48,6 +48,7 @@ foreach (var choice in DocumentWorkflow.Choices)
         Check(handler.Instructions.Contains(choice.Instructions), "Instructies van gekozen workflow");
         Check(handler.Instructions.Contains(language == "en" ? "het Engels" : "het Nederlands"), "Uitvoertaal");
         Check(handler.Input == DocumentWorkflow.Input(transcript), "Alleen de getoonde transcripttekst");
+        Check(!handler.Input.Contains("Dit is niet bevestigd."), "Onbevestigde overlap blijft lokaal");
         Check(draft.Workflow == choice.Id && draft.WorkflowVersion == 2, "Workflowversie");
         Check(draft.Content.Sections.Length == 1, "Lege paragrafen weglaten");
         var actions = draft.Content.Actions;

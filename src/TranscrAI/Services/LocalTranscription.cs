@@ -121,6 +121,35 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             finally { _processing.Release(); }
         }, cancellationToken);
 
+    internal async Task<string> ReadOverlapAsync(SpeechModelOption option, string language,
+        TranscriptTrack track, TimeSpan start, TimeSpan end, CancellationToken token)
+    {
+        await _processing.WaitAsync(token);
+        try
+        {
+            using var reader = new WaveFileReader(track.File);
+            var format = reader.WaveFormat;
+            var first = Math.Max(0, (long)((start - track.Offset).TotalSeconds * format.SampleRate));
+            var last = Math.Min(reader.Length / format.BlockAlign,
+                (long)((end - track.Offset).TotalSeconds * format.SampleRate));
+            if (last - first < format.SampleRate / 2)
+                return "";
+            reader.Position = first * format.BlockAlign;
+            var frames = Math.Min(last - first, SpeechWindow.FinalSeconds * (long)format.SampleRate);
+            var buffer = new byte[checked((int)(frames * format.BlockAlign))];
+            reader.ReadExactly(buffer);
+            var samples = SpeechAudio.ToMono16k(buffer, format);
+            var pieces = new List<string>();
+            await GetEngine(option).RecognizeAsync(samples, language, (_, _, text) =>
+            {
+                if (IsSpeech(text.Trim()))
+                    pieces.Add(text.Trim());
+            }, token);
+            return string.Join(" ", pieces);
+        }
+        finally { _processing.Release(); }
+    }
+
     private LocalSpeechEngine GetEngine(SpeechModelOption option)
     {
         if (_loadedModel == option && _engine is not null)

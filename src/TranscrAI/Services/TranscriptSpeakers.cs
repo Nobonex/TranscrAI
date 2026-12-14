@@ -28,8 +28,9 @@ internal static class TranscriptSpeakers
 
     // Only attach a speaker if the *words* can safely be attributed to one turn.
     // Preserve a mixed passage verbatim when two voices share a single audio track.
-    internal static void Annotate(TranscriptSegment[] sorted, string source, SpeakerTurn[] turns)
+    internal static Dictionary<int, TimeSpan> Annotate(TranscriptSegment[] sorted, string source, SpeakerTurn[] turns)
     {
+        var interruptions = new Dictionary<int, TimeSpan>();
         var first = 0;
         for (var i = 0; i < sorted.Length; i++)
         {
@@ -54,7 +55,14 @@ internal static class TranscriptSpeakers
                     continue;
                 speaker ??= turn.Speaker;
                 multiple |= speaker != turn.Speaker;
-                overlap |= lastSpeaker != turn.Speaker && lastEnd - start >= Minimum;
+                if (lastSpeaker != turn.Speaker && lastEnd - start >= Minimum)
+                {
+                    overlap = true;
+                    // A second decoding is useful only when the later voice has a
+                    // distinct onset. Never guess its identity from the mixed text.
+                    if (start - segment.Offset >= TimeSpan.FromMilliseconds(500))
+                        interruptions.TryAdd(i, start);
+                }
                 if (stop > lastEnd)
                 {
                     covered += stop - (start > lastEnd ? start : lastEnd);
@@ -70,5 +78,14 @@ internal static class TranscriptSpeakers
                 Overlap = overlap
             };
         }
+        return interruptions;
+    }
+
+    internal static bool AddsWords(string original, string alternative)
+    {
+        static string[] Words(string value) => value.ToLowerInvariant()
+            .Split([' ', '\t', '\n', '\r', ',', '.', '!', '?', ':', ';'], StringSplitOptions.RemoveEmptyEntries);
+        var candidate = Words(alternative);
+        return candidate.Length >= 3 && candidate.Except(Words(original)).Count() >= Math.Max(2, candidate.Length / 3);
     }
 }

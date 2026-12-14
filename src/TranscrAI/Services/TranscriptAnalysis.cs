@@ -1,9 +1,9 @@
 namespace TranscrAI.Services;
 
-public sealed class TranscriptAnalysis(LocalSpeechModel models)
+public sealed class TranscriptAnalysis(LocalSpeechModel models, LocalTranscription speech)
 {
     internal Task<TranscriptSegment[]> LabelAsync(TranscriptSegment[] sorted, IReadOnlyList<TranscriptTrack> tracks,
-        CancellationToken token) => Task.Run(async () =>
+        SpeechModelOption speechModel, string language, CancellationToken token) => Task.Run(async () =>
     {
         foreach (var option in SpeakerDiarization.Models)
             if (!await models.CheckAsync(option, token))
@@ -24,7 +24,33 @@ public sealed class TranscriptAnalysis(LocalSpeechModel models)
                     speakerBase = Math.Max(speakerBase, id);
                 }
             }
-            TranscriptSpeakers.Annotate(result, group.Key, turns.OrderBy(t => t.Start).ToArray());
+            var interruptions = TranscriptSpeakers.Annotate(result, group.Key, turns.OrderBy(t => t.Start).ToArray());
+            foreach (var (index, onset) in interruptions)
+            {
+                token.ThrowIfCancellationRequested();
+                var segment = result[index];
+                var track = group.Where(t => t.Offset <= onset).MaxBy(t => t.Offset);
+                if (track is null || segment.End is not { } end)
+                    continue;
+                // Include the end of the interrupted phrase, but stop before the next passage.
+                end += TimeSpan.FromMilliseconds(550);
+                for (var j = index + 1; j < result.Length && result[j].Offset < end; j++)
+                    if (result[j].Source == group.Key)
+                        end = result[j].Offset;
+
+                try
+                {
+                    var text = await speech.ReadOverlapAsync(speechModel, language, track,
+                        onset - TimeSpan.FromMilliseconds(200), end, token);
+                    if (TranscriptSpeakers.AddsWords(segment.Text, text) &&
+                        (language != "nl" || !DutchTranscript.LooksEnglish(text)))
+                        result[index] = segment with { OverlapSuggestion = text };
+                }
+                catch (Exception ex) when (IsUnavailable(ex))
+                {
+                    // This optional pass must not invalidate previously recognized words or labels.
+                }
+            }
         }
         token.ThrowIfCancellationRequested();
         return result;

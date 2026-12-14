@@ -31,9 +31,12 @@ TranscriptSpeakers.Annotate(sorted, "Mic", [new(At(0), At(3), 1), new(At(4), At(
 Check(sorted[0] is { Speaker: 1, Overlap: true } && sorted[1].Speaker is null && sorted[2].Speaker == 2,
     "Local speaker IDs and track isolation");
 var mixed = new[] { Segment(1, 6, "Mic"), Segment(7, 9, "Mic"), Segment(10, 14, "Mic") };
-TranscriptSpeakers.Annotate(mixed, "Mic",
+var starts = TranscriptSpeakers.Annotate(mixed, "Mic",
     [new(At(1), At(4), 1), new(At(3), At(5), 2), new(At(7), At(7.4), 1), new(At(10), At(12), 1), new(At(12), At(14), 2)]);
 Check(mixed[0] is { MultipleSpeakers: true, Overlap: true, Speaker: null }, "Simultaneous speakers");
+Check(starts.Count == 1 && starts[0] == At(3), "Only retry at the distinct second onset");
+Check(TranscriptSpeakers.AddsWords("Meeting met de klant", "Zullen we om twee uur afspreken?"), "New question");
+Check(!TranscriptSpeakers.AddsWords("Meeting met de klant", "Meeting met de klant."), "Ignore duplicate");
 Check(mixed[1].Speaker is null, "Insufficient evidence");
 Check(mixed[2] is { MultipleSpeakers: true, Overlap: false, Speaker: null }, "Change of speaker");
 var legacy = JsonSerializer.Deserialize<TranscriptSegment>("""{"Offset":"00:00:01","Source":"Mic","Text":"Hoi"}""");

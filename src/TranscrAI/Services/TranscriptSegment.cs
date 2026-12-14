@@ -10,6 +10,9 @@ public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Te
     public bool Overlap { get; init; }
     public bool MultipleSpeakers { get; init; }
     public bool CheckLanguage { get; init; }
+    // A second decoding of the mixed channel. Never included in document input unless accepted.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OverlapSuggestion { get; init; }
 
     [JsonIgnore]
     public string DisplaySource => Source +

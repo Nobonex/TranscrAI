@@ -403,7 +403,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
                             TranscriptStatus = "Transcript opgeslagen. Sprekers onderscheiden…";
                             try
                             {
-                                final = await _analysis.LabelAsync(final, CompletedTracks(), cancellation.Token);
+                                final = await _analysis.LabelAsync(final, CompletedTracks(), _sessionModel!, _language!, cancellation.Token);
                                 await _recordings.SaveTranscriptAsync(Folder, document with { Segments = final });
                                 TranscriptStatus = "Transcript opgeslagen. Controleer de sprekerlabels bij overlap.";
                             }

@@ -28,11 +28,39 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
             if (value == field)
                 return;
             field = value;
+            OnPropertyChanged();
             changed();
         }
     } = segment.Text;
 
-    internal TranscriptSegment ToSegment() => segment with { Text = Text.Trim() };
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestion))]
+    public partial string? Suggestion { get; private set; } = segment.OverlapSuggestion;
+
+    public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
+
+    [RelayCommand]
+    private void AddSuggestion()
+    {
+        if (!HasSuggestion)
+            return;
+        Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
+        DismissSuggestion();
+    }
+
+    [RelayCommand]
+    private void DismissSuggestion()
+    {
+        Suggestion = null;
+        changed();
+    }
+
+    internal TranscriptSegment ToSegment() => segment with
+    {
+        Text = Text.Trim(),
+        OverlapSuggestion = Suggestion,
+        CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
+    };
 }
 
 public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTranscription speech,
@@ -191,6 +219,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         NotifyTranscript();
         if (HasInterruptions && (_manifest is not null || HasAudio))
             Status = "De opname bevat een onderbreking. Controleer het transcript en de beschikbare audio.";
+        else if (Passages.Any(p => p.HasSuggestion))
+            Status = "Zoek op ‘overlap’ om mogelijke aanvullingen te controleren. Alleen toegevoegde tekst gaat mee in documenten.";
         else if (_saved?.Segments.Any(s => s.CheckLanguage) == true)
             Status = "Mogelijk Engels herkend. Zoek op ‘controleer taal’ om de passages na te lopen.";
         else if (HasTranscript && Passages.Count == 0)
@@ -320,7 +350,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             if (preferences.Get(SpeakerSettingsViewModel.Key, false))
             {
                 Status = "Sprekers onderscheiden…";
-                final = await analysis.LabelAsync(final, tracks, token);
+                final = await analysis.LabelAsync(final, tracks, option, language, token);
             }
             token.ThrowIfCancellationRequested();
             var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final);

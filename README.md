@@ -111,7 +111,7 @@ Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse f
 
 Gebruik bij een online gesprek de microfoon én systeemgeluid met een hoofdtelefoon. De twee sporen blijven gescheiden. Bij gelijktijdige tekst op beide sporen staat **overlap**. Pauzeren en stoppen kan ook tijdens het bekijken van andere schermen.
 
-Kies onder **Nieuwe opname → Sprekers onderscheiden na afloop** eenmalig **Downloaden en inschakelen** (circa 33 MB). Bij volgende opnames en bij opnieuw transcriberen werkt deze optionele analyse lokaal. De app bewaart geen stemprofielen. De nummers zijn schattingen per audiobron en veranderen na een pauze en per blok van vijf minuten. Bij meerdere stemmen in één passage kan de app **meerdere sprekers** tonen. Bij door elkaar praten op één spoor kunnen woorden ontbreken. Kies **Audio bewaren** als je later wilt terugluisteren.
+Kies onder **Nieuwe opname → Sprekers onderscheiden na afloop** eenmalig **Downloaden en inschakelen** (circa 33 MB). Bij volgende opnames en bij opnieuw transcriberen werkt deze optionele analyse lokaal. De app bewaart geen stemprofielen. De nummers zijn schattingen per audiobron en veranderen na een pauze en per blok van vijf minuten. Bij meerdere stemmen in één passage kan de app **meerdere sprekers** tonen. Bij door elkaar praten op één spoor kunnen woorden ontbreken. Bij een duidelijk invallende stem probeert TranscrAI het fragment vanaf die stem opnieuw te herkennen. Zoek in het transcript op **overlap** om mogelijke aanvullingen te controleren. Pas na **Toevoegen** gaat de extra tekst mee in een document. Kies **Audio bewaren** als je later wilt terugluisteren.
 
 ### Documenten controleren
 
