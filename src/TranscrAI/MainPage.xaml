@@ -298,6 +298,19 @@
                             <Label Text="{Binding Teams.Status}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="App-updates" FontFamily="OpenSansSemibold" />
+                        <Label Text="{Binding Updates.VersionLabel}" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding Updates.IsInstalled}">
+                            <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding Updates.IncludePrereleases, Mode=TwoWay}"
+                                    IsEnabled="{Binding Updates.CanChangeChannel}"
+                                    SemanticProperties.Description="Prereleases ontvangen" />
+                        </Grid>
+                        <Label Text="{Binding Updates.Status}" />
+                        <Button Text="Controleren op updates" HorizontalOptions="Start"
+                                IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
+                    </VerticalStackLayout>
                     <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
                 </VerticalStackLayout>
             </ScrollView>

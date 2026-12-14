@@ -17,6 +17,16 @@ Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel.
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
 - **Android ARM64 en x64 (eerdere releases):** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Daarna controleert TranscrAI bij het starten op nieuwe stabiele versies. Tik bij **Sessies** op de beschikbare update of open **Instellingen → App-updates**. Kies **Update downloaden** en daarna **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Je sessies en modellen blijven bij een normale update bewaard.
 
+### Windows-updates
+
+Gebruik je versie 0.3.0 of ouder? Installeer de eerste versie met automatische updates eenmalig handmatig. Daarna controleert TranscrAI bij het starten GitHub Releases en downloadt een nieuwe versie op de achtergrond. Velopack installeert de update zodra je de app afsluit. Bij een open opname rond je eerst de opname af. Onder **Instellingen → App-updates** zie je de versie en de status en kun je zelf op updates controleren.
+
+**Prereleases ontvangen** staat standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem weer uit, dan zoekt TranscrAI direct naar een stabiele versie, ook als die ouder is dan de geïnstalleerde prerelease. Een klaargezette prerelease wordt dan niet geïnstalleerd.
+
+De releaseworkflow publiceert `releases.win.json` en het bijbehorende `*-full.nupkg` naast de installers. Laat beide bestanden bij dezelfde GitHub Release staan. Lokale ontwikkelbuilds zonder Velopack-installatie controleren niet op updates.
+
+### Android-updates
+
 Onder **Instellingen → App-updates** staat **Prereleases ontvangen** standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem op een prerelease weer uit, dan biedt TranscrAI de nieuwste beschikbare stabiele Android-versie aan, ook als het versienummer lager is. Je bevestigt de download en installatie op dezelfde manier. De app onthoudt je keuze.
 
 Oudere test-APK’s hebben een debughandtekening. Android weigert een update als de ondertekening verschilt. Exporteer belangrijke documenten en stel benodigde opnamebestanden veilig vóór je zo’n testinstallatie verwijdert. Verwijderen wist de lokale appgegevens.
