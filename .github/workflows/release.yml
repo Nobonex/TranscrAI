@@ -86,7 +86,7 @@ jobs:
             "-p:Version=$env:RELEASE_VERSION" "-p:ApplicationDisplayVersion=$env:WINDOWS_DISPLAY_VERSION" `
             --output "$env:RUNNER_TEMP/windows-publish"
 
-      - name: Package Windows installers and portable ZIP
+      - name: Package Windows installers, portable ZIP and Velopack updates
         run: |
           $publish = "$env:RUNNER_TEMP/windows-publish"
           foreach ($file in 'TranscrAI.exe', 'coreclr.dll', 'Microsoft.UI.Xaml.dll') {
@@ -108,6 +108,8 @@ jobs:
             ${{ runner.temp }}/windows-release/*.msi
             ${{ runner.temp }}/windows-release/*-Setup.exe
             ${{ runner.temp }}/windows-release/*-Portable.zip
+            ${{ runner.temp }}/windows-release/releases.win.json
+            ${{ runner.temp }}/windows-release/*-full.nupkg
           compression-level: 0
           if-no-files-found: error
 
@@ -230,4 +232,6 @@ jobs:
             downloads/*.msi
             downloads/*-Setup.exe
             downloads/*-Portable.zip
+            downloads/releases.win.json
+            downloads/*-full.nupkg
             ${{ needs.android.result == 'success' && 'downloads/TranscrAI-android-arm64-x64.apk' || '' }}

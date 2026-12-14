@@ -7,7 +7,9 @@ internal static class Program
 	[STAThread]
 	private static void Main()
 	{
-		VelopackApp.Build().Run();
+		// Only apply the package selected at shutdown. A cached prerelease may
+		// belong to a channel the user has since disabled.
+		VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 		XamlGeneratedProgram.XamlGeneratedMain();
 	}
 }

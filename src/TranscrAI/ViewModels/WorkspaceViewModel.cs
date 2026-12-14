@@ -14,6 +14,7 @@ public partial class WorkspaceViewModel(
     public RecordingCaptureViewModel Capture { get; } = capture;
 #if WINDOWS
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
+    public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
 #endif
     public SessionsViewModel Sessions { get; } = sessions;
     public SessionDetailViewModel Detail { get; } = detail;
