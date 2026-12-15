@@ -15,6 +15,18 @@ NVIDIA Parakeet TDT 0.6B v3:
   the sherpa-onnx project:
   https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
 
+Optional local speaker diarization:
+
+- pyannote segmentation 3.0 — Copyright (c) 2022 CNRS — MIT License (below).
+  https://huggingface.co/pyannote/segmentation-3.0
+  ONNX export by the sherpa-onnx project:
+  https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0
+- WeSpeaker VoxCeleb ResNet34-LM — WeSpeaker — Creative Commons Attribution
+  4.0 International. License: https://creativecommons.org/licenses/by/4.0/
+  https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+  ONNX version prepared for sherpa-onnx and used without further changes:
+  https://huggingface.co/csukuangfj/speaker-embedding-models
+
 Bundled runtime components:
 
 - Whisper.net — Copyright (c) 2024 sandrohanea — MIT License (below).

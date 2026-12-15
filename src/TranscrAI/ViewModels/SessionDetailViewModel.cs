@@ -12,16 +12,59 @@ using Windows.Media.Playback;
 
 namespace TranscrAI.ViewModels;
 
-public sealed class EditablePassage(TranscriptSegment segment)
+public sealed partial class EditablePassage(TranscriptSegment segment, Action changed) : ObservableObject
 {
-    public TimeSpan Offset { get; } = segment.Offset;
-    public string Source { get; } = segment.Source;
-    public string Label => $"{Offset:hh\\:mm\\:ss} / {Source}";
-    public string Text { get; set; } = segment.Text;
+    public TimeSpan Offset => segment.Offset;
+    public string Source => segment.Source;
+    public string Label => $"{Offset:hh\\:mm\\:ss} / {segment.DisplaySource}";
+    [ObservableProperty]
+    public partial bool IsMatch { get; internal set; }
+
+    public string Text
+    {
+        get;
+        set
+        {
+            if (value == field)
+                return;
+            field = value;
+            OnPropertyChanged();
+            changed();
+        }
+    } = segment.Text;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestion))]
+    public partial string? Suggestion { get; private set; } = segment.OverlapSuggestion;
+
+    public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
+
+    [RelayCommand]
+    private void AddSuggestion()
+    {
+        if (!HasSuggestion)
+            return;
+        Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
+        DismissSuggestion();
+    }
+
+    [RelayCommand]
+    private void DismissSuggestion()
+    {
+        Suggestion = null;
+        changed();
+    }
+
+    internal TranscriptSegment ToSegment() => segment with
+    {
+        Text = Text.Trim(),
+        OverlapSuggestion = Suggestion,
+        CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
+    };
 }
 
 public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTranscription speech,
-    DocumentViewModel documents) : ObservableObject
+    DocumentViewModel documents, TranscriptAnalysis analysis, IPreferences preferences) : ObservableObject
 {
     private LocalRecording? _session;
     private RecordingManifest? _manifest;
@@ -31,11 +74,55 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private bool _readingPosition;
 
     public ObservableCollection<EditablePassage> Passages { get; } = [];
-    public string[] Languages { get; } = ["Nederlands", "Engels"];
+    private EditablePassage? _match;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchText))]
+    public partial string? SearchText { get; set; }
+
+    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+
+    [ObservableProperty]
+    public partial string? SearchStatus { get; private set; }
+
+    partial void OnSearchTextChanged(string? value)
+    {
+        if (_match is not null)
+            _match.IsMatch = false;
+        _match = null;
+        SearchStatus = null;
+    }
+
+    internal EditablePassage? FindNext()
+    {
+        if (!HasSearchText)
+            return null;
+        var term = SearchText!.Trim();
+        var hits = Passages.Where(item =>
+            item.Text?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true ||
+            item.Label.Contains(term, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        if (_match is not null)
+            _match.IsMatch = false;
+        if (hits.Length == 0)
+        {
+            SearchStatus = "Geen passage gevonden.";
+            _match = null;
+            return null;
+        }
+        var index = (Array.IndexOf(hits, _match) + 1) % hits.Length;
+        _match = hits[index];
+        _match.IsMatch = true;
+        SearchStatus = $"Passage {index + 1} van {hits.Length} · {_match.Label}";
+        return _match;
+    }
+
+    public string[] Languages { get; } = ["Nederlands · Whisper Small", "Engels · Whisper Small",
+        "Nederlands · Whisper large-v3", "Engels · Whisper large-v3", "Automatisch · Parakeet"];
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
-    public bool ShowsRecoveryLanguage => _manifest is null && CanRecover;
-    public bool CanRecover => !Busy && HasAudio && (!HasTranscript || HasInterruptions);
+    public bool RequiresLeaveCheck => Busy || HasEdits || (ShowsDocuments && (Documents.Editing || Documents.Busy));
+    public bool ShowsRecoveryLanguage => CanRecover;
+    public bool CanRecover => !Busy && HasAudio;
     public bool HasAudio => AudioFiles is { Length: > 0 };
     public bool ShowsTranscript => !ShowsDocuments;
     public string Breadcrumb => $"Sessies / {Title ?? "Opname"} / {(ShowsDocuments ? "Documenten" : "Transcript")}";
@@ -46,8 +133,23 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     [NotifyPropertyChangedFor(nameof(Breadcrumb))]
     public partial string? Title { get; set; }
 
+    private bool HasEdits { get; set; }
+
+    partial void OnTitleChanged(string? value) => MarkEdited();
+
+    private void MarkEdited()
+    {
+        if (HasTranscript && !Busy && !HasEdits)
+        {
+            HasEdits = true;
+            Status = "Gewijzigd · wordt bewaard bij het verlaten van het transcript.";
+        }
+    }
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string? Status { get; private set; }
+    public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
 
     [ObservableProperty]
     public partial string? AudioStatus { get; private set; }
@@ -57,9 +159,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public partial bool ShowsDocuments { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage))]
+    [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand))]
     public partial bool Busy { get; private set; }
+    public bool CanEdit => !Busy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover), nameof(ShowsRecoveryLanguage))]
@@ -83,27 +186,45 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     public async Task LoadAsync(LocalRecording session)
     {
+        Busy = true;
+        try { await ReadSessionAsync(session); }
+        finally { Busy = false; }
+    }
+
+    private async Task ReadSessionAsync(LocalRecording session)
+    {
         ClosePlayback();
         _session = session;
+        _saved = null;
+        SearchText = null;
         Status = null;
         ShowsDocuments = false;
         try { _manifest = await recordings.LoadManifestAsync(session.Folder); }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _manifest = null; }
         if (_manifest?.Intervals is null || _manifest.Intervals.Any(interval => interval?.Tracks is null))
             _manifest = null;
-        RecoveryLanguageIndex = _manifest?.Language == "en" ? 1 : 0;
         try { _saved = await recordings.LoadTranscriptAsync(session.Folder); }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { _saved = null; }
         if (_saved?.Segments is null || _saved.Segments.Any(segment => segment?.Text is null))
             _saved = null;
+        var language = _saved?.Language ?? _manifest?.Language;
+        RecoveryLanguageIndex = language == "auto" || (_saved is null && _manifest?.SpeechModelId == SpeechModelCatalog.Parakeet.Id)
+            ? 4 : (_manifest?.SpeechModelId == SpeechModelCatalog.Large.Id ? 2 : 0) + (language == "en" ? 1 : 0);
         Title = _saved?.Title ?? session.Title;
         Passages.Clear();
         foreach (var segment in _saved?.Segments ?? [])
-            Passages.Add(new EditablePassage(segment));
+            Passages.Add(new EditablePassage(segment, MarkEdited));
+        HasEdits = false;
         LoadAudioFiles();
         NotifyTranscript();
         if (HasInterruptions && (_manifest is not null || HasAudio))
             Status = "De opname bevat een onderbreking. Controleer het transcript en de beschikbare audio.";
+        else if (Passages.Any(p => p.HasSuggestion))
+            Status = "Zoek op ‘overlap’ om mogelijke aanvullingen te controleren. Alleen toegevoegde tekst gaat mee in documenten.";
+        else if (_saved?.Segments.Any(s => s.CheckLanguage) == true)
+            Status = "Mogelijk Engels herkend. Zoek op ‘controleer taal’ om de passages na te lopen.";
+        else if (HasTranscript && Passages.Count == 0)
+            Status = "Geen tekst herkend. Voeg een passage toe om zelf tekst in te voeren.";
     }
 
     private void LoadAudioFiles()
@@ -130,18 +251,35 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     {
         if (HasTranscript && !Busy)
             Passages.Add(new EditablePassage(new TranscriptSegment(Passages.LastOrDefault()?.Offset ?? TimeSpan.Zero,
-                "Correctie", "")));
+                "Correctie", ""), MarkEdited));
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAsync()
+    private Task SaveAsync() => TrySaveAsync();
+
+    public async Task<bool> TryLeaveAsync()
     {
+        if (Busy)
+            return false;
+        if (ShowsDocuments)
+            return await Documents.ConfirmLeaveAsync();
+        if (!HasEdits || await TrySaveAsync())
+            return true;
+        return await Application.Current!.Windows.First().Page!.DisplayAlertAsync(
+            "Opslaan mislukt", "Je wijzigingen konden niet worden bewaard. Wil je het transcript toch verlaten?",
+            "Wijzigingen verwerpen", "Terug naar transcript");
+    }
+
+    private async Task<bool> TrySaveAsync()
+    {
+        if (!CanSave())
+            return false;
         Busy = true;
         try
         {
             var title = string.IsNullOrWhiteSpace(Title) ? _session!.Title : Title.Trim();
             var text = Passages.Where(passage => !string.IsNullOrWhiteSpace(passage.Text))
-                .Select(passage => new TranscriptSegment(passage.Offset, passage.Source, passage.Text.Trim())).ToArray();
+                .Select(passage => passage.ToSegment()).ToArray();
             if (title != _saved!.Title || !_saved.Segments.SequenceEqual(text))
             {
                 var document = new TranscriptDocument(title, _saved.Language, Guid.NewGuid(), text);
@@ -154,11 +292,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 await recordings.SaveAsync(_session!.Folder, updated);
                 _manifest = updated;
             }
+            Title = title;
+            HasEdits = false;
             Status = "Transcript opgeslagen.";
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Status = "Opslaan mislukt. Je bewerkingen blijven beschikbaar.";
+            return false;
         }
         finally { Busy = false; }
     }
@@ -174,8 +316,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     "Transcript herstellen", "Annuleren"))
                 return;
             ClosePlayback();
-            var option = SpeechModelCatalog.Find(_manifest?.SpeechModelId)
-                ?? throw new InvalidOperationException("Het transcriptiemodel van deze opname is niet beschikbaar.");
+            var (option, language) = RecoveryLanguageIndex switch
+            {
+                0 => (SpeechModelCatalog.Small, "nl"),
+                1 => (SpeechModelCatalog.Small, "en"),
+                2 => (SpeechModelCatalog.Large, "nl"),
+                3 => (SpeechModelCatalog.Large, "en"),
+                4 => (SpeechModelCatalog.Parakeet, "auto"),
+                _ => throw new InvalidOperationException("Kies eerst een taal en model.")
+            };
             Status = $"{option.Name} controleren…";
             if (!await speech.PrepareAsync(option, cancellationToken: token))
                 throw new InvalidOperationException($"Download {option.Name} via Instellingen om deze opname te herstellen.");
@@ -191,15 +340,27 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                      file.Contains("systeemgeluid", StringComparison.OrdinalIgnoreCase) ? RecordingSource.OutputLabel : "Microfoon",
                     TimeSpan.Zero, true))).ToArray();
             var segments = new List<TranscriptSegment>();
-            var language = _manifest?.Language ?? (RecoveryLanguageIndex == 1 ? "en" : "nl");
+            if (HasTranscript && _manifest is not null &&
+                savedTracks.Length < _manifest.Intervals.Sum(interval => interval.Tracks.Count(track => track.File is not null)))
+                throw new InvalidOperationException("Audiofragmenten ontbreken. Het huidige transcript is behouden.");
             await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token);
-            var transcript = new TranscriptDocument(Title ?? _session.Title, language,
-                Guid.NewGuid(), segments.OrderBy(segment => segment.Offset).ToArray());
+            if (segments.Count == 0)
+                throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");
+            var final = TranscriptSpeakers.Order(segments);
+            if (preferences.Get(SpeakerSettingsViewModel.Key, false))
+            {
+                Status = "Sprekers onderscheiden…";
+                final = await analysis.LabelAsync(final, tracks, option, language, token);
+            }
+            token.ThrowIfCancellationRequested();
+            var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final);
             await recordings.SaveTranscriptAsync(folder, transcript);
             _saved = transcript;
+            SearchText = null;
             Passages.Clear();
             foreach (var segment in transcript.Segments)
-                Passages.Add(new EditablePassage(segment));
+                Passages.Add(new EditablePassage(segment, MarkEdited));
+            HasEdits = false;
             NotifyTranscript();
             Status = savedTracks.Length != tracks.Length
                 ? "Hersteld transcript opgeslagen. Tijdmarkeringen van fragmenten zonder metadata zijn relatief."
@@ -236,19 +397,25 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task OpenDocumentsAsync()
     {
-        if (OperatingSystem.IsAndroid() && ShowsDocuments)
+        if (ShowsDocuments || !await TrySaveAsync())
             return;
 
-        await SaveAsync();
-        if (Status?.StartsWith("Opslaan mislukt", StringComparison.Ordinal) == true)
-            return;
-        ClosePlayback();
-        await Documents.LoadAsync(_session!.Folder, _saved!);
-        ShowsDocuments = true;
+        Busy = true;
+        try
+        {
+            ClosePlayback();
+            await Documents.LoadAsync(_session!.Folder, _saved!);
+            ShowsDocuments = true;
+        }
+        finally { Busy = false; }
     }
 
     [RelayCommand]
-    private void OpenTranscript() => ShowsDocuments = false;
+    private async Task OpenTranscriptAsync()
+    {
+        if (ShowsDocuments && await Documents.ConfirmLeaveAsync())
+            ShowsDocuments = false;
+    }
 
     [RelayCommand]
     private void PlayAudio()

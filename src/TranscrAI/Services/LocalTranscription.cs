@@ -2,7 +2,6 @@ using NAudio.Wave;
 
 namespace TranscrAI.Services;
 
-public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Text);
 public sealed record TranscriptDocument(string Title, string Language, Guid Revision, TranscriptSegment[] Segments);
 public sealed record TranscriptTrack(string File, string Source, TimeSpan Offset, bool Complete);
 
@@ -94,11 +93,20 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                             offset += TimeSpan.FromSeconds((double)window.Start / SampleRate);
                             var speech = samples.AsMemory(window.Start, speechLength);
                             var segments = new List<TranscriptSegment>();
-                            await engine.RecognizeAsync(speech, language, (segmentStart, value) =>
+                            await engine.RecognizeAsync(speech, language, (segmentStart, segmentEnd, value) =>
                             {
                                 var text = value.Trim();
                                 if (IsSpeech(text))
-                                    segments.Add(new TranscriptSegment(offset + segmentStart, track.Source, text));
+                                {
+                                    var duration = TimeSpan.FromSeconds((double)speechLength / SampleRate);
+                                    var startTime = TimeSpan.FromTicks(Math.Clamp(segmentStart.Ticks, 0, duration.Ticks));
+                                    var endTime = TimeSpan.FromTicks(Math.Clamp(segmentEnd.Ticks, startTime.Ticks, duration.Ticks));
+                                    segments.Add(new TranscriptSegment(offset + startTime, track.Source, text)
+                                    {
+                                        End = offset + endTime,
+                                        CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(text)
+                                    });
+                                }
                             }, cancellationToken);
                             foreach (var segment in segments)
                                 publish(segment);
@@ -112,6 +120,35 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             }
             finally { _processing.Release(); }
         }, cancellationToken);
+
+    internal async Task<string> ReadOverlapAsync(SpeechModelOption option, string language,
+        TranscriptTrack track, TimeSpan start, TimeSpan end, CancellationToken token)
+    {
+        await _processing.WaitAsync(token);
+        try
+        {
+            using var reader = new WaveFileReader(track.File);
+            var format = reader.WaveFormat;
+            var first = Math.Max(0, (long)((start - track.Offset).TotalSeconds * format.SampleRate));
+            var last = Math.Min(reader.Length / format.BlockAlign,
+                (long)((end - track.Offset).TotalSeconds * format.SampleRate));
+            if (last - first < format.SampleRate / 2)
+                return "";
+            reader.Position = first * format.BlockAlign;
+            var frames = Math.Min(last - first, SpeechWindow.FinalSeconds * (long)format.SampleRate);
+            var buffer = new byte[checked((int)(frames * format.BlockAlign))];
+            reader.ReadExactly(buffer);
+            var samples = SpeechAudio.ToMono16k(buffer, format);
+            var pieces = new List<string>();
+            await GetEngine(option).RecognizeAsync(samples, language, (_, _, text) =>
+            {
+                if (IsSpeech(text.Trim()))
+                    pieces.Add(text.Trim());
+            }, token);
+            return string.Join(" ", pieces);
+        }
+        finally { _processing.Release(); }
+    }
 
     private LocalSpeechEngine GetEngine(SpeechModelOption option)
     {

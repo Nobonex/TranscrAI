@@ -99,11 +99,25 @@ dotnet tool restore
 dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex --packVersion 0.1.0 --packDir src/TranscrAI/bin/Release/net11.0-windows10.0.22621.0/win-x64/publish --mainExe TranscrAI.exe --runtime win-x64 --msi --outputDir Releases
 ```
 
-Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Kies via **Instellingen** of **Nieuwe opname** een lokaal transcriptiemodel: **Whisper Small Q5_1** (de standaard, circa 190 MB), **Whisper Large v3 Q5_0** (circa 1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3 INT8** (circa 671 MB). Download elk model dat je wilt gebruiken eenmalig. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account. Parakeet herkent de gesproken taal automatisch; met Whisper kies je de taal vooraf. Whisper Large v3 kan op Android flink achterlopen. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
+Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Kies via **Instellingen** of **Nieuwe opname** een lokaal transcriptiemodel: **Whisper Small Q5_1** (de standaard, circa 190 MB), **Whisper Large v3 Q5_0** (circa 1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3 INT8** (circa 671 MB). Download elk model dat je wilt gebruiken eenmalig. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account. Kies voor een vaste taal **Nederlands** of **Engels**. TranscrAI gebruikt dan Whisper. Parakeet werkt uitsluitend met **Automatisch**. De taal- en modelkeuze volgen elkaar. Whisper Large v3 kan op Android flink achterlopen. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
 
 - **Nieuwe opname:** kies microfoon, systeemgeluid of beide. Als **Audio bewaren** uit staat, verwijdert de app tijdelijke audio na geslaagde transcriptie en opslag.
-- **Sessies:** open en corrigeer transcripties, luister bewaarde audio terug of herstel een onderbroken sessie.
+- **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
+
+### Nederlands en meerdere sprekers
+
+Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse functiewoorden een tweede keer. Losse Engelse termen blijven mogelijk. Zoek in het transcript op **controleer taal** om verdachte passages na te lopen. Als de app helemaal geen tekst vindt, blijft de audio beschikbaar voor herstel of verwijdering.
+
+Gebruik bij een online gesprek de microfoon én systeemgeluid met een hoofdtelefoon. De twee sporen blijven gescheiden. Bij gelijktijdige tekst op beide sporen staat **overlap**. Pauzeren en stoppen kan ook tijdens het bekijken van andere schermen.
+
+Kies onder **Nieuwe opname → Sprekers onderscheiden na afloop** eenmalig **Downloaden en inschakelen** (circa 33 MB). Bij volgende opnames en bij opnieuw transcriberen werkt deze optionele analyse lokaal. De app bewaart geen stemprofielen. De nummers zijn schattingen per audiobron en veranderen na een pauze en per blok van vijf minuten. Bij meerdere stemmen in één passage kan de app **meerdere sprekers** tonen. Bij door elkaar praten op één spoor kunnen woorden ontbreken. Bij een duidelijk invallende stem probeert TranscrAI het fragment vanaf die stem opnieuw te herkennen. Zoek in het transcript op **overlap** om mogelijke aanvullingen te controleren. Pas na **Toevoegen** gaat de extra tekst mee in een document. Kies **Audio bewaren** als je later wilt terugluisteren.
+
+### Documenten controleren
+
+Kies **Documenten** in een transcript. Vergadernotulen zetten besluiten en open vragen centraal, een gespreksverslag ordent standpunten en afspraken per thema en de samenvatting geeft de kern met een aparte actielijst. Controleer eigenaar en termijn. De app verifieert of ze in de aangehaalde passage staan, de inhoudelijke koppeling blijft mensenwerk.
+
+Scroll door het afdrukvoorbeeld of kies direct een pagina. Met **Pagina passend** en **Paginabreedte** wissel je tussen overzicht en leesweergave.
 
 Zie [MVP-acceptatie](docs/mvp.md) voor uitgevoerde proeven en de nog openstaande live validatie.
 

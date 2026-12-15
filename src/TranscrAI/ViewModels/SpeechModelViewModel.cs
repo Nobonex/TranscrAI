@@ -11,14 +11,42 @@ public partial class SpeechModelViewModel : ObservableObject
     private readonly LocalTranscription _transcription;
     private readonly IPreferences _preferences;
     private int _selectedIndex;
+    private int _whisperLanguage;
+    private int _whisperModel;
+    public SpeakerSettingsViewModel Speakers { get; }
+    public string[] Languages { get; } = ["Nederlands", "Engels", "Automatisch (Parakeet)"];
+    public string Language => LanguageIndex switch { 1 => "en", 2 => "auto", _ => "nl" };
+    public int LanguageIndex
+    {
+        get => SelectedModel == SpeechModelCatalog.Parakeet ? 2 : _whisperLanguage;
+        set
+        {
+            if (!CanSelectModel || value is < 0 or > 2 || value == LanguageIndex)
+                return;
+            if (value == 2)
+                SelectedIndex = SpeechModelCatalog.Options.ToList().IndexOf(SpeechModelCatalog.Parakeet);
+            else
+            {
+                _whisperLanguage = value;
+                if (SelectedModel == SpeechModelCatalog.Parakeet)
+                    SelectedIndex = _whisperModel;
+                else
+                    OnPropertyChanged();
+            }
+        }
+    }
+
 
     public SpeechModelViewModel(LocalSpeechModel model, LocalTranscription transcription, IPreferences preferences)
     {
+        Speakers = new SpeakerSettingsViewModel(model, preferences);
         _model = model;
         _transcription = transcription;
         _preferences = preferences;
         var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
         _selectedIndex = Math.Max(0, Array.FindIndex(SpeechModelCatalog.Options.ToArray(), option => option.Id == saved));
+        if (SelectedModel != SpeechModelCatalog.Parakeet)
+            _whisperModel = SelectedIndex;
     }
 
     public string Folder => _model.Folder;
@@ -36,6 +64,9 @@ public partial class SpeechModelViewModel : ObservableObject
             if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count ||
                 !SetProperty(ref _selectedIndex, value))
                 return;
+            if (SelectedModel != SpeechModelCatalog.Parakeet)
+                _whisperModel = SelectedIndex;
+            OnPropertyChanged(nameof(LanguageIndex));
             _preferences.Set(PreferenceKey, SelectedModel.Id);
             OnPropertyChanged(nameof(SelectedModel));
             OnPropertyChanged(nameof(ModelDetails));
@@ -75,7 +106,11 @@ public partial class SpeechModelViewModel : ObservableObject
         IsReady = false;
         NeedsDownload = false;
         Status = "Model controleren…";
-        try { await PrepareAsync(SelectedModel, ProgressUpdates(), CancellationToken.None); }
+        try
+        {
+            await Speakers.CheckAsync();
+            await PrepareAsync(SelectedModel, ProgressUpdates(), CancellationToken.None);
+        }
         finally { IsBusy = false; }
     }
 

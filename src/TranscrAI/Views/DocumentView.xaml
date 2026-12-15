@@ -7,7 +7,7 @@
         <Label Text="Document maken" Style="{StaticResource Heading}">
             <Label.Triggers>
                 <DataTrigger TargetType="Label" Binding="{Binding HasDraft}" Value="True">
-                    <Setter Property="Text" Value="{OnPlatform Android='Document controleren', Default='Document maken'}" />
+                    <Setter Property="Text" Value="Document controleren" />
                 </DataTrigger>
                 <DataTrigger TargetType="Label" Binding="{Binding ShowsExport}" Value="True">
                     <Setter Property="IsVisible" Value="{OnPlatform Android=False, Default=True}" />
@@ -18,14 +18,14 @@
         <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding ShowsSetup}">
         <ScrollView>
             <VerticalStackLayout Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasSavedDrafts}">
                     <Picker ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
                             SemanticProperties.Description="Opgeslagen concepten" />
                     <Button Grid.Column="1" Text="Concept openen" Command="{Binding OpenDraftCommand}" />
                 </Grid>
                 <Grid x:Name="SetupFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
                     <VerticalStackLayout x:Name="WorkflowFields" Spacing="8">
-                        <Label Text="Workflow" Style="{StaticResource Heading}" FontSize="24" />
+                        <Label Text="Soort document" Style="{StaticResource Heading}" FontSize="24" />
                         <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Workflows}"
                                              RadioButtonGroup.GroupName="Documentworkflow"
                                              RadioButtonGroup.SelectedValue="{Binding SelectedWorkflow, Mode=TwoWay}">
@@ -102,10 +102,10 @@
         <Grid Grid.Row="2" RowDefinitions="{OnPlatform Android='*,Auto', Default='Auto,*,Auto'}"
               RowSpacing="8" IsVisible="{Binding HasDraft}">
             <FlexLayout Grid.Row="{OnPlatform Android=1, Default=0}" Wrap="Wrap" IsVisible="{Binding ShowsDraftActions}">
-                <Button Text="{OnPlatform Android='Terug naar documenten', Default=Documenten}"
+                <Button Text="Terug naar documenten"
                         Command="{Binding BackToDocumentsCommand}" Margin="0,0,8,4" />
                 <Button Text="Tekst bewerken" Command="{Binding EditCommand}" Margin="0,0,8,4" />
-                <Button Text="Concept gecontroleerd" Command="{Binding ApproveCommand}" Margin="0,0,8,4" />
+                <Button Text="Goedkeuren" Command="{Binding ApproveCommand}" Margin="0,0,8,4" />
                 <Button Text="Exporteren" Command="{Binding ShowExportCommand}" Margin="0,0,8,4" />
             </FlexLayout>
             <Grid Grid.Row="{OnPlatform Android=0, Default=1}"
@@ -114,21 +114,29 @@
                  <Grid RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowsPrintPage}">
                      <VerticalStackLayout Spacing="8">
                          <FlexLayout Wrap="Wrap" AlignItems="Center">
-                             <Button Text="‹" SemanticProperties.Description="Vorige pagina" Command="{Binding PreviousPageCommand}" />
-                             <Label Text="{Binding PageLabel}" Margin="8,0" />
-                             <Button Text="›" SemanticProperties.Description="Volgende pagina" Command="{Binding NextPageCommand}" />
-                             <Button Text="Leesweergave" Command="{Binding TogglePageSizeCommand}" Margin="8,0,0,0">
+                             <HorizontalStackLayout Spacing="6" IsVisible="{Binding HasSeveralPages}" Margin="0,0,8,4">
+                                 <Button Text="‹" SemanticProperties.Description="Vorige pagina" Clicked="PreviousPage"
+                                         IsEnabled="{Binding CanGoBack}" MinimumWidthRequest="44" FontSize="24" />
+                                 <Picker Title="Pagina" SemanticProperties.Description="Naar pagina"
+                                         ItemsSource="{Binding PreviewPages}" SelectedIndex="{Binding PageIndex, Mode=OneWay}"
+                                         SelectedIndexChanged="PageSelected" WidthRequest="160" />
+                                 <Button Text="›" SemanticProperties.Description="Volgende pagina" Clicked="NextPage"
+                                         IsEnabled="{Binding CanGoForward}" MinimumWidthRequest="44" FontSize="24" />
+                             </HorizontalStackLayout>
+                             <Button Text="Voorbeeld opnieuw laden" Command="{Binding RetryPreviewCommand}"
+                                     IsVisible="{Binding PreviewFailed}" Margin="0,0,8,4" />
+                             <Button Text="Paginabreedte" Clicked="TogglePageSize" Margin="0,0,8,4">
                                  <Button.Triggers>
                                      <DataTrigger TargetType="Button" Binding="{Binding EnlargedPage}" Value="True">
                                          <Setter Property="Text" Value="Pagina passend" />
                                      </DataTrigger>
                                  </Button.Triggers>
                              </Button>
-                             <Button Text="Visualisatie selecteren" Command="{Binding ToggleChartSourcesCommand}" Margin="8,0,0,0"
+                             <Button Text="Bronnen bekijken" Command="{Binding ToggleChartSourcesCommand}" Margin="8,0,0,0"
                                      IsVisible="{Binding HasVisualizations}">
                                  <Button.Triggers>
                                      <DataTrigger TargetType="Button" Binding="{Binding ShowsChartSources}" Value="True">
-                                         <Setter Property="Text" Value="Selectie sluiten" />
+                                         <Setter Property="Text" Value="Bronnen sluiten" />
                                      </DataTrigger>
                                  </Button.Triggers>
                              </Button>
@@ -136,18 +144,18 @@
                          <Label Text="{Binding DraftReasoningLabel}" IsVisible="{Binding HasDraftReasoning}"
                                 Style="{StaticResource MutedLabel}" />
                      </VerticalStackLayout>
-                    <Image Grid.Row="1" Source="{Binding PreviewPage}" Aspect="AspectFit"
-                           SemanticProperties.Description="Afdrukvoorbeeld">
-                        <Image.Triggers>
-                            <DataTrigger TargetType="Image" Binding="{Binding EnlargedPage}" Value="True">
-                                <Setter Property="IsVisible" Value="False" />
-                            </DataTrigger>
-                        </Image.Triggers>
-                    </Image>
-                    <ScrollView Grid.Row="1" IsVisible="{Binding EnlargedPage}">
-                        <Image Source="{Binding PreviewPage}" HeightRequest="1060" Aspect="AspectFit"
-                               SemanticProperties.Description="Vergroot afdrukvoorbeeld" />
-                    </ScrollView>
+                    <CollectionView x:Name="PageList" Grid.Row="1" ItemsSource="{Binding PreviewPages}"
+                                    Scrolled="PagesScrolled" SizeChanged="PreviewSizeChanged"
+                                    VerticalScrollBarVisibility="Always" SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DocumentPreviewPage">
+                                <Grid Padding="0,0,0,12">
+                                    <Image Source="{Binding Image}" Aspect="AspectFit" SemanticProperties.Description="{Binding Label}"
+                                           HeightRequest="{Binding PageHeight, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
                 </Grid>
                  <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}" WidthRequest="224"
                              IsVisible="{Binding ShowsDesktopEvidence}">
@@ -173,7 +181,7 @@
                      </VerticalStackLayout>
                  </ScrollView>
                  <FlexLayout Grid.Row="1" Wrap="Wrap">
-                     <Button Text="Selectie sluiten" Command="{Binding ToggleChartSourcesCommand}" Margin="0,0,8,4" />
+                     <Button Text="Bronnen sluiten" Command="{Binding ToggleChartSourcesCommand}" Margin="0,0,8,4" />
                      <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}"
                              IsVisible="{Binding RequiresChartReview}" Margin="0,0,8,4" />
                  </FlexLayout>
@@ -242,14 +250,14 @@
                         <Button Text="Bestanden exporteren" Command="{Binding ExportCommand}" Style="{StaticResource PrimaryButton}" />
                     </FlexLayout>
                     <FlexLayout Wrap="Wrap">
-                        <Button Text="Word openen" Command="{Binding OpenWordCommand}" Margin="0,0,8,4" />
-                        <Button Text="PDF openen" Command="{Binding OpenPdfCommand}" Margin="0,0,8,4" />
+                        <Button IsVisible="{Binding HasWord}" Text="Word openen" Command="{Binding OpenWordCommand}" Margin="0,0,8,4" />
+                        <Button IsVisible="{Binding HasPdf}" Text="PDF openen" Command="{Binding OpenPdfCommand}" Margin="0,0,8,4" />
                         <Button Text="Map openen" Command="{Binding OpenExportFolderCommand}"
-                                IsVisible="{OnPlatform Android=False, Default=True}" />
-                        <Button Text="Word delen" Command="{Binding ShareWordCommand}" Margin="0,0,8,4"
-                                IsVisible="{OnPlatform Android=True, Default=False}" />
-                        <Button Text="PDF delen" Command="{Binding SharePdfCommand}"
-                                IsVisible="{OnPlatform Android=True, Default=False}" />
+                                IsVisible="{Binding CanOpenFolder}" />
+                        <HorizontalStackLayout Spacing="8" IsVisible="{OnPlatform Android=True, Default=False}">
+                            <Button Text="Word delen" Command="{Binding ShareWordCommand}" IsVisible="{Binding HasWord}" />
+                            <Button Text="PDF delen" Command="{Binding SharePdfCommand}" IsVisible="{Binding HasPdf}" />
+                        </HorizontalStackLayout>
                     </FlexLayout>
                  </VerticalStackLayout>
             </ScrollView>

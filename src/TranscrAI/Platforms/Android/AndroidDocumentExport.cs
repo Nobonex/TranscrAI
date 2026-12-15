@@ -13,7 +13,7 @@ public sealed partial class DocumentExport
 {
     static DocumentExport() => GlobalFontSettings.FontResolver = new AndroidPdfFonts();
 
-    public async Task<AndroidPdfPreview> PreviewAsync(DocumentDraft draft, CancellationToken token)
+    public async Task<DocumentPreview> PreviewAsync(DocumentDraft draft, CancellationToken token)
     {
         var bytes = await BuildPreviewAsync(draft, token);
         return await Task.Run(() =>
@@ -23,15 +23,17 @@ public sealed partial class DocumentExport
             {
                 File.WriteAllBytes(path, bytes);
                 var descriptor = ParcelFileDescriptor.Open(new Java.IO.File(path), ParcelFileMode.ReadOnly)!;
-                try { return new AndroidPdfPreview(new PdfRenderer(descriptor)); }
+                try
+                {
+                    var renderer = new AndroidPdfPreview(new PdfRenderer(descriptor));
+                    return new DocumentPreview(renderer.PageCount,
+                        (index, ct) => Task.Run(() => renderer.Render(index), ct), renderer.Dispose);
+                }
                 catch { descriptor.Dispose(); throw; }
             }
             finally { File.Delete(path); }
         }, token);
     }
-
-    public static Task<byte[]> PageAsync(AndroidPdfPreview document, uint index, CancellationToken token) =>
-        Task.Run(() => document.Render(index), token);
 
     private static byte[]? RenderChart(DocumentDraft draft)
     {
@@ -78,13 +80,23 @@ public sealed class AndroidPdfPreview(PdfRenderer renderer) : IDisposable
 
     internal byte[] Render(uint index)
     {
-        using var page = renderer.OpenPage((int)index);
-        const int width = 1200;
-        using var bitmap = Bitmap.CreateBitmap(width, page.Height * width / page.Width, Bitmap.Config.Argb8888!)!;
-        bitmap.EraseColor(Color.White);
-        page.Render(bitmap, null, null, PdfRenderMode.ForDisplay);
-        page.Close();
-        return DocumentExport.EncodeBitmap(bitmap);
+        try
+        {
+            using var page = renderer.OpenPage((int)index);
+            try
+            {
+                const int width = 1200;
+                using var bitmap = Bitmap.CreateBitmap(width, page.Height * width / page.Width, Bitmap.Config.Argb8888!)!;
+                bitmap.EraseColor(Color.White);
+                page.Render(bitmap, null, null, PdfRenderMode.ForDisplay);
+                return DocumentExport.EncodeBitmap(bitmap);
+            }
+            finally { page.Close(); }
+        }
+        catch (Java.Lang.Exception ex)
+        {
+            throw new IOException("De pagina kon niet worden weergegeven.", ex);
+        }
     }
 
     public void Dispose()

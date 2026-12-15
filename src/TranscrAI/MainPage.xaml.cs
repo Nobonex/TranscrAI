@@ -13,6 +13,8 @@ public partial class MainPage : ContentPage
         BindingContext = viewModel;
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
+            if (args.PropertyName == nameof(RecordingCaptureViewModel.HasOpenRecording))
+                viewModel.RefreshRecordingShortcut();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Status) && Window is { } window)
                 window.Title = viewModel.Capture.IsTeamsRecording
                     ? $"{viewModel.Capture.Status} · TranscrAI" : "TranscrAI";

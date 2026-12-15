@@ -62,7 +62,11 @@ public partial class WorkspaceViewModel(
     private async Task NavigateAsync(WorkspaceSection section)
     {
         if (ShowsDetail && section != WorkspaceSection.SessionDetail)
+        {
+            if (!await Detail.TryLeaveAsync())
+                return;
             Detail.ClosePlayback();
+        }
         Section = section;
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
@@ -116,7 +120,11 @@ public partial class WorkspaceViewModel(
     private async Task DeleteSessionAsync()
     {
         if (await Detail.DeleteAsync())
-            await NavigateAsync(WorkspaceSection.Sessions);
+        {
+            // The folder has already been deleted. Do not autosave edits to it.
+            Section = WorkspaceSection.Sessions;
+            await ReloadSessionsAsync();
+        }
     }
 
     [RelayCommand]

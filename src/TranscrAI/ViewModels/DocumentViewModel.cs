@@ -11,16 +11,23 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
 {
     private TranscriptDocument? _transcript;
     private string? _folder;
-    private string? _pdfPath;
-    private string? _wordPath;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPdf))]
+    public partial string? PdfPath { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWord))]
+    public partial string? WordPath { get; private set; }
+
+    public bool HasPdf => PdfPath is not null;
+    public bool HasWord => WordPath is not null;
+    public bool CanOpenFolder => !OperatingSystem.IsAndroid() && ExportFolder is not null;
+
 #if ANDROID
-    private AndroidPdfPreview? _preview;
     private AndroidExportFolder? _androidFolder;
     private bool _viewedEvidence;
-#else
-    private Windows.Data.Pdf.PdfDocument? _preview;
 #endif
-    private uint _pageIndex;
+    private DocumentPreview? _preview;
     private int _modelCatalogVersion;
 
     public OpenAiSettingsViewModel Settings { get; } = settings;
@@ -52,9 +59,14 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public bool ShowsPage => HasDraft && !ShowsExport;
     public bool ShowsPrintPage => ShowsPage && (!OperatingSystem.IsAndroid() || (!Editing && !ShowsChartSources));
     public bool ShowsMobileEvidence => OperatingSystem.IsAndroid() && ShowsPreview && ShowsChartSources;
-    public bool ShowsDesktopEvidence => !OperatingSystem.IsAndroid() && ShowsPreview;
-    public string PageLabel => _preview is null ? "" : $"Pagina {_pageIndex + 1} van {_preview.PageCount}";
-    public bool IsOlderTranscript => Draft is not null && Draft.TranscriptRevision != _transcript?.Revision;
+    public bool ShowsDesktopEvidence => !OperatingSystem.IsAndroid() && ShowsPreview && (IsOlderTranscript || ShowsChartSources);
+    public bool HasSavedDrafts => Drafts is { Length: > 0 };
+    public bool HasSeveralPages => PreviewPages.Length > 1;
+    public bool CanGoBack => PageIndex > 0;
+    public bool CanGoForward => PageIndex + 1 < PreviewPages.Length;
+    public ImageSource? PreviewPage => PreviewPages.ElementAtOrDefault(PageIndex)?.Image;
+    public bool IsOlderTranscript => Draft is not null &&
+        (Draft.ReviewedAgainstRevision ?? Draft.TranscriptRevision) != _transcript?.Revision;
     public string Evidence
     {
         get
@@ -110,6 +122,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial ReasoningChoice? SelectedReasoning { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSavedDrafts))]
     public partial DocumentDraft[]? Drafts { get; private set; }
 
     [ObservableProperty]
@@ -127,19 +140,31 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial string? EditTitle { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSeveralPages), nameof(PageIndex), nameof(CanGoBack), nameof(CanGoForward), nameof(PreviewPage))]
     [NotifyCanExecuteChangedFor(nameof(ApproveCommand), nameof(ExportCommand), nameof(ShowExportCommand))]
-    public partial ImageSource? PreviewPage { get; private set; }
+    public partial DocumentPreviewPage[] PreviewPages { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(CanGoForward), nameof(PreviewPage))]
+    public partial int PageIndex { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApproveCommand), nameof(ExportCommand), nameof(ShowExportCommand))]
+    public partial bool PreviewFailed { get; private set; }
+
+    [ObservableProperty]
+    public partial double PageHeight { get; private set; } = 640;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSetup))]
     public partial bool ShowsSourceText { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsDraftActions), nameof(ShowsPrintPage), nameof(ShowsMobileEvidence))]
+    [NotifyPropertyChangedFor(nameof(ShowsDraftActions), nameof(ShowsPrintPage), nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
     public partial bool ShowsChartSources { get; private set; }
 
     [ObservableProperty]
-    public partial bool EnlargedPage { get; private set; }
+    public partial bool EnlargedPage { get; private set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPrintPage),
@@ -156,17 +181,21 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     [NotifyPropertyChangedFor(nameof(CanChooseReasoning))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(ApproveCommand), nameof(OpenDraftCommand),
         nameof(ExportCommand), nameof(RemoveChartCommand), nameof(ShowExportCommand),
-        nameof(PreviousPageCommand), nameof(NextPageCommand), nameof(LoadModelsCommand))]
+        nameof(LoadModelsCommand))]
     public partial bool Busy { get; private set; }
 
     [ObservableProperty]
     public partial string? Status { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenFolder))]
     public partial string? ExportFolder { get; private set; }
 
     [ObservableProperty]
     public partial string? ExportName { get; set; }
+
+    partial void OnExportFolderChanged(string? value) => PdfPath = WordPath = null;
+    partial void OnExportNameChanged(string? value) => PdfPath = WordPath = null;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
@@ -183,7 +212,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     {
         _folder = folder;
         _transcript = transcript;
-        _pdfPath = _wordPath = null;
+        PdfPath = WordPath = null;
         ExportName = null;
         ExportFolder = null;
 #if ANDROID
@@ -193,7 +222,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         Overwrite = false;
         Editing = false;
         ShowsExport = false;
-        ClearPreview();
+        await ClearPreviewAsync();
         Draft = SelectedDraft = null;
         ClearModels();
         Status = null;
@@ -256,27 +285,50 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
 
     private bool CanGenerate() => !Busy && RouteConnected && _transcript is not null && Model is not null && SelectedWorkflow is not null;
     private bool CanLoadModels() => !Busy && RouteConnected;
-    private bool CanApprove() => !Busy && !Editing && PreviewPage is not null &&
+    private bool CanApprove() => !Busy && !Editing && PreviewPage is not null && !PreviewFailed &&
         Draft is not null && DocumentExport.CanRenderChart(Draft);
     private bool CanOpenDraft() => !Busy && SelectedDraft is not null;
-    private bool CanExport() => !Busy && Draft is { Approved: true } draft && PreviewPage is not null && !Editing &&
+    private bool CanExport() => !Busy && Draft is { Approved: true } draft && PreviewPage is not null && !PreviewFailed && !Editing &&
         (draft.ReviewedAgainstRevision ?? draft.TranscriptRevision) == _transcript?.Revision;
     private bool CanSaveExport() => CanExport() && (ExportWord || ExportPdf);
     private bool CanRemoveChart() => !Busy && RequiresChartReview;
 
     [RelayCommand]
-    private void BackToDocuments()
+    private async Task BackToDocumentsAsync()
     {
         if (Busy)
             return;
         Editing = false;
         ShowsExport = false;
         Draft = null;
-        ClearPreview();
+        Status = null;
+        await ClearPreviewAsync();
+    }
+
+    public async Task<bool> ConfirmLeaveAsync()
+    {
+        if (Busy)
+        {
+            Status = "Wacht tot de bewerking klaar is of annuleer deze.";
+            return false;
+        }
+        if (Editing && Draft is { Content: var original })
+        {
+            var changed = EditTitle != original.Title ||
+                !Sections.Select(s => new DocumentSection(s.Heading, s.Text)).SequenceEqual(original.Sections) ||
+                !Actions.Select(a => (a.Text, a.Owner, a.Deadline))
+                    .SequenceEqual(original.Actions.Select(a => (a.Text, a.Owner ?? "", a.Deadline ?? "")));
+            if (changed && !await Application.Current!.Windows.First().Page!.DisplayAlertAsync(
+                    "Wijzigingen verwerpen?", "Je wijzigingen aan dit document zijn nog niet opgeslagen.",
+                    "Wijzigingen verwerpen", "Terug naar bewerken"))
+                return false;
+            Editing = false;
+        }
+        return true;
     }
 
     [RelayCommand]
-    private void CancelEdit() => Editing = false;
+    private async Task CancelEditAsync() => await ConfirmLeaveAsync();
 
     [RelayCommand(CanExecute = nameof(CanExport))]
     private void ShowExport() => ShowsExport = true;
@@ -296,30 +348,49 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     [RelayCommand]
     private void ToggleSourceText() => ShowsSourceText = !ShowsSourceText;
 
-    [RelayCommand]
-    private void TogglePageSize() => EnlargedPage = !EnlargedPage;
-
-    private bool CanPreviousPage() => !Busy && _pageIndex > 0;
-    private bool CanNextPage() => !Busy && _preview is not null && _pageIndex + 1 < _preview.PageCount;
-
-    [RelayCommand(CanExecute = nameof(CanPreviousPage))]
-    private Task PreviousPageAsync() => ShowPageAsync(_pageIndex - 1);
-
-    [RelayCommand(CanExecute = nameof(CanNextPage))]
-    private Task NextPageAsync() => ShowPageAsync(_pageIndex + 1);
-
-    private Task ShowPageAsync(uint index) => RunAsync(async token =>
+    public void SetPage(int index)
     {
-        await RenderPageAsync(index, token);
+        if ((uint)index < PreviewPages.Length)
+            PageIndex = index;
+    }
+
+    public void ResizePreview(double width, double height, bool toggle = false)
+    {
+        if (toggle)
+            EnlargedPage = !EnlargedPage;
+        if (width > 0 && height > 0)
+        {
+            var fullWidth = Math.Min(1200, width * 297 / 210);
+            PageHeight = EnlargedPage ? fullWidth : Math.Min(fullWidth, Math.Max(120, height - 12));
+        }
+    }
+
+    [RelayCommand]
+    private Task RetryPreviewAsync() => RunAsync(async token =>
+    {
+        if (Editing || Draft is not { } draft)
+            return;
+        await SetDraftAsync(draft, token);
+        Status = "Voorbeeld opnieuw geladen.";
     }, default);
 
-    private async Task RenderPageAsync(uint index, CancellationToken token)
+    private ImageSource PageImage(DocumentPreview preview, int index) => ImageSource.FromStream(async token =>
     {
-        var image = await DocumentExport.PageAsync(_preview!, index, token);
-        PreviewPage = ImageSource.FromStream(() => new MemoryStream(image, writable: false));
-        _pageIndex = index;
-        OnPropertyChanged(nameof(PageLabel));
-    }
+        try { return new MemoryStream(await preview.RenderAsync(index, token), writable: false); }
+        catch (OperationCanceledException) { return Stream.Null; }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException or
+            System.Runtime.InteropServices.COMException)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (_preview != preview || token.IsCancellationRequested)
+                    return;
+                PreviewFailed = true;
+                Status = $"Pagina {index + 1} kon niet worden weergegeven. Laad het voorbeeld opnieuw.";
+            });
+            return Stream.Null;
+        }
+    });
 
     [RelayCommand(CanExecute = nameof(CanLoadModels))]
     private Task LoadModelsAsync(CancellationToken token) => RunAsync(async deadline =>
@@ -352,7 +423,12 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private void CancelGeneration() => GenerateCommand.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanOpenDraft))]
-    private Task OpenDraftAsync() => RunAsync(token => SetDraftAsync(SelectedDraft!, token), default);
+    private Task OpenDraftAsync() => RunAsync(async token =>
+    {
+        await SetDraftAsync(SelectedDraft!, token);
+        Status = Draft?.Approved == true && !IsOlderTranscript ? "Goedgekeurd. Je kunt het document nu exporteren."
+            : "Controleer het concept en keur het goed om te exporteren.";
+    }, default);
 
     [RelayCommand]
     private void Edit()
@@ -416,7 +492,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             throw new InvalidOperationException("Bronwaarden zijn gewijzigd. Verwijder de grafiek of maak een nieuw concept.");
         var draft = current with { Approved = true, ReviewedAgainstRevision = transcript.Revision };
         await StoreAndOpenAsync(draft, token);
-        Status = "Concept gecontroleerd.";
+        Status = "Goedgekeurd. Je kunt het document nu exporteren.";
     }, default);
 
     [RelayCommand]
@@ -479,12 +555,12 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             statuses.Add($"{label}: opgeslagen");
             if (extension == ".pdf")
             {
-                _pdfPath = path;
+                PdfPath = path;
                 ExportPdf = false;
             }
             else
             {
-                _wordPath = path;
+                WordPath = path;
                 ExportWord = false;
             }
         }
@@ -502,16 +578,16 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     }
 
     [RelayCommand]
-    private Task OpenWordAsync() => OpenFileAsync(_wordPath, ".docx");
+    private Task OpenWordAsync() => OpenFileAsync(WordPath, ".docx");
 
     [RelayCommand]
-    private Task OpenPdfAsync() => OpenFileAsync(_pdfPath, ".pdf");
+    private Task OpenPdfAsync() => OpenFileAsync(PdfPath, ".pdf");
 
     [RelayCommand]
-    private Task ShareWordAsync() => OpenFileAsync(_wordPath, ".docx", share: true);
+    private Task ShareWordAsync() => OpenFileAsync(WordPath, ".docx", share: true);
 
     [RelayCommand]
-    private Task SharePdfAsync() => OpenFileAsync(_pdfPath, ".pdf", share: true);
+    private Task SharePdfAsync() => OpenFileAsync(PdfPath, ".pdf", share: true);
 
     [RelayCommand]
     private async Task OpenExportFolderAsync()
@@ -553,6 +629,12 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         await recordings.SaveDraftAsync(_folder!, draft);
         Drafts = await recordings.LoadDraftsAsync(_folder!);
         SelectedDraft = Drafts.FirstOrDefault(item => item.Id == draft.Id);
+        if (Draft?.Id == draft.Id && Draft.Content == draft.Content && !PreviewFailed)
+        {
+            // Approval changes only the review status. Keep the current reading position.
+            Draft = draft;
+            return;
+        }
         await SetDraftAsync(draft, token);
     }
 
@@ -560,32 +642,50 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     {
         if (Draft?.Id != draft.Id || Draft.Content != draft.Content)
         {
-            _pdfPath = _wordPath = null;
+            PdfPath = WordPath = null;
             ExportWord = ExportPdf = true;
             ExportName = string.Concat(draft.Content.Title.Select(character =>
                 Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).TrimEnd(' ', '.');
         }
-        ClearPreview();
+        await ClearPreviewAsync();
         Draft = draft;
         Editing = false;
         ShowsExport = false;
         FillEditors(draft);
-        _preview = await export.PreviewAsync(draft, token);
-        await RenderPageAsync(0, token);
+        try
+        {
+            var preview = _preview = await export.PreviewAsync(draft, token);
+            if (preview.PageCount == 0)
+                throw new InvalidOperationException("Het afdrukvoorbeeld heeft geen pagina’s.");
+            // Keep approval disabled until the first page has actually rendered. The
+            // virtualized list requests later pages only when they come into view.
+            var firstBytes = await preview.RenderAsync(0, token);
+            PreviewPages = Enumerable.Range(0, preview.PageCount).Select(index =>
+                new DocumentPreviewPage($"Pagina {index + 1} van {preview.PageCount}", index == 0
+                    ? ImageSource.FromStream(() => new MemoryStream(firstBytes, writable: false))
+                    : PageImage(preview, index))).ToArray();
+        }
+        catch
+        {
+            await ClearPreviewAsync();
+            PreviewFailed = true;
+            throw;
+        }
     }
 
-    private void ClearPreview()
+    private async Task ClearPreviewAsync()
     {
 #if ANDROID
-        _preview?.Dispose();
         _viewedEvidence = false;
 #endif
+        var previous = _preview;
         _preview = null;
-        _pageIndex = 0;
-        PreviewPage = null;
-        ShowsSourceText = false;
-        ShowsChartSources = EnlargedPage = false;
-        OnPropertyChanged(nameof(PageLabel));
+        PreviewPages = [];
+        PageIndex = 0;
+        PreviewFailed = false;
+        ShowsSourceText = ShowsChartSources = false;
+        if (previous is not null)
+            await previous.DisposeAsync();
     }
 
     private void FillEditors(DocumentDraft draft)
@@ -621,6 +721,11 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     }
 
     private static string? Optional(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}
+
+public sealed record DocumentPreviewPage(string Label, ImageSource Image)
+{
+    public override string ToString() => Label;
 }
 
 public sealed record ReasoningChoice(string? Effort, string Label)
