@@ -3,7 +3,7 @@
              xmlns:services="clr-namespace:TranscrAI.Services"
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              x:Class="TranscrAI.Views.DocumentView" x:DataType="vm:DocumentViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{OnPlatform Android=4, Default=12}">
         <Label Text="Document maken" Style="{StaticResource Heading}">
             <Label.Triggers>
                 <DataTrigger TargetType="Label" Binding="{Binding HasDraft}" Value="True">
@@ -14,7 +14,7 @@
                 </DataTrigger>
             </Label.Triggers>
         </Label>
-        <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+        <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsStatus}" />
         <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding ShowsSetup}">
         <ScrollView>
             <VerticalStackLayout Spacing="16">

@@ -54,6 +54,10 @@
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
             <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
         </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+        </Style>
         <Style TargetType="SearchBar">
             <Setter Property="FontFamily" Value="OpenSans" />
             <Setter Property="FontSize" Value="16" />
