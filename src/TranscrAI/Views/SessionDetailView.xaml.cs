@@ -1,4 +1,8 @@
 using TranscrAI.ViewModels;
+#if WINDOWS
+using Native = Microsoft.UI.Xaml.Controls;
+using WinXaml = Microsoft.UI.Xaml;
+#endif
 
 namespace TranscrAI.Views;
 
@@ -9,6 +13,22 @@ public partial class SessionDetailView : ContentView
     private Editor? _passageEditor;
 
     private void PassageFocused(object? sender, FocusEventArgs e) => _passageEditor = sender as Editor;
+
+    private void StylePassage(object? sender, EventArgs e)
+    {
+#if WINDOWS
+        if (sender is not Editor { Handler.PlatformView: Native.TextBox box } editor)
+            return;
+        WindowsNotebookView.StyleTextBox(editor, e);
+        editor.BackgroundColor = Colors.Transparent;
+        editor.SetAppThemeColor(Editor.TextColorProperty, (Color)Application.Current!.Resources["LightInk"],
+            (Color)Application.Current.Resources["DarkInk"]);
+        // The list owns scrolling. When a recycled passage wraps onto more
+        // lines, the WinUI presenter can still clip it to the previous height.
+        Native.ScrollViewer.SetVerticalScrollBarVisibility(box, Native.ScrollBarVisibility.Disabled);
+        box.SizeChanged += ResizePassage;
+#endif
+    }
 
     private async void AddWord(object? sender, EventArgs e)
     {
@@ -34,6 +54,96 @@ public partial class SessionDetailView : ContentView
     }
 
 #if WINDOWS
+    internal void ResetScroll()
+    {
+        _passageEditor = null;
+        WindowsNotebookView.TranscriptScroll(TranscriptPassages)?.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    // Rewrapping the transcript can shrink WinUI's estimated scroll range
+    // below the current offset. Keep the passage that was being read in view.
+    private void KeepReadingPosition()
+    {
+        if (BindingContext is not SessionDetailViewModel { Notes.ShowsTranscript: true, ShowsDocuments: false } detail ||
+            WindowsNotebookView.TranscriptScroll(TranscriptPassages) is not { VerticalOffset: > 0, CurrentAnchor: Native.ItemContainer top } scroll ||
+            WinXaml.Media.VisualTreeHelper.GetParent(top) is not Native.ItemsRepeater list)
+            return;
+        var index = FirstVisible(top);
+        if ((uint)index >= detail.Passages.Count)
+            return;
+        var passage = detail.Passages[index];
+        scroll.LayoutUpdated += RestorePosition;
+
+        int FirstVisible(Native.ItemContainer item)
+        {
+            var anchor = list.GetElementIndex(item);
+            // WinUI can anchor to the row whose bottom touches the viewport.
+            // Counting it moves the reader up by a row on every column change.
+            var y = item.TransformToVisual(scroll).TransformPoint(default).Y;
+            return anchor >= 0 && y + item.ActualHeight <= 0 ? anchor + 1 : anchor;
+        }
+
+        void RestorePosition(object? sender, object args)
+        {
+            scroll.LayoutUpdated -= RestorePosition;
+            scroll.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (!list.IsLoaded || detail.Notes?.ShowsTranscript != true || detail.ShowsDocuments ||
+                    index >= detail.Passages.Count || detail.Passages[index] != passage)
+                    return;
+                // Include pending measurements from ResizePassage before checking the anchor.
+                scroll.UpdateLayout();
+                if (scroll.CurrentAnchor is not Native.ItemContainer current || FirstVisible(current) != index)
+                    TranscriptPassages.ScrollTo(index, position: ScrollToPosition.Start, animate: false);
+            });
+        }
+    }
+
+    private static void ResizePassage(object sender, WinXaml.SizeChangedEventArgs args)
+    {
+        var passage = (Native.TextBox)sender;
+        if (args.NewSize.Width <= 0)
+            return;
+        var widthChanged = args.NewSize.Width != args.PreviousSize.Width;
+        passage.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (!passage.IsLoaded || passage.ActualWidth <= 0)
+                return;
+            if (widthChanged)
+            {
+                passage.InvalidateMeasure();
+                passage.Measure(new Windows.Foundation.Size(passage.ActualWidth, double.PositiveInfinity));
+            }
+            WinXaml.DependencyObject child = passage;
+            while (WinXaml.Media.VisualTreeHelper.GetParent(child) is WinXaml.UIElement parent && parent is not Native.ItemsRepeater)
+            {
+                parent.InvalidateMeasure();
+                if (parent is Native.ItemContainer)
+                    break;
+                child = parent;
+            }
+        });
+    }
+
+    private double _lastWidth;
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (WordButton is null || width <= 0)
+            return;
+        if (width != _lastWidth)
+        {
+            _lastWidth = width;
+            KeepReadingPosition();
+        }
+        var compact = width < 550;
+        NextButton.Text = compact ? "\uE70D" : "Volgende";
+        WordButton.Text = compact ? "\uE82D" : "Woord toevoegen";
+        NextButton.FontFamily = WordButton.FontFamily = compact ? "Segoe Fluent Icons" : "OpenSansSemibold";
+        NextButton.Padding = WordButton.Padding = GrammarButton.Padding = new Thickness(compact ? 6 : 12, 0);
+    }
+
     internal void ShowSource(int number)
     {
         if (BindingContext is not SessionDetailViewModel detail || detail.LocateSource(number) is not { } passage)

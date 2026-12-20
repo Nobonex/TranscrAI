@@ -158,8 +158,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     internal async Task<TranscriptDocument?> PrepareChatAsync()
     {
-        if (Busy || ShowsDocuments || !HasTranscript || (HasEdits && !await TrySaveAsync()))
+        if (Busy || ShowsDocuments || !HasTranscript || !await FlushNotesAsync() || (HasEdits && !await TrySaveAsync()))
             return null;
+        Notes?.SelectPage(NotebookPage.Transcript);
         ClosePlayback();
         return _saved;
     }
@@ -176,13 +177,20 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         return _match;
     }
 #endif
-    public bool RequiresLeaveCheck => Busy || HasEdits || (ShowsDocuments && (Documents.Editing || Documents.Busy));
-    public bool ShowsRecoveryLanguage => CanRecover;
-    public bool CanRecover => !Busy && HasAudio;
+    public bool RequiresLeaveCheck => Busy || HasEdits || (ShowsDocuments && (Documents.Editing || Documents.Busy))
+#if WINDOWS
+        || Notes?.IsDirty == true
+#endif
+        ;
+    public bool ShowsRecoveryLanguage => !Busy && HasAudio;
+    public bool CanRecover => CanEdit && HasAudio;
     public bool HasAudio => AudioFiles is { Length: > 0 };
     public bool ShowsAudioExport => OperatingSystem.IsAndroid() && HasAudio;
     public bool ShowsTranscript => !ShowsDocuments;
+#if ANDROID
+    public bool CanUseAudio => true;
     public string Breadcrumb => $"Sessies / {Title ?? "Opname"} / {(ShowsDocuments ? "Documenten" : "Transcript")}";
+#endif
     private bool HasInterruptions => _manifest is null || !_manifest.Finished ||
         _manifest.Intervals.Any(interval => interval.Error is not null);
 
@@ -190,7 +198,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     [NotifyPropertyChangedFor(nameof(Breadcrumb))]
     public partial string? Title { get; set; }
 
-    private bool HasEdits { get; set; }
+    internal bool HasEdits { get; private set; }
 
     partial void OnTitleChanged(string? value) => MarkEdited();
 
@@ -216,11 +224,12 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public partial bool ShowsDocuments { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit))]
+    [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit), nameof(TranscriptReadOnly))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand), nameof(ToggleGrammarCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportAudioCommand))]
     public partial bool Busy { get; private set; }
-    public bool CanEdit => !Busy;
+    public bool TranscriptReadOnly => Busy || !CanUseAudio;
+    public bool CanEdit => !TranscriptReadOnly;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(ShowsAudioExport))]
@@ -245,7 +254,26 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public async Task LoadAsync(LocalRecording session)
     {
         Busy = true;
-        try { await ReadSessionAsync(session); }
+        try
+        {
+#if WINDOWS
+            if (session.IsNote)
+            {
+                var editor = new SessionNotesViewModel(session.Folder, session.CreatedAt, standalone: true, title: session.Title);
+                await editor.LoadAsync();
+                OpenNote(session, editor);
+                return;
+            }
+#endif
+            await ReadSessionAsync(session);
+#if WINDOWS
+            var notes = new SessionNotesViewModel(session.Folder, session.CreatedAt, title: Title ?? session.Title);
+            await notes.LoadAsync();
+            if (!HasTranscript && (!string.IsNullOrEmpty(notes.Text) || notes.Unreadable))
+                notes.SelectPage(NotebookPage.Notes);
+            Notes = notes;
+#endif
+        }
         finally { Busy = false; }
     }
 
@@ -303,7 +331,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         }
     }
 
-    private bool CanSave() => !Busy && HasTranscript;
+    private bool CanSave() => CanEdit && HasTranscript;
 
     private CancellationTokenSource? GrammarCancellation { get; set; }
     public string GrammarAction => GrammarCancellation is null ? "Grammatica" : "Annuleren";
@@ -369,6 +397,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     {
         if (Busy)
             return false;
+#if WINDOWS
+        if (!await FlushNotesAsync())
+            return false;
+#endif
         if (ShowsDocuments)
             return await Documents.ConfirmLeaveAsync();
         if (!HasEdits || await TrySaveAsync())
@@ -401,6 +433,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 _manifest = updated;
             }
             Title = title;
+#if WINDOWS
+            if (HasEdits)
+                SessionUpdated?.Invoke();
+#endif
             HasEdits = false;
             Status = "Transcript opgeslagen.";
             return true;
@@ -465,6 +501,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 Passages.Add(new EditablePassage(segment, MarkEdited));
             HasEdits = false;
             NotifyTranscript();
+#if WINDOWS
+            SessionUpdated?.Invoke();
+#endif
             Status = savedTracks.Length != tracks.Length
                 ? "Hersteld transcript opgeslagen. Tijdmarkeringen van fragmenten zonder metadata zijn relatief."
                 : "Hersteld transcript opgeslagen.";
@@ -509,6 +548,12 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         {
             ClosePlayback();
             await Documents.LoadAsync(_session!.Folder, _saved!);
+#if WINDOWS
+            // The user can keep typing or change tabs while drafts are loading.
+            if (!await FlushNotesAsync())
+                return;
+            Notes?.SelectPage(NotebookPage.Transcript);
+#endif
             ShowsDocuments = true;
         }
         finally { Busy = false; }
@@ -518,7 +563,12 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private async Task OpenTranscriptAsync()
     {
         if (ShowsDocuments && await Documents.ConfirmLeaveAsync())
+        {
             ShowsDocuments = false;
+#if WINDOWS
+            SessionUpdated?.Invoke();
+#endif
+        }
     }
 
     [RelayCommand]
@@ -688,6 +738,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             recordings.RemoveTemporaryAudio(_session.Folder);
             LoadAudioFiles();
             Status = "Audio verwijderd.";
+#if WINDOWS
+            if (!HasTranscript && !HasAudio && Notes is { } notes &&
+                !File.Exists(Path.Combine(_session.Folder, "transcript.json")))
+            {
+                notes.DetachRecording();
+                OpenNote(notes.Snapshot.AsRecording(notes.Folder), notes);
+            }
+            SessionUpdated?.Invoke();
+#endif
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Status = "Audio kon niet volledig worden verwijderd."; }
@@ -698,15 +757,35 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_session is null || Busy || Documents.Busy)
             return false;
         var page = Application.Current!.Windows.First().Page!;
-        if (!await page.DisplayAlertAsync("Sessie verwijderen?",
-                "De lokale audio, het transcript en de concepten worden verwijderd. Geëxporteerde bestanden buiten de sessiemap blijven staan.",
-                "Verwijderen", "Annuleren"))
+        var title = "Sessie verwijderen?";
+        var message = "De lokale audio, het transcript en de concepten worden verwijderd. Geëxporteerde bestanden buiten de sessiemap blijven staan.";
+#if WINDOWS
+        if (_session.IsNote)
+        {
+            title = "Notitie verwijderen?";
+            message = "De notitie wordt definitief verwijderd.";
+        }
+        else
+            message = "De lokale audio, het transcript, je notities en de concepten worden verwijderd. Geëxporteerde bestanden buiten de sessiemap blijven staan.";
+#endif
+        if (!await page.DisplayAlertAsync(title, message, "Verwijderen", "Annuleren"))
             return false;
         ClosePlayback();
+#if WINDOWS
+        // Drain a pending autosave before removing the folder, even when the
+        // last write failed. The user has explicitly confirmed deletion.
+        await FlushNotesAsync();
+        if (_session.IsNote && !Directory.Exists(_session.Folder))
+            return true;
+#endif
         try { recordings.DeleteSession(_session.Folder); return true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Status = "De sessie kon niet volledig worden verwijderd.";
+#if WINDOWS
+            if (Notes?.ShowsNotes == true)
+                await page.DisplayAlertAsync("Verwijderen mislukt", "Controleer de sessiemap en probeer opnieuw.", "Sluiten");
+#endif
             return false;
         }
     }

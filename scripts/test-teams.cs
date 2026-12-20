@@ -118,6 +118,20 @@ WindowsAudioDevices.Pending = null;
 teams.Start();
 notify!(TeamsState.InCall);
 Check(capture.Starts == 7 && capture.IsTeamsRecording, "SetupResumesMonitoring");
+notify(TeamsState.Idle);
+capture.Busy = true;
+notify(TeamsState.InCall);
+Check(capture.Starts == 7 && !capture.HasOpenRecording, "DictationBlocksTeamsStart");
+capture.Busy = false;
+WindowsAudioDevices.Pending = new();
+notify(TeamsState.InCall);
+capture.Busy = true;
+WindowsAudioDevices.Pending.SetResult(["mic", "out"]);
+Check(capture.Starts == 7 && !capture.HasOpenRecording, "DictationStartedDuringTeamsDiscovery");
+WindowsAudioDevices.Pending = null;
+capture.Busy = false;
+notify(TeamsState.InCall);
+Check(capture.Starts == 8 && capture.IsTeamsRecording, "TeamsStartsAfterDictationReleasesMicrophone");
 teams.Stop();
 Console.WriteLine("Alle controles van de Teams-opname zijn geslaagd.");
 
@@ -139,7 +153,7 @@ internal sealed class RecordingCaptureViewModel
 {
     public int Starts, Stops;
     public bool HasOpenRecording, IsTeamsRecording;
-    public bool Busy => false;
+    public bool Busy { get; set; }
     public string? Message => null;
     public RecordingCaptureViewModel Model => this;
     public bool IsReady = true;

@@ -68,8 +68,7 @@ public partial class WorkspaceViewModel(
             applied ? WorkspaceSection.Recording : WorkspaceSection.Sessions;
         if (Models.HasProfile)
             Teams.Start();
-        if (ShowsSessions)
-            await ReloadSessionsAsync();
+        await ReloadSessionsAsync();
     }
 
     partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
@@ -84,10 +83,13 @@ public partial class WorkspaceViewModel(
         OnPropertyChanged(nameof(ShowsAccounts));
         OnPropertyChanged(nameof(ShowsWizard));
         OnPropertyChanged(nameof(ShowsNavigation));
+        SelectNotes();
     }
 
     [RelayCommand]
-    private async Task OpenChatAsync(SavedSessionRow? row)
+    private Task OpenChatAsync(SavedSessionRow? row) => SwitchAsync(() => OpenChatCoreAsync(row));
+
+    private async Task OpenChatCoreAsync(SavedSessionRow? row)
     {
         if (!Models.ChatEnabled || ShowsWizard)
             return;
@@ -159,16 +161,21 @@ public partial class WorkspaceViewModel(
     }
 
     [RelayCommand]
+#if WINDOWS
+    private Task NavigateAsync(WorkspaceSection section) => SwitchAsync(() => NavigateCoreAsync(section));
+
+    private async Task NavigateCoreAsync(WorkspaceSection section)
+#else
     private async Task NavigateAsync(WorkspaceSection section)
+#endif
     {
 #if WINDOWS
-        if (ShowsWizard)
-            return;
         if (ShowsRecording)
         {
             if (section == WorkspaceSection.Recording && !Capture.ShowsNewRecording)
                 return;
-            await Capture.Setup.StopDeviceWorkAsync();
+            if (!await LeaveRecordingAsync())
+                return;
         }
 #endif
         if (ShowsDetail && section != WorkspaceSection.SessionDetail)
@@ -200,6 +207,10 @@ public partial class WorkspaceViewModel(
     public Task ReloadSessionsAsync()
     {
         var activeFolder = Capture.HasOpenRecording || Capture.Busy ? Capture.Folder : null;
+#if WINDOWS
+        if (Capture.Dictating)
+            activeFolder = null;
+#endif
         return Sessions.ReloadCommand.CanExecute(activeFolder)
             ? Sessions.ReloadCommand.ExecuteAsync(activeFolder)
             : Task.CompletedTask;
@@ -209,14 +220,35 @@ public partial class WorkspaceViewModel(
     private Task OpenSessionAsync(SavedSessionRow? row) =>
         row is null ? Task.CompletedTask : LoadSessionAsync(row.Recording);
 
+#if WINDOWS
+    private Task LoadSessionAsync(LocalRecording session) => SwitchAsync(() => LoadSessionCoreAsync(session));
+
+    private async Task LoadSessionCoreAsync(LocalRecording session)
+#else
     private async Task LoadSessionAsync(LocalRecording session)
+#endif
     {
+#if WINDOWS
+        if (ShowsDetail && Detail.Notes is { } current && current.Folder == session.Folder &&
+            current.IsStandalone == session.IsNote)
+        {
+            ShowMatchingNotes();
+            return;
+        }
+        if ((Capture.IsRecordingOrFinishing && Capture.Folder == session.Folder) || !await CanOpenSessionAsync())
+            return;
+#else
         if (Detail.Busy || Detail.Documents.Busy)
             return;
+#endif
         var origin = Section;
         await Detail.LoadAsync(session);
         if (Section == origin)
             Section = WorkspaceSection.SessionDetail;
+#if WINDOWS
+        SelectNotes();
+        ShowMatchingNotes();
+#endif
     }
 
     [RelayCommand]
@@ -225,11 +257,21 @@ public partial class WorkspaceViewModel(
         if (!Capture.TranscriptSaved || Capture.Busy || Capture.Folder is not { } folder ||
             !File.Exists(Path.Combine(folder, "transcript.json")))
             return;
-        await LoadSessionAsync(new LocalRecording(Capture.SessionTitle!, DateTimeOffset.Now, Capture.Duration, "Transcript", folder));
+        var createdAt = DateTimeOffset.Now;
+#if WINDOWS
+        createdAt = Capture.CreatedAt;
+#endif
+        await LoadSessionAsync(new LocalRecording(Capture.SessionTitle!, createdAt, Capture.Duration, "Transcript", folder));
     }
 
     [RelayCommand]
+#if WINDOWS
+    private Task DeleteSessionAsync() => SwitchAsync(DeleteSessionCoreAsync);
+
+    private async Task DeleteSessionCoreAsync()
+#else
     private async Task DeleteSessionAsync()
+#endif
     {
         if (await Detail.DeleteAsync())
         {

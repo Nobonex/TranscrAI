@@ -1,6 +1,6 @@
 # TranscrAI
 
-App voor Windows 11 en Android voor lokale live transcriptie en het maken van documenten uit een transcript. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
+Met TranscrAI voor Windows 11 en Android kun je gesprekken lokaal transcriberen en van een transcript een document maken. Op Windows kun je tijdens het gesprek meeschrijven, losse notities maken en tekst dicteren. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
 
 ## Git-controle instellen
 
@@ -124,11 +124,21 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Notities en dictatie (Windows)
+
+- Kies **Nieuwe notitie** of druk op `Ctrl+N` om meteen te schrijven. Zonder titel verschijnt de eerste tekstregel in **Sessies**. Een leeg concept blijft buiten de lijst.
+- Kies tijdens een opname **Mijn notities** of, bij voldoende ruimte, **Naast elkaar**. Met **Tijd invoegen** zet je de tijd van de opname bij de cursor. Ook tijdens een pauze kun je doorschrijven.
+- Kies in een losse notitie of na afloop van een opname **Dicteren**. TranscrAI voegt de herkende tekst in bij de cursor en gebruikt daarvoor de gekozen microfoon, taal en het lokale transcriptiemodel. In **Naast elkaar** kun je het transcript blijven lezen. **Dictaat stoppen** verwerkt de laatste woorden en verwijdert de tijdelijke audio.
+- Tijdens een lopende of gepauzeerde opname is de microfoon gereserveerd. Automatische Teams-opname wacht tot het dicteren is afgerond.
+- Notities worden automatisch lokaal opgeslagen. Met `Ctrl+S` bewaar je wijzigingen meteen. In **Sessies** en in de sessiekolom kun je ook zoeken in de tekst van notities en transcripten.
+
+De notities staan in `notities.json` in de sessiemap. Opnieuw transcriberen en audio verwijderen laten ze intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities. Test met `dotnet run --file scripts/test-notes.cs`.
+
 ### Opnemen en teruglezen (Windows)
 
 Bij **Nieuwe opname** staan titel, taal en audiobronnen bij elkaar. Met **Geluid testen** controleer je de niveaus van de gekozen apparaten. De test stopt vanzelf bij het starten van de opname. Onderaan kun je via de modelnaam een ander model kiezen of een ontbrekend model downloaden.
 
-Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters staan naast de tekst of, in een smal venster, erboven. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
+Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters en opnameknoppen staan onder het werkblad. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
 
 Via **Pauzeren → Bronnen kiezen** kun je tijdens een gesprek van apparaat wisselen. Bij een automatische Teams-opname staan hier de bronnen van het gesprek. Je keuzes voor handmatige opnames blijven bewaard. Ook vanuit andere schermen kun je de opname pauzeren of stoppen via de zijbalk.
 

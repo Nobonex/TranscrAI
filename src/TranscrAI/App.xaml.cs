@@ -50,6 +50,7 @@ public partial class App : Application
             page.ViewModel.Chat.Reset();
             page.ViewModel.Updates.OnClosing();
         };
+        window.Deactivated += async (_, _) => await page.ViewModel.FlushNotesAsync();
         window.Stopped += async (_, _) =>
         {
             await page.ViewModel.Capture.Setup.Levels.StopAsync();
@@ -58,6 +59,7 @@ public partial class App : Application
         // AppWindow lets us defer closing until the active WAV headers are finalized.
         window.Created += (_, _) =>
         {
+            _ = Task.Run(() => NoteDictation.RemoveAbandoned(FileSystem.CacheDirectory));
             _ = page.ViewModel.Updates.CheckCommand.ExecuteAsync(null);
             if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native)
                 return;
@@ -68,18 +70,21 @@ public partial class App : Application
             {
                 var capture = page.ViewModel.Capture;
                 var checkEdits = page.ViewModel.ShowsDetail && page.ViewModel.Detail.RequiresLeaveCheck;
+                var checkNotes = capture.Notes?.IsDirty == true || capture.Dictating;
                 var wizard = page.ViewModel.Wizard;
                 var stopSetup = wizard.Busy || wizard.Devices.Levels.IsTesting || capture.Setup.Levels.IsTesting;
-                if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy && !checkEdits && !stopSetup))
+                if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy && !checkEdits && !checkNotes && !stopSetup))
                     return;
 
                 args.Cancel = true;
-                if (confirming || capture.Busy)
+                if (confirming || (capture.Busy && !capture.Dictating))
                     return;
 
                 confirming = true;
                 try
                 {
+                    if (capture.Dictating)
+                        await capture.StopDictationAsync();
                     if (stopSetup)
                     {
                         await wizard.StopAsync();
@@ -94,7 +99,9 @@ public partial class App : Application
                         return;
                     if (activeFolder is not null && capture.HasOpenRecording && capture.Folder == activeFolder)
                         await capture.StopForCloseAsync();
-                    closingConfirmed = !capture.HasOpenRecording && !capture.Busy;
+                    // Final transcription can take a while. Include notes typed
+                    // while waiting for it and keep the editor open on write errors.
+                    closingConfirmed = await page.ViewModel.FlushNotesAsync() && !capture.HasOpenRecording && !capture.Busy;
                     if (closingConfirmed)
                         native.Close();
                 }

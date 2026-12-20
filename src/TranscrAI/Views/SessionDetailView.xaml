@@ -8,27 +8,32 @@
             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
                 <SearchBar x:Name="FindBox" Placeholder="Zoek in transcript" Text="{Binding SearchText}"
                            SearchButtonPressed="FindNext" SemanticProperties.Description="Zoek tekst of spreker" />
-                <Button Grid.Column="1" Text="Volgende" Style="{StaticResource SecondaryButton}"
+                <Button Grid.Column="1" x:Name="NextButton" Text="Volgende" Style="{StaticResource SecondaryButton}"
                         IsVisible="{Binding HasSearchText}" Clicked="FindNext"
-                         SemanticProperties.Description="Volgende gevonden passage" />
-                <Button Grid.Column="2" Text="Woord toevoegen" Style="{StaticResource MenuButton}" Clicked="AddWord"
+                        ToolTipProperties.Text="Volgende gevonden passage" SemanticProperties.Description="Volgende gevonden passage" />
+                <Button Grid.Column="2" x:Name="WordButton" Text="Woord toevoegen" Style="{StaticResource MenuButton}" Clicked="AddWord"
                         IsVisible="{OnPlatform WinUI=True, Default=False}" IsEnabled="{Binding CanEdit}"
-                        ToolTipProperties.Text="Selectie toevoegen aan het woordenboek" />
-                <Button Grid.Column="3" IsVisible="{OnPlatform WinUI=True, Default=False}" Text="{Binding GrammarAction}"
+                        SemanticProperties.Description="Woord toevoegen" ToolTipProperties.Text="Selectie toevoegen aan het woordenboek" />
+                <Button Grid.Column="3" x:Name="GrammarButton" IsVisible="{OnPlatform WinUI=True, Default=False}" Text="{Binding GrammarAction}"
                         Command="{Binding ToggleGrammarCommand}" Style="{StaticResource MenuButton}"
                         ToolTipProperties.Text="Grammatica corrigeren met het lokale taalmodel" />
             </Grid>
-            <CollectionView x:Name="TranscriptPassages" Grid.Row="1" ItemsSource="{Binding Passages}">
+            <!-- A note can be open before WinUI has ever displayed the transcript.
+                 Do not ask MAUI to scroll the hidden ItemsRepeater on each addition. -->
+            <CollectionView x:Name="TranscriptPassages" Grid.Row="1" ItemsSource="{Binding Passages}"
+                            ItemsUpdatingScrollMode="{OnPlatform WinUI=KeepScrollOffset, Default=KeepItemsInView}">
                 <CollectionView.Header>
                     <VerticalStackLayout Spacing="8" Margin="0,0,0,12">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="Transcript" Style="{StaticResource Heading}" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Text="Verwijderen" Style="{StaticResource MenuButton}"
-                                    SemanticProperties.Description="Sessie verwijderen"
-                                    Command="{Binding DeleteSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
-                        </Grid>
-                        <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
-                               SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{OnPlatform WinUI=False, Default=True}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Transcript" Style="{StaticResource Heading}" VerticalOptions="Center" />
+                                <Button Grid.Column="1" Text="Verwijderen" Style="{StaticResource MenuButton}"
+                                        SemanticProperties.Description="Sessie verwijderen"
+                                        Command="{Binding DeleteSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
+                            </Grid>
+                            <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
+                                   SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
+                        </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}"
                                    FontSize="14" VerticalOptions="Center" />
@@ -45,7 +50,7 @@
                                         IsVisible="{Binding ExportAudioCommand.IsRunning}" />
                             </Grid>
                         </Grid>
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasAudio}">
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding HasAudio}" IsEnabled="{Binding CanUseAudio}">
                             <Grid ColumnDefinitions="{OnPlatform Android='*,*', Default='*,Auto,Auto'}"
                                   RowDefinitions="{OnPlatform Android='Auto,Auto', Default='Auto'}" ColumnSpacing="8">
                                 <Picker ItemsSource="{Binding AudioFiles}" SelectedItem="{Binding AudioFile}"
@@ -59,6 +64,7 @@
                             <Slider Minimum="0" Maximum="{Binding PlaybackMaximum}" Value="{Binding PlaybackPosition}"
                                     SemanticProperties.Description="Afspeelpositie" />
                             <Picker Title="Taal en model voor opnieuw transcriberen" ItemsSource="{Binding Languages}" SelectedIndex="{Binding RecoveryLanguageIndex}"
+                                    TitleColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}"
                                     IsVisible="{Binding ShowsRecoveryLanguage}" SemanticProperties.Description="Taal en model voor opnieuw transcriberen" />
                             <FlexLayout Wrap="Wrap">
                                 <Button Text="Opnieuw transcriberen" Command="{Binding RecoverCommand}" Margin="0,0,8,4" />
@@ -86,8 +92,9 @@
                                         IsEnabled="{Binding CanEdit, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}"
                                         ToolTipProperties.Text="{Binding OriginalText}" />
                             </Grid>
-                            <Editor Text="{Binding Text}" Focused="PassageFocused"
-                                    IsReadOnly="{Binding Busy, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}" MinimumHeightRequest="72" AutoSize="TextChanges"
+                            <Editor Text="{Binding Text}" Focused="PassageFocused" HandlerChanged="StylePassage"
+                                    IsReadOnly="{Binding TranscriptReadOnly, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}"
+                                    MinimumHeightRequest="{OnPlatform WinUI=36, Default=72}" AutoSize="TextChanges"
                                     FontFamily="Caladea" FontSize="20" />
                             <Border Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasSuggestion}"
                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}"
