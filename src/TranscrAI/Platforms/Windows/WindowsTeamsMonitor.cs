@@ -1,94 +1,107 @@
-using System.Net.WebSockets;
-using System.Text.Json;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Interop.UIAutomationClient;
+using static Interop.UIAutomationClient.UIA_PropertyIds;
 
 namespace TranscrAI.Services;
 
-internal enum TeamsState { Unavailable, Connected, Idle, InCall }
+internal enum TeamsState { NotRunning, Unavailable, Idle, InCall }
 
 internal static class WindowsTeamsMonitor
 {
-    // Teams desktop's local third-party device API. Read notifications only.
-    private static readonly Uri Endpoint = new("ws://127.0.0.1:8124/?token=&protocol-version=2.0.0" +
-        "&manufacturer=Nobonex&device=TranscrAI&app=TranscrAI&app-version=1.0.0");
-
+    // The local Teams meeting-control socket was retired in June 2026 (MC1266901).
+    // Look only for the in-call Leave control. The microphone exists in pre-join too.
     public static async Task WatchAsync(Action<TeamsState> report, CancellationToken token)
     {
-        using var http = new HttpMessageInvoker(new SocketsHttpHandler
-        {
-            UseProxy = false,
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(5)
-        });
-        var buffer = new byte[16 * 1024];
+        var detector = new CallDetector();
         while (!token.IsCancellationRequested)
         {
+            // UI Automation must run off the UI thread, including when minimized.
+            var probe = Task.Run(Probe, token);
             try
             {
-                using var socket = new ClientWebSocket();
-                socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(5);
-                socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(5);
-                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
-                {
-                    timeout.CancelAfter(TimeSpan.FromSeconds(5));
-                    await socket.ConnectAsync(Endpoint, http, timeout.Token);
-                }
-
-                report(TeamsState.Connected);
-                await ReadUpdatesAsync(socket, buffer, report, token);
+                var sample = await probe.WaitAsync(TimeSpan.FromSeconds(5), token);
+                token.ThrowIfCancellationRequested();
+                if (detector.Observe(sample) is { } state)
+                    report(state);
             }
-            catch (Exception ex) when (ex is WebSocketException or HttpRequestException or
-                OperationCanceledException or IOException or JsonException or InvalidOperationException)
+            catch (TimeoutException)
             {
-                // Teams can close, restart or disable the API during a call.
+                // Never keep recording indefinitely, or accumulate blocked UIA workers.
+                detector = new CallDetector();
+                report(TeamsState.Unavailable);
+                await probe.WaitAsync(token);
             }
-
-            report(TeamsState.Unavailable);
-            await Task.Delay(TimeSpan.FromSeconds(5), token);
+            await Task.Delay(TimeSpan.FromMilliseconds(1500), token);
         }
     }
 
-    internal static async Task ReadUpdatesAsync(WebSocket socket, byte[] buffer,
-        Action<TeamsState> report, CancellationToken token)
+    internal sealed class CallDetector
     {
-        var used = 0;
-        while (!token.IsCancellationRequested)
+        private bool _inCall;
+        private int _misses;
+
+        internal TeamsState? Observe(TeamsState sample)
         {
-            var result = await socket.ReceiveAsync(buffer.AsMemory(used), token);
-            if (result.MessageType != WebSocketMessageType.Text)
-                return;
-            used += result.Count;
-            if (result.EndOfMessage)
-            {
-                if (ReadCallState(buffer.AsMemory(0, used)) is { } inCall)
-                    report(inCall ? TeamsState.InCall : TeamsState.Idle);
-                used = 0;
-            }
-            else if (used == buffer.Length)
-                return;
+            // A toolbar can briefly disappear while switching layouts or sharing.
+            if (_inCall && sample is TeamsState.Idle or TeamsState.Unavailable && ++_misses < 3)
+                return null;
+            _misses = 0;
+            _inCall = sample == TeamsState.InCall;
+            return sample;
         }
     }
 
-    internal static bool? ReadCallState(ReadOnlyMemory<byte> message)
+    private static TeamsState Probe()
     {
-        using var document = JsonDocument.Parse(message);
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("meetingUpdate", out var update) ||
-            update.ValueKind != JsonValueKind.Object)
-            return null;
+        try
+        {
+            var processes = Process.GetProcessesByName("ms-teams");
+            try
+            {
+                if (processes.Length == 0)
+                    return TeamsState.NotRunning;
+                return ProbeWindows(processes.Select(process => process.Id));
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or
+            UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidCastException)
+        {
+            return TeamsState.Unavailable;
+        }
+    }
 
-        if (update.TryGetProperty("meetingState", out var state) && state.ValueKind == JsonValueKind.Object &&
-            state.TryGetProperty("isInMeeting", out var active) && active.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            return active.GetBoolean();
-
-        // Before pairing Teams exposes permissions instead of meetingState. Pairing is
-        // offered during a call. Never request control of the meeting or a pairing token.
-        if (update.TryGetProperty("meetingPermissions", out var permissions) &&
-            permissions.ValueKind == JsonValueKind.Object && permissions.TryGetProperty("canPair", out var pair) &&
-            pair.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            return pair.GetBoolean() && (!permissions.TryGetProperty("canLeave", out var leave) ||
-                leave.ValueKind == JsonValueKind.True);
-
-        return null;
+    internal static TeamsState ProbeWindows(IEnumerable<int> processIds)
+    {
+        IUIAutomation automation = new CUIAutomation8();
+        var root = automation.GetRootElement();
+        var leave = automation.CreateAndCondition(
+            automation.CreatePropertyCondition(UIA_ControlTypePropertyId, UIA_ControlTypeIds.UIA_ButtonControlTypeId),
+            automation.CreateOrCondition(
+                automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, "hangup-button"),
+                automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, "hangup-main-btn")));
+        var result = TeamsState.Idle;
+        foreach (var id in processIds)
+        {
+            // The meeting is often a second window. Its WebView descendants can
+            // belong to another process; restrict by PID at the desktop level only.
+            var windows = root.FindAll(TreeScope.TreeScope_Children,
+                automation.CreatePropertyCondition(UIA_ProcessIdPropertyId, id));
+            for (var i = 0; i < windows.Length; i++)
+            {
+                try
+                {
+                    if (windows.GetElement(i).FindFirst(TreeScope.TreeScope_Descendants, leave) is { CurrentIsEnabled: 1 })
+                        return TeamsState.InCall;
+                }
+                catch (COMException) { result = TeamsState.Unavailable; }
+            }
+        }
+        return result;
     }
 }

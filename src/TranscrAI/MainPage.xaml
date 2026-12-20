@@ -310,7 +310,7 @@
                         <Label Style="{StaticResource MutedLabel}"
                                Text="TranscrAI gebruikt de standaardapparaten voor communicatie van Windows. Je microfoon blijft opgenomen als je in Teams gedempt bent. Ook andere apps op dezelfde audio-uitgang zijn hoorbaar. De audio is tijdelijk." />
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding Teams.Enabled}">
-                            <Label Text="Zet in Teams onder Instellingen → Privacy → API beheren de API voor apparaten van derden aan."
+                            <Label Text="TranscrAI herkent de ophangknop in je Teams-venster. Controleer bij deelname of de opname loopt."
                                    Style="{StaticResource MutedLabel}" />
                             <Label Text="{Binding Teams.Status}" />
                         </VerticalStackLayout>

@@ -67,7 +67,7 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
             return;
         }
 
-        Status = "Verbinden met Teams…";
+        Status = "Teams-vensters controleren…";
         _monitor = new CancellationTokenSource();
         _ = MonitorAsync(_monitor);
     }
@@ -99,28 +99,36 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
     // finalized, but serialize changes to the shared recording controls.
     private void HandleState(TeamsState state)
     {
-        if (state == TeamsState.Connected)
-        {
-            Status = "Verbonden met Teams. Wachten op gespreksstatus…";
-            return;
-        }
-
         if (state == TeamsState.InCall)
         {
-            Status = "Teams-gesprek gedetecteerd.";
+            Status = _capture.IsTeamsRecording ? "Teams-opname actief." : "Teams-gesprek gedetecteerd.";
             if (_handled || !Enabled || !_ready)
                 return;
+            if (!_capture.Model.IsReady)
+            {
+                Error = "Teams wacht op een werkend transcriptiemodel. Controleer Instellingen.";
+                return;
+            }
+            if (_capture.Busy && !_capture.HasOpenRecording)
+                return;
+            Error = null;
             _handled = true;
             _transition = ApplyAsync(_transition, ++_generation, start: true);
             return;
         }
 
-        Status = state == TeamsState.Idle ? "Teams is verbonden. Klaar voor een gesprek."
-            : "Geen verbinding. Controleer of Teams en de lokale API aanstaan. TranscrAI probeert het opnieuw.";
+        Status = state switch
+        {
+            TeamsState.Idle => "Teams geopend. Wachten op deelname.",
+            TeamsState.NotRunning => "Wachten op de Teams-desktopapp.",
+            _ => "Teams-venster niet toegankelijk. Controleer de opname of start handmatig."
+        };
         Error = null;
-        // A manual stop must survive duplicate notifications and reconnects.
-        if (state == TeamsState.Idle)
+        // A manual stop must survive duplicate notifications and transient failures.
+        if (state != TeamsState.Unavailable || _capture.IsTeamsRecording)
             _handled = false;
+        if (_transition.IsCompleted && !_capture.IsTeamsRecording)
+            return;
         _transition = ApplyAsync(_transition, ++_generation, start: false);
     }
 
@@ -154,12 +162,6 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
     {
         if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
             return;
-        if (!_capture.Model.IsReady)
-        {
-            Error = "Teams-opname overgeslagen. Controleer het transcriptiemodel.";
-            return;
-        }
-
         var sources = await WindowsAudioDevices.CallSourcesAsync();
         if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
             return;

@@ -1,11 +1,10 @@
 #!/usr/bin/env dotnet
 #:property PublishAot=false
 #:package CommunityToolkit.Mvvm@8.4.2
+#:package Interop.UIAutomationClient@10.19041.0
 #:include ../src/TranscrAI/Platforms/Windows/WindowsTeamsMonitor.cs
 #:include ../src/TranscrAI/Platforms/Windows/TeamsRecordingViewModel.cs
 
-using System.Net.WebSockets;
-using System.Text;
 using TranscrAI.Services;
 using TranscrAI.ViewModels;
 
@@ -15,28 +14,22 @@ static void Check(bool success, string scenario)
         throw new InvalidOperationException(scenario);
 }
 
-static bool? Parse(string json) => WindowsTeamsMonitor.ReadCallState(Encoding.UTF8.GetBytes(json));
-Check(Parse("""{"meetingUpdate":{"meetingState":{"isInMeeting":true,"isMuted":true}}}""") == true, "Muted call");
-Check(Parse("""{"meetingUpdate":{"meetingState":{"isInMeeting":false},"meetingPermissions":{"canPair":true}}}""") == false, "Explicit state wins");
-Check(Parse("""{"meetingUpdate":{"meetingPermissions":{"canPair":true,"canLeave":true}}}""") == true, "Unpaired call");
-Check(Parse("""{"meetingUpdate":{"meetingPermissions":{"canPair":false}}}""") == false, "Leave call");
-Check(Parse("""{"meetingUpdate":{"meetingState":{"isVideoOn":true}}}""") is null, "Camera alone is not a call");
-Check(Parse("""{"meetingUpdate":{"meetingState":{"isInMeeting":"true"}}}""") is null, "Invalid type");
-Check(Parse("""{"response":"Success"}""") is null, "Ignore unrelated responses");
-
-// Fragmented server message followed by a close frame, without opening a network port.
-using var wire = new MemoryStream();
-var payload = """{"meetingUpdate":{"meetingState":{"isInMeeting":true}}}"""u8.ToArray();
-wire.Write([1, 10]);
-wire.Write(payload, 0, 10);
-wire.Write([128, (byte)(payload.Length - 10)]);
-wire.Write(payload, 10, payload.Length - 10);
-wire.Write([136, 0]);
-wire.Position = 0;
-using var socket = WebSocket.CreateFromStream(wire, false, null, Timeout.InfiniteTimeSpan);
-var states = new List<TeamsState>();
-await WindowsTeamsMonitor.ReadUpdatesAsync(socket, new byte[1024], states.Add, default);
-Check(states.SequenceEqual([TeamsState.InCall]), "Fragmented Teams update");
+if (args is [var pid, var expected])
+{
+    var status = await Task.Run(() => WindowsTeamsMonitor.ProbeWindows([int.Parse(pid)]));
+    Check(status.ToString() == expected, "Windows call toolbar match");
+    Console.WriteLine($"Windows call toolbar match: {status}");
+}
+var detector = new WindowsTeamsMonitor.CallDetector();
+Check(detector.Observe(TeamsState.Idle) == TeamsState.Idle, "No call in lobby");
+Check(detector.Observe(TeamsState.InCall) == TeamsState.InCall, "Detect participation");
+Check(detector.Observe(TeamsState.Idle) == null && detector.Observe(TeamsState.Unavailable) == null,
+    "Keep call through toolbar redraw");
+Check(detector.Observe(TeamsState.InCall) == TeamsState.InCall &&
+    detector.Observe(TeamsState.Idle) == null && detector.Observe(TeamsState.Idle) == null &&
+    detector.Observe(TeamsState.Idle) == TeamsState.Idle, "Stop after three consecutive misses");
+detector.Observe(TeamsState.InCall);
+Check(detector.Observe(TeamsState.NotRunning) == TeamsState.NotRunning, "Stop on Teams exit");
 
 var preferences = new IPreferences();
 var capture = new RecordingCaptureViewModel();
@@ -51,7 +44,7 @@ teams.Start();
 Check(!teams.Enabled && notify is null, "No monitoring without opt-in");
 teams.Enabled = true;
 Check(new TeamsRecordingViewModel(capture, preferences, Watch).Enabled, "Remember opt-in");
-notify!(TeamsState.Connected);
+notify!(TeamsState.Idle);
 Check(capture.Starts == 0, "Opening Teams does not start recording");
 notify(TeamsState.InCall);
 notify(TeamsState.InCall);
@@ -77,8 +70,8 @@ capture.Model.IsReady = false;
 notify(TeamsState.InCall);
 Check(capture.Starts == 3 && teams.Error is not null, "Missing model");
 capture.Model.IsReady = true;
-notify(TeamsState.Idle);
 notify(TeamsState.InCall);
+Check(capture.Starts == 4 && teams.Error is null, "Start when model becomes ready");
 teams.Enabled = false;
 notify(TeamsState.InCall);
 Check(capture.Starts == 4 && capture.Stops == 4 && !preferences.Saved, "Disable during a call");
@@ -86,7 +79,7 @@ teams.Enabled = true;
 WindowsAudioDevices.Pending = new();
 notify!(TeamsState.InCall);
 notify(TeamsState.Idle);
-WindowsAudioDevices.Pending.SetResult([]);
+WindowsAudioDevices.Pending.SetResult(["mic", "out"]);
 Check(capture.Starts == 4, "Call ended during device discovery");
 teams.Stop();
 Console.WriteLine("Alle controles van de Teams-opname zijn geslaagd.");
