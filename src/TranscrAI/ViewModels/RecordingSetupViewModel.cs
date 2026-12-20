@@ -13,11 +13,36 @@ public partial class RecordingSetupViewModel : ObservableObject
     private bool _requestedMicrophoneAccess;
 #endif
 
+#if WINDOWS
+    public RecordingSetupViewModel(IAudioDevices audioDevices, IAudioCapture capture, IPreferences preferences)
+#else
     public RecordingSetupViewModel(IAudioDevices audioDevices)
+#endif
     {
         _audioDevices = audioDevices;
         Title = "";
+#if WINDOWS
+        Levels = new(capture);
+        _preferences = preferences;
+        ReadDefaults();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(UseMicrophone) or nameof(UseSystemAudio) or nameof(Microphone) or nameof(Output))
+            {
+                Levels.Clear();
+                ToggleTestCommand.NotifyCanExecuteChanged();
+            }
+        };
+        RefreshDevicesCommand.PropertyChanged += DeviceLookupChanged;
+        UseCallDevicesCommand.PropertyChanged += DeviceLookupChanged;
+        Levels.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AudioLevelTest.IsTesting))
+                OnPropertyChanged(nameof(CanChooseDevices));
+        };
+#else
         UseMicrophone = true;
+#endif
         Microphones = [];
         Outputs = [];
         ShowsRecordingDetails = true;
@@ -69,6 +94,16 @@ public partial class RecordingSetupViewModel : ObservableObject
             ? "Kies een apparaat voor elke ingeschakelde bron."
             : null);
     public bool HasDeviceStatus => DeviceStatus is not null;
+
+    internal RecordingSource[] Sources()
+    {
+        var sources = new List<RecordingSource>(2);
+        if (UseMicrophone && Microphone is { } microphone)
+            sources.Add(new RecordingSource(microphone, false));
+        if (UseSystemAudio && Output is { } output)
+            sources.Add(new RecordingSource(output, true));
+        return sources.ToArray();
+    }
 
 #if ANDROID
     [ObservableProperty]
@@ -136,6 +171,14 @@ public partial class RecordingSetupViewModel : ObservableObject
     {
         var microphoneId = Microphone?.Id;
         var outputId = Output?.Id;
+#if WINDOWS
+        if (!_hasLoadedDevices)
+        {
+            microphoneId ??= _preferences.Get<string?>("audio.microphone", null);
+            outputId ??= _preferences.Get<string?>("audio.output", null);
+        }
+        Levels.Clear();
+#endif
         DeviceMessage = "Audiobronnen zoeken…";
         try
         {
@@ -148,10 +191,10 @@ public partial class RecordingSetupViewModel : ObservableObject
             Output = SelectEndpoint(outputs, outputId, devices.Outputs.DefaultId, !_hasLoadedDevices);
             _hasLoadedDevices = true;
             DeviceMessage = microphones.Length == 0 && outputs.Length == 0
-                ? "Geen actieve audiobronnen gevonden."
+                ? "Geen actieve audiobronnen. Sluit een apparaat aan en vernieuw de bronnen."
                 : null;
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException)
         {
             DeviceMessage = "De audiobronnen konden niet worden opgehaald. Probeer opnieuw.";
         }

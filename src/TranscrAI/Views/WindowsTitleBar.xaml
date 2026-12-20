@@ -29,6 +29,7 @@
                 <Label Text="Sessies" IsVisible="{Binding ShowsSessions}" />
                 <Label Text="{Binding Capture.RecordingLabel}" IsVisible="{Binding ShowsRecording}" />
                 <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
+                <Label Text="TranscrAI instellen" IsVisible="{Binding ShowsWizard}" />
                 <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
                 <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
                 <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
@@ -46,6 +47,9 @@
                             Command="{Binding OpenChatCommand}" VerticalOptions="Center">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding Detail.ShowsDocuments}" Value="True">
+                                <Setter Property="IsVisible" Value="False" />
+                            </DataTrigger>
+                            <DataTrigger TargetType="Button" Binding="{Binding Models.ChatEnabled}" Value="False">
                                 <Setter Property="IsVisible" Value="False" />
                             </DataTrigger>
                         </Button.Triggers>

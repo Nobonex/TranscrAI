@@ -11,6 +11,7 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         ViewModel = viewModel;
+        viewModel.InitializeWizard();
         BindingContext = viewModel;
         WorkspaceTitleBar = new Views.WindowsTitleBar(MenuColumn) { BindingContext = viewModel };
         // WinUI's ItemsRepeater cannot receive collection changes before its
@@ -47,11 +48,12 @@ public partial class MainPage : ContentPage
         await ViewModel.Dictionary.LoadAsync();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
-        await ViewModel.Capture.Model.CheckAsync();
-        if (Window is not null)
-            ViewModel.Teams.Start();
         if (!ViewModel.Models.HasProfile)
             await ViewModel.InitializeModelsAsync();
+        else
+            await ViewModel.Capture.Model.CheckAsync();
+        if (Window is not null && !ViewModel.ShowsWizard)
+            ViewModel.Teams.Start();
     }
 
     protected override void OnSizeAllocated(double width, double height)

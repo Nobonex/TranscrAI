@@ -18,7 +18,7 @@ public sealed class LocalSpeechModel(HttpClient http)
     }
 
     public async Task InstallAsync(SpeechModelOption option, IProgress<string> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IProgress<long>? transferred = null)
     {
         var staging = Path.Combine(Folder, Guid.NewGuid().ToString("N") + ".download");
         await _installation.WaitAsync(cancellationToken);
@@ -28,15 +28,8 @@ public sealed class LocalSpeechModel(HttpClient http)
             if (await AreFilesValidAsync(option, destination, cancellationToken))
                 return;
 
-            // The Android model directory is private to the app and needs no runtime permission.
+            RequireSpace(option.DownloadBytes);
             Directory.CreateDirectory(staging);
-#if ANDROID
-            using (var storage = new Android.OS.StatFs(staging))
-            {
-                if (storage.AvailableBytes < option.DownloadBytes)
-                    throw new InsufficientModelStorageException();
-            }
-#endif
             long downloaded = 0, lastReported = -1;
             var buffer = new byte[128 * 1024];
             foreach (var file in option.Files)
@@ -56,7 +49,8 @@ public sealed class LocalSpeechModel(HttpClient http)
                     var megabytes = downloaded / 1_000_000;
                     if (megabytes != lastReported)
                     {
-                        progress.Report($"Downloaden: {megabytes:N0} van {option.DownloadSize}");
+                        transferred?.Report(downloaded);
+                        progress.Report($"Downloaden: {SpeechModelOption.FormatSize(downloaded)} van {option.DownloadSize}");
                         lastReported = megabytes;
                     }
                 }
@@ -88,19 +82,36 @@ public sealed class LocalSpeechModel(HttpClient http)
         }
     }
 
+    internal void RequireSpace(long bytes)
+    {
+        if (bytes <= 0)
+            return;
+#if ANDROID
+        using var storage = new Android.OS.StatFs(FileSystem.AppDataDirectory);
+        var available = storage.AvailableBytes;
+#else
+        var available = new DriveInfo(Path.GetPathRoot(Folder)!).AvailableFreeSpace;
+#endif
+        if (available < bytes)
+            throw new InsufficientModelStorageException();
+    }
+
+    internal static async Task<bool> FileIsValidAsync(string path, SpeechModelFile file, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!File.Exists(path) || new FileInfo(path).Length != file.Bytes)
+            return false;
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream, token)) == file.Sha256;
+    }
+
     private static async Task<bool> AreFilesValidAsync(SpeechModelOption option, string folder,
         CancellationToken cancellationToken)
     {
         foreach (var file in option.Files)
-        {
-            var path = Path.Combine(folder, file.Name);
-            if (!File.Exists(path) || new FileInfo(path).Length != file.Bytes)
+            if (!await FileIsValidAsync(Path.Combine(folder, file.Name), file, cancellationToken))
                 return false;
-            await using var stream = File.OpenRead(path);
-            var hash = await SHA256.HashDataAsync(stream, cancellationToken);
-            if (Convert.ToHexString(hash) != file.Sha256)
-                return false;
-        }
         return true;
     }
 }

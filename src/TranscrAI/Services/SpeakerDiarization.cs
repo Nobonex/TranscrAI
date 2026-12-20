@@ -21,7 +21,7 @@ internal static class SpeakerDiarization
         new SpeechModelFile("wespeaker_en_voxceleb_resnet34_LM.onnx", 26_530_589,
             "CE2C5DB3FB2C438F1D58DE35577C951BC27EA0D41EF74968DE4A480A1A59E39B"));
 
-    internal static IReadOnlyList<SpeechModelOption> Models { get; } = [Segmentation, Embedding];
+    internal static IReadOnlyList<SpeechModelOption> Models { get; } = Array.AsReadOnly(new[] { Segmentation, Embedding });
 
     // Times are relative to the beginning of this file. Speaker numbers are local
     // to the track. Never assume that a cluster ID means the same in another batch.

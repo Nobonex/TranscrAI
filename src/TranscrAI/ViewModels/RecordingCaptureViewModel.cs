@@ -161,7 +161,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
                 return null;
             if (Busy)
                 return "Opname voorbereiden…";
+#if WINDOWS
+            if (Setup.Discovering)
+#else
             if (Setup.RefreshDevicesCommand.IsRunning)
+#endif
                 return "Audiobronnen zoeken…";
             if (!Setup.UseMicrophone && !Setup.UseSystemAudio)
                 return "Schakel minstens één audiobron in.";
@@ -184,16 +188,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private bool CanStart() => ShowsSetup && !HasStartHint;
 
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private Task StartAsync()
-    {
-        var sources = new List<RecordingSource>(2);
-        if (Setup.UseMicrophone && Setup.Microphone is { } microphone)
-            sources.Add(new RecordingSource(microphone, false));
-        if (Setup.UseSystemAudio && Setup.Output is { } output)
-            sources.Add(new RecordingSource(output, true));
-
-        return StartRecordingAsync(sources.ToArray(), null);
-    }
+    private Task StartAsync() => StartRecordingAsync(Setup.Sources(), null);
 
 #if WINDOWS
     public ModelsViewModel Models { get; }
@@ -333,6 +328,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
         Message = null;
         try
         {
+#if WINDOWS
+            await Setup.Levels.StopAsync();
+            Setup.Levels.Clear();
+#endif
             if (Phase == RecordingPhase.Ready && Folder is { } folder)
             {
                 // Preserve the model choice even if the app stops before capture can checkpoint its first tracks.
@@ -422,6 +421,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
         MicrophoneLevel = OutputLevel = 0;
         try
         {
+#if WINDOWS
+            if (IsSelectingSources)
+                await Setup.StopDeviceWorkAsync();
+#endif
             if (_interval is { } interval)
             {
                 var result = await FinishIntervalAsync(interval, stop: true);

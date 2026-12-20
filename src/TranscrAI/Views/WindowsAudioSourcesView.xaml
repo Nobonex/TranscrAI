@@ -1,0 +1,47 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.WindowsAudioSourcesView" x:DataType="vm:RecordingSetupViewModel">
+    <ContentView.Resources>
+        <x:String x:Key="SystemAudioHint">Alle apps op deze uitgang worden opgenomen.</x:String>
+        <Style TargetType="ProgressBar">
+            <Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+    </ContentView.Resources>
+    <VerticalStackLayout Spacing="12">
+        <Grid ColumnDefinitions="Auto,Auto,*,38" ColumnSpacing="10">
+            <Button Text="Online gesprek" Command="{Binding UseCallDevicesCommand}" IsEnabled="{Binding CanChooseDevices}"
+                    ToolTipProperties.Text="Kies de Windows-communicatieapparaten voor beide bronnen" />
+            <Button Grid.Column="1" Text="{Binding Levels.ActionLabel}" Command="{Binding ToggleTestCommand}"
+                    ToolTipProperties.Text="Meet de niveaus 10 seconden zonder audio op te slaan" />
+            <Button Grid.Column="3" Text="&#xE72C;" FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0"
+                    Style="{StaticResource MenuButton}" Command="{Binding RefreshDevicesCommand}" IsEnabled="{Binding CanChooseDevices}"
+                    SemanticProperties.Description="Audiobronnen vernieuwen" ToolTipProperties.Text="Audiobronnen vernieuwen" />
+        </Grid>
+        <Grid ColumnDefinitions="32,112,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8"
+              IsEnabled="{Binding CanChooseDevices}">
+            <CheckBox IsChecked="{Binding UseMicrophone}" SemanticProperties.Description="Microfoon gebruiken" />
+            <Label Grid.Column="1" Text="Microfoon" VerticalOptions="Center" FontFamily="OpenSansSemibold" />
+            <Picker Grid.Column="2" ItemsSource="{Binding Microphones}" SelectedItem="{Binding Microphone}"
+                    IsEnabled="{Binding UseMicrophone}"
+                    SemanticProperties.Description="Invoerapparaat" ToolTipProperties.Text="{Binding Microphone.Name}" />
+            <Grid Grid.Row="1" Grid.Column="2" IsVisible="{Binding UseMicrophone}">
+                <ProgressBar Progress="{Binding Levels.Microphone}" IsVisible="{Binding Levels.IsTesting}"
+                             SemanticProperties.Description="Microfoonniveau" />
+            </Grid>
+            <CheckBox Grid.Row="2" Margin="0,12,0,0" IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken"
+                      ToolTipProperties.Text="{StaticResource SystemAudioHint}" SemanticProperties.Hint="{StaticResource SystemAudioHint}" />
+            <Label Grid.Row="2" Grid.Column="1" Margin="0,12,0,0" Text="Systeemgeluid" VerticalOptions="Center" FontFamily="OpenSansSemibold" />
+            <Picker Grid.Row="2" Grid.Column="2" Margin="0,12,0,0" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}"
+                    IsEnabled="{Binding UseSystemAudio}"
+                    SemanticProperties.Description="Uitvoerapparaat" ToolTipProperties.Text="{Binding Output.Name}" />
+            <Grid Grid.Row="3" Grid.Column="2" IsVisible="{Binding UseSystemAudio}">
+                <ProgressBar Progress="{Binding Levels.Output}" IsVisible="{Binding Levels.IsTesting}"
+                             SemanticProperties.Description="Niveau systeemgeluid" />
+            </Grid>
+        </Grid>
+        <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}" Style="{StaticResource MutedLabel}" />
+        <Label Text="{Binding Levels.Status}" IsVisible="{Binding Levels.HasStatus}" Style="{StaticResource MutedLabel}" />
+    </VerticalStackLayout>
+</ContentView>

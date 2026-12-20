@@ -7,7 +7,7 @@ namespace TranscrAI.ViewModels;
 public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
 #if WINDOWS
-    IPreferences preferences,
+    IPreferences preferences, RecordingSetupViewModel setupDraft, LocalSpeechModel files,
 #endif
     SessionDetailViewModel detail) : ObservableObject
 {
@@ -22,16 +22,52 @@ public partial class WorkspaceViewModel(
     public bool ShowsModels => Section == WorkspaceSection.Models;
     public bool ShowsDictionary => Section == WorkspaceSection.Dictionary;
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
+    public bool ShowsWizard => Section == WorkspaceSection.Setup;
+    public bool ShowsNavigation => !ShowsWizard;
+    public SetupWizardViewModel Wizard => field ??= new(Models, Teams, Capture.Setup, setupDraft, files, FinishWizardAsync);
+
+    internal void InitializeWizard()
+    {
+        setupDraft.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(RecordingSetupViewModel.UseMicrophone) or nameof(RecordingSetupViewModel.UseSystemAudio)
+                or nameof(RecordingSetupViewModel.Discovering))
+                Wizard.OnDeviceChoiceChanged();
+        };
+        if (!Models.HasCompletedSetup)
+        {
+            Wizard.Open(firstRun: true);
+            Section = WorkspaceSection.Setup;
+        }
+    }
 
     internal async Task InitializeModelsAsync()
     {
-        if (!preferences.Get("advice.presented", false))
-        {
-            if (ShowsSessions && !Capture.HasOpenRecording && !Capture.Model.IsReady)
-                Section = WorkspaceSection.Models;
-            preferences.Set("advice.presented", true);
-        }
-        await Models.InitializeAsync();
+        await Task.WhenAll(Models.InitializeAsync(), Capture.Model.CheckAsync());
+        if (ShowsWizard)
+            Wizard.ModelsReady();
+    }
+
+    [RelayCommand]
+    private void OpenWizard()
+    {
+        if (!ShowsSettings || !Models.HasProfile || Models.AssistantBusy || !Models.Speech.CanSelectModel ||
+            Models.Speech.Speakers.InstallCommand.IsRunning || Capture.Busy || Capture.HasOpenRecording)
+            return;
+        Teams.PauseForSetup();
+        Wizard.Open(firstRun: false);
+        Section = WorkspaceSection.Setup;
+    }
+
+    private async Task FinishWizardAsync(bool applied)
+    {
+        preferences.Set("setup.completed", true);
+        Section = !Wizard.FirstRun ? WorkspaceSection.Settings :
+            applied ? WorkspaceSection.Recording : WorkspaceSection.Sessions;
+        if (Models.HasProfile)
+            Teams.Start();
+        if (ShowsSessions)
+            await ReloadSessionsAsync();
     }
 
     partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
@@ -44,11 +80,15 @@ public partial class WorkspaceViewModel(
         OnPropertyChanged(nameof(ShowsModels));
         OnPropertyChanged(nameof(ShowsDictionary));
         OnPropertyChanged(nameof(ShowsAccounts));
+        OnPropertyChanged(nameof(ShowsWizard));
+        OnPropertyChanged(nameof(ShowsNavigation));
     }
 
     [RelayCommand]
     private async Task OpenChatAsync(SavedSessionRow? row)
     {
+        if (!Models.ChatEnabled || ShowsWizard)
+            return;
         var origin = Section;
         if (row is not null)
         {
@@ -117,6 +157,16 @@ public partial class WorkspaceViewModel(
     [RelayCommand]
     private async Task NavigateAsync(WorkspaceSection section)
     {
+#if WINDOWS
+        if (ShowsWizard)
+            return;
+        if (ShowsRecording)
+        {
+            if (section == WorkspaceSection.Recording && !Capture.ShowsNewRecording)
+                return;
+            await Capture.Setup.StopDeviceWorkAsync();
+        }
+#endif
         if (ShowsDetail && section != WorkspaceSection.SessionDetail)
         {
             if (!await Detail.TryLeaveAsync())
@@ -126,7 +176,7 @@ public partial class WorkspaceViewModel(
         Section = section;
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
-        if (section is WorkspaceSection.Settings or WorkspaceSection.Accounts)
+        if (section == WorkspaceSection.Accounts || (OperatingSystem.IsAndroid() && section == WorkspaceSection.Settings))
             await Connections.ReloadAsync();
 
         if (section != WorkspaceSection.Recording)
@@ -159,8 +209,10 @@ public partial class WorkspaceViewModel(
     {
         if (Detail.Busy || Detail.Documents.Busy)
             return;
+        var origin = Section;
         await Detail.LoadAsync(session);
-        Section = WorkspaceSection.SessionDetail;
+        if (Section == origin)
+            Section = WorkspaceSection.SessionDetail;
     }
 
     [RelayCommand]
@@ -200,5 +252,6 @@ public enum WorkspaceSection
     Models,
     Accounts,
     Chat,
-    Dictionary
+    Dictionary,
+    Setup
 }

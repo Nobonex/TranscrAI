@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="TranscrAI.App">
     <Application.Resources>
+        <x:String x:Key="TeamsHint">Teams meldt de opname niet aan deelnemers. Vraag waar nodig toestemming. TranscrAI neemt je microfoon ook op als je in Teams gedempt bent, plus alle apps op de communicatie-uitgang. De audio is tijdelijk.</x:String>
         <Color x:Key="LightBackground">#FAF7F9</Color>
         <Color x:Key="DarkBackground">#151416</Color>
         <Color x:Key="LightSurface">#FFFFFF</Color>

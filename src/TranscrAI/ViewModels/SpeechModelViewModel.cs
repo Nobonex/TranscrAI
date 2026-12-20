@@ -54,7 +54,7 @@ public partial class SpeechModelViewModel : ObservableObject
 
     public string Folder => _model.Folder;
 #if WINDOWS
-    internal void SelectForLanguage(SpeechModelOption option, int language)
+    internal void SelectForLanguage(SpeechModelOption option, int language, bool prepared = false)
     {
         if (!CanSelectModel)
             return;
@@ -64,9 +64,12 @@ public partial class SpeechModelViewModel : ObservableObject
             _whisperLanguage = language;
             _preferences.Set("whisper-language", language);
         }
-        SelectedIndex = SpeechModelCatalog.IndexOf(option);
+        SelectModel(SpeechModelCatalog.IndexOf(option), prepared);
         OnPropertyChanged(nameof(LanguageIndex));
     }
+
+    internal Task<bool> PrepareSelectionAsync(SpeechModelOption option, CancellationToken token) =>
+        _transcription.PrepareAsync(option, cancellationToken: token);
 #endif
     public string[] ModelNames { get; } = SpeechModelCatalog.Options.Select(option =>
         OperatingSystem.IsAndroid() ? option.Name : $"{option.Name} · {option.DownloadSize}").ToArray();
@@ -79,11 +82,15 @@ public partial class SpeechModelViewModel : ObservableObject
     public int SelectedIndex
     {
         get => _selectedIndex;
-        set
+        set => SelectModel(value, prepared: false);
+    }
+
+    private void SelectModel(int value, bool prepared)
+    {
+        if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count)
+            return;
+        if (SetProperty(ref _selectedIndex, value, nameof(SelectedIndex)))
         {
-            if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count ||
-                !SetProperty(ref _selectedIndex, value))
-                return;
             if (SelectedModel != SpeechModelCatalog.Parakeet)
             {
                 _whisperModel = SelectedIndex;
@@ -93,7 +100,14 @@ public partial class SpeechModelViewModel : ObservableObject
             _preferences.Set(PreferenceKey, SelectedModel.Id);
             OnPropertyChanged(nameof(SelectedModel));
             OnPropertyChanged(nameof(ModelDetails));
-            _ = CheckAsync();
+            if (!prepared)
+                _ = CheckAsync();
+        }
+        if (prepared)
+        {
+            NeedsDownload = false;
+            IsReady = true;
+            Status = $"{SelectedModel.Name} · Gereed";
         }
     }
 

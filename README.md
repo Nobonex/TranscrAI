@@ -99,7 +99,18 @@ dotnet tool restore
 dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex --packVersion 0.1.0 --packDir src/TranscrAI/bin/Release/net11.0-windows10.0.22621.0/win-x64/publish --mainExe TranscrAI.exe --runtime win-x64 --msi --outputDir Releases
 ```
 
-Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Onder **Modellen** op Windows zie je de processor, het geïnstalleerde geheugen en de grafische kaarten. Het advies gebruikt de taalvoorkeur, het RAM en het aantal logische processors. De lokale modellen draaien op de CPU. **Advies toepassen** selecteert de modellen. Je start downloads zelf. Controleer de adviesregels met `dotnet run --file scripts/test-model-advice.cs`.
+Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map.
+
+### TranscrAI instellen (Windows)
+
+De eerste keer opent de installatiewizard. Je kunt zonder account doorgaan, **Overslaan** kiezen of de wizard later openen via **Instellingen → Installatiewizard openen**. Bij een upgrade blijven bestaande modelkeuzes behouden.
+
+1. **Transcriptie.** Kies een taal en gebruik het advies voor deze pc of selecteer zelf een model. Parakeet schakelt de taal naar **Automatisch**.
+2. **Extra functies.** Chat, automatische grammaticacorrectie, sprekerherkenning en automatische Teams-opname zijn optioneel. Chat en grammatica delen één taalmodel. Bij bestaande Teams-automatisering pauzeert de detectie zolang de wizard openstaat.
+3. **Audiobronnen.** Kies een microfoon, systeemgeluid of beide. **Geluid testen** meet de geselecteerde bronnen maximaal tien seconden zonder bestanden te maken. De gekozen apparaten worden de standaard voor handmatige opnames. Bij een ontbrekend apparaat kun je later een ander kiezen.
+4. **Installatie.** Controleer de keuzes en de totale downloadgrootte. TranscrAI telt alleen ontbrekende of ongeldige modellen mee en hergebruikt een gecontroleerd extern GGUF-bestand. Pas bij **Installeren** start de download. Na annuleren blijven eerder voltooide downloads beschikbaar. De keuzes worden na een geslaagde installatie toegepast.
+
+Onder **Modellen** kun je de keuzes voor transcriptie, chat, grammatica en sprekers aanpassen. Hier staan ook de processor, het geïnstalleerde geheugen en de grafische kaarten. Het advies gebruikt de taalvoorkeur, het RAM en het aantal logische processors. De lokale modellen draaien op de CPU. **Advies toepassen** selecteert de modellen. Je start downloads zelf. Controleer de wizard en adviesregels met `dotnet run --file scripts/test-setup.cs` en `dotnet run --file scripts/test-model-advice.cs`.
 
 Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** (32 MB), **Base** (60 MB), **Small** (190 MB), **Medium** (539 MB), **large-v3 Turbo** (574 MB), **large-v3** (1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3** (671 MB). Whisper ondersteunt Nederlands, Engels en automatische taalherkenning per fragment. Bij korte fragmenten is een vaste taal vaak betrouwbaarder. Parakeet werkt uitsluitend met **Automatisch**. Alle combinaties zijn ook beschikbaar bij opnieuw transcriberen. Op Android staan Small, large-v3 en Parakeet onder **Instellingen** en gebruikt alleen Parakeet automatische taalherkenning. Download elk gewenst model eenmalig. Daarna werkt transcriptie lokaal zonder account. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
 
@@ -123,7 +134,7 @@ Het model controleert werkwoordsvormen, hoofdletters en leestekens. De app koppe
 
 ### Vragen over een opname (Windows)
 
-Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
+Schakel **Chat over opnames** in via de wizard of onder **Modellen**. Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
 
 - Kies onder **Modellen** of in de chat eenmalig Qwen 3.5 0.8B (580 MB), 2B (1,4 GB), 4B (3 GB) of 9B (6,17 GB). De kleinere modellen vragen minder geheugen en kunnen meer fouten maken. Met **Bestand kiezen** kun je ook de bijbehorende GGUF-conversie van bartowski gebruiken (`Qwen_Qwen3.5-<grootte>-Q4_K_M.gguf`). Het bestand moet op die plek beschikbaar blijven. TranscrAI controleert de inhoud voor gebruik.
 - De chat gebruikt alleen het geopende transcript en draait lokaal, zonder account. Voor vervolgvragen gaan maximaal de drie laatste vraag-antwoordparen mee. Na wijziging van het transcript, **Chat wissen** of verlaten van de sessie vervalt de geschiedenis. De aparte documentfunctie gebruikt nog steeds OpenAI via **Koppelingen**.

@@ -10,6 +10,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private readonly IPreferences _preferences;
     private readonly PersonalDictionary _dictionary;
     private const string AssistantKey = "assistant.model";
+    private const string ChatKey = "assistant.chat";
     private const string GrammarKey = "assistant.grammar";
     private int _assistantIndex;
     public SpeechModelViewModel Speech { get; }
@@ -23,12 +24,19 @@ public sealed partial class ModelsViewModel : ObservableObject
         _files = files;
         _preferences = preferences;
         _dictionary = dictionary;
+        // Keep chat visible on upgrade. Skipping first-run setup leaves all optional features off.
+        var upgrade = !preferences.ContainsKey("setup.completed") &&
+            (preferences.Get("advice.presented", false) || preferences.ContainsKey("local-transcription-model"));
+        HasCompletedSetup = preferences.Get("setup.completed", upgrade);
+        ChatEnabled = preferences.Get(ChatKey, upgrade);
         GrammarEnabled = preferences.Get(GrammarKey, false);
         LanguageChoice = Math.Clamp(preferences.Get("advice.language", 0), 0, 2);
         var saved = preferences.Get(AssistantKey, "");
         var assistant = ModelAdvice.Assistants.FirstOrDefault(item => item.Id == saved) ?? ModelAdvice.Compact;
         _assistantIndex = Array.IndexOf(ModelAdvice.Assistants, assistant);
     }
+
+    internal bool HasCompletedSetup { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Recommendation), nameof(Reason), nameof(HasProfile), nameof(Detecting))]
@@ -52,7 +60,9 @@ public sealed partial class ModelsViewModel : ObservableObject
     public SpeechModelOption Assistant => ModelAdvice.Assistants[AssistantIndex];
     public string AssistantDetails => $"Q4_K_M · {Assistant.License}";
     public string AssistantFile => Assistant.Files[0].Name;
-    internal string ModelPath => _preferences.Get($"assistant.file.{Assistant.Id}", Path.Combine(_files.Folder, AssistantFile));
+    internal string? ExternalPath(SpeechModelOption assistant) =>
+        _preferences.Get<string?>($"assistant.file.{assistant.Id}", null);
+    internal string ModelPath => ExternalPath(Assistant) ?? Path.Combine(_files.Folder, AssistantFile);
 
     public int AssistantIndex
     {
@@ -86,6 +96,19 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     public bool CanChangeAssistant => !AssistantBusy;
     public bool AssistantMissing => !AssistantReady;
+
+    [ObservableProperty]
+    public partial bool ChatEnabled { get; set; }
+
+    partial void OnChatEnabledChanged(bool value) => _preferences.Set(ChatKey, value);
+
+    internal void SelectAssistant(int index, bool useExternalFile)
+    {
+        if (!useExternalFile)
+            _preferences.Remove($"assistant.file.{ModelAdvice.Assistants[index].Id}");
+        AssistantIndex = index;
+        RefreshAssistant();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggleGrammar))]
