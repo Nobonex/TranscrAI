@@ -1,4 +1,7 @@
 using TranscrAI.Services;
+#if ANDROID
+using AndroidSpecific = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific;
+#endif
 
 namespace TranscrAI;
 
@@ -12,6 +15,7 @@ public partial class App : Application
         InitializeComponent();
 #if ANDROID
         Resources.Add(new Style(typeof(Button)) { BasedOn = (Style)Resources["SecondaryButton"] });
+        AndroidSpecific.Application.SetWindowSoftInputModeAdjust(this, AndroidSpecific.WindowSoftInputModeAdjust.Resize);
 #endif
         _theme = theme;
         _services = services;
@@ -25,10 +29,11 @@ public partial class App : Application
         var window = new Window(page) { Title = "TranscrAI" };
         window.Resumed += async (_, _) =>
         {
-            _ = page.Updates.CheckWhenActiveAsync();
+            _ = page.ViewModel.Updates.CheckWhenActiveAsync();
             await page.ViewModel.Capture.Setup.RefreshRecordingAccessAsync();
         };
         window.Stopped += (_, _) => page.ViewModel.Detail.ClosePlayback();
+        window.Destroying += (_, _) => page.Detach();
 #else
         var window = new Window(page)
         {

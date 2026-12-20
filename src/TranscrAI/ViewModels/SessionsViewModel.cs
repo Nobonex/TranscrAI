@@ -20,6 +20,7 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     public partial string? Message { get; private set; }
 
     public bool HasMessage => Message is not null;
+    public bool CanSearch => _sessions.Length > 0 || !string.IsNullOrEmpty(Search);
     public bool HasResults => VisibleSessions.Count > 0;
     public string EmptyText => HasMessage ? "" : _sessions.Length == 0
         ? "Nog geen opnames"
@@ -62,6 +63,7 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
             if (string.IsNullOrEmpty(term) || row.Matches(term))
                 VisibleSessions.Add(row);
         }
+        OnPropertyChanged(nameof(CanSearch));
         OnPropertyChanged(nameof(HasResults));
         OnPropertyChanged(nameof(EmptyText));
     }
@@ -76,10 +78,20 @@ public sealed class SavedSessionRow(LocalRecording recording)
     public string Date { get; } = recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
     public string Duration => Recording.Duration == TimeSpan.Zero ? "—" : Recording.Duration.ToString(@"hh\:mm\:ss");
     public string Status => Recording.Status;
+    public string Summary
+    {
+        get
+        {
+            var local = Recording.CreatedAt.LocalDateTime;
+            var date = local.Date == DateTime.Today ? $"Vandaag, {local:HH:mm}" : Date;
+            var duration = Recording.Duration.TotalHours < 1 ? Recording.Duration.ToString(@"mm\:ss") : Duration;
+            return Recording.Duration == TimeSpan.Zero ? $"{date} · {Status}" : $"{date} · {duration} · {Status}";
+        }
+    }
     public bool HasTranscript => Recording.Status is "Transcript" or "Concept";
 
     internal bool Matches(string term) =>
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
         Date.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
-        Status.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+        Summary.Contains(term, StringComparison.CurrentCultureIgnoreCase);
 }

@@ -201,8 +201,10 @@ Als de SDK of JDK niet automatisch wordt gevonden, geef de paden mee via `-p:And
 
 Met `-c Release -p:AndroidPackageFormats=apk` en zonder `RuntimeIdentifier` bouw je één test-APK voor beide architecturen. Die staat onder `src/TranscrAI/bin/Release/net11.0-android/`. Deze lokaal ondertekende testbuild is bedoeld voor installatie buiten de Play Store.
 
-- Installeer bij het eerste gebruik een lokaal transcriptiemodel. **Microfoon** staat standaard aan; **App-audio** vereist extra toestemming en werkt alleen voor geschikte afspeelbare media. Systeemgeluid en telefoongesprekken zijn geen beschikbare Android-bronnen.
-- De navigatie onderaan brengt je terug naar dezelfde lopende of gepauzeerde sessie. Een Android-voorgrondservice houdt de actieve opname bij als je van app wisselt.
+- Kies in **Sessies** voor **Nieuwe opname**. Stel de titel, taal, audiobronnen en **Audio bewaren** in. Ontbreekt het gekozen transcriptiemodel, dan verschijnt **Model downloaden** met de downloadgrootte. De modelkeuze staat ook onder **Instellingen**.
+- **Microfoon** staat standaard aan. **App-audio** vereist extra toestemming en werkt alleen voor media waarvan de andere app opname toestaat. Android geeft geen algemene toegang tot systeemgeluid of telefoongesprekken.
+- Tijdens de opname zie je per bron het geluidsniveau en bij elke passage de tijd en bron. Terugscrollen onderbreekt het automatisch volgen. Met **Naar nieuwste tekst** volg je het gesprek weer. Via **Pauzeren → Bronnen kiezen** wissel je van bron binnen dezelfde sessie.
+- Een Android-voorgrondservice houdt de opname bij als je van app wisselt. Ook vanuit **Sessies** en **Instellingen** kun je pauzeren, hervatten of stoppen. Tijdens het afronden kun je terug naar de opname om de sprekeranalyse over te slaan. Na geslaagde verwerking opent vanuit **Opname** het transcript.
 - Controleer de tekst vóór generatie en het volledige concept vóór export. Android opent zijn eigen bestandskiezer voor Word en PDF; na deeluitval blijven alleen mislukte formaten aangevinkt.
 
 Zie [Android-acceptatie](docs/android-acceptatie.md) voor de uitgevoerde proeven en de nog openstaande toestel- en OpenAI-validatie.
