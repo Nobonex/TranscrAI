@@ -185,7 +185,10 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial bool Busy { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsStatus))]
     public partial string? Status { get; private set; }
+
+    public bool ShowsStatus => !OperatingSystem.IsAndroid() || !string.IsNullOrWhiteSpace(Status);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanOpenFolder))]
