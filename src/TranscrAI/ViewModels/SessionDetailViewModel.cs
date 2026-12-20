@@ -39,6 +39,31 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 
     public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOriginal))]
+    public partial string? OriginalText { get; private set; } = segment.OriginalText;
+    public bool HasOriginal => OriginalText is not null;
+
+    internal void ApplyCorrection(string value)
+    {
+        if (Text == value)
+            return;
+        OriginalText = value == OriginalText ? null : OriginalText ?? Text;
+        Text = value;
+    }
+
+    [RelayCommand]
+    private async Task RestoreAsync()
+    {
+        if (OriginalText is { } original && await Application.Current!.Windows.First().Page!.DisplayAlertAsync(
+                "Oorspronkelijke passage herstellen?", original, "Herstellen", "Annuleren"))
+        {
+            OriginalText = null;
+            Text = original;
+            changed();
+        }
+    }
+
     [RelayCommand]
     private void AddSuggestion()
     {
@@ -58,13 +83,18 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     internal TranscriptSegment ToSegment() => segment with
     {
         Text = Text.Trim(),
+        OriginalText = OriginalText == Text.Trim() ? null : OriginalText,
         OverlapSuggestion = Suggestion,
         CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
     };
 }
 
 public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTranscription speech,
-    DocumentViewModel documents, TranscriptAnalysis analysis, IPreferences preferences) : ObservableObject
+    DocumentViewModel documents, TranscriptAnalysis analysis,
+#if WINDOWS
+    PersonalDictionary vocabulary,
+#endif
+    IPreferences preferences) : ObservableObject
 {
     private LocalRecording? _session;
     private RecordingManifest? _manifest;
@@ -121,6 +151,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
 #if WINDOWS
+    public DictionaryViewModel Dictionary { get; } = new(vocabulary);
+
+    internal void WordSaved() => Status = "Woord opgeslagen in het woordenboek.";
+
     internal async Task<TranscriptDocument?> PrepareChatAsync()
     {
         if (Busy || ShowsDocuments || !HasTranscript || (HasEdits && !await TrySaveAsync()))

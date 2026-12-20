@@ -30,6 +30,7 @@
                 <Label Text="{Binding Capture.RecordingLabel}" IsVisible="{Binding ShowsRecording}" />
                 <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
                 <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
+                <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
                 <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
                 <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
                 <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />

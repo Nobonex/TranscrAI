@@ -25,7 +25,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
     }
 
-    public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
+    public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
         Action<TimeSpan, TimeSpan, string> publish, CancellationToken token);
 
     public abstract void Dispose();
@@ -48,13 +48,20 @@ internal abstract class LocalSpeechEngine : IDisposable
             }
         }
 
-        public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
+        public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
             Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
         {
             if (language is not ("nl" or "en" or "auto"))
                 throw new InvalidOperationException("Kies een geldige transcriptietaal.");
             List<(TimeSpan Start, TimeSpan End, string Text)> segments;
-            try { segments = await DecodeAsync(samples, language, retry: false, token); }
+            try
+            {
+                segments = await DecodeAsync(samples, language, retry: false, token, vocabulary.WhisperPrompt);
+                // Short, quiet input can make Whisper repeat the hints as speech.
+                if (vocabulary.WhisperPrompt is not null &&
+                    vocabulary.LooksLikeEcho(string.Join(" ", segments.Select(s => s.Text.Trim()))))
+                    segments = await DecodeAsync(samples, language, retry: false, token);
+            }
             catch (WhisperProcessingException ex)
             {
                 throw new InvalidOperationException("Whisper kon dit audiofragment niet transcriberen.", ex);
@@ -77,7 +84,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         private async Task<List<(TimeSpan Start, TimeSpan End, string Text)>> DecodeAsync(
-            ReadOnlyMemory<float> samples, string language, bool retry, CancellationToken token)
+            ReadOnlyMemory<float> samples, string language, bool retry, CancellationToken token, string? prompt = null)
         {
             // Independent windows can belong to different sources or even different recordings.
             var builder = _factory.CreateBuilder().WithNoContext().WithThreads(Threads);
@@ -85,6 +92,8 @@ internal abstract class LocalSpeechEngine : IDisposable
                 builder.WithLanguageDetection();
             else
                 builder.WithLanguage(language);
+            if (prompt is not null)
+                builder.WithPrompt(prompt);
             if (retry)
             {
                 builder.WithPrompt("Nederlandstalig gesprek.").WithTemperature(0).WithTemperatureInc(0);
@@ -112,7 +121,7 @@ internal abstract class LocalSpeechEngine : IDisposable
             _recognizer = ParakeetRecognizer.Load(folder, Threads);
         }
 
-        public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
+        public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
             Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

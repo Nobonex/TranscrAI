@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using NAudio.Wave;
+using static TranscrAI.Services.LocalJson;
 
 namespace TranscrAI.Services;
 
@@ -15,32 +16,6 @@ public sealed class LocalRecordings
     private static string Root => Path.Combine(FileSystem.AppDataDirectory, "Opnames");
 
     public string NewFolder() => Path.Combine(Root, Guid.NewGuid().ToString("N"));
-
-    internal static async Task<T?> ReadJsonAsync<T>(string file)
-    {
-        try
-        {
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read,
-                FileShare.Read | FileShare.Delete, bufferSize: 4096, useAsync: true);
-            return await JsonSerializer.DeserializeAsync<T>(stream);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return default;
-        }
-    }
-
-    internal static async Task WriteJsonAsync<T>(string path, T value)
-    {
-        var pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = File.Create(pending))
-                await JsonSerializer.SerializeAsync(stream, value);
-            File.Move(pending, path, overwrite: true);
-        }
-        finally { File.Delete(pending); }
-    }
 
     public Task SaveAsync(string folder, RecordingManifest manifest) =>
         WriteJsonAsync(Path.Combine(folder, "opname.json"), manifest);

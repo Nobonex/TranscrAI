@@ -107,6 +107,14 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Persoonlijk woordenboek (Windows)
+
+Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. Gebruik voor dezelfde herkenning steeds één schrijfwijze. De lijst staat lokaal in `woordenboek.json` in de appgegevens.
+
+Selecteer in een transcript het verkeerd herkende woord en kies **Woord toevoegen**. Pas de schrijfwijze aan. Met **Ook deze selectie vervangen** corrigeer je meteen die ene vermelding. Andere passages en bestaande opnames worden niet automatisch herschreven. Via **Origineel** kun je een gecorrigeerde passage bekijken en terugzetten.
+
+Bij volgende opnames en bij opnieuw transcriberen gebruiken Whisper en Parakeet de lijst voor hele woorden en woordgroepen, ongeacht hoofdletters. Langere overeenkomsten gaan voor. Whisper gebruikt daarnaast maximaal twaalf recente schrijfwijzen als herkenningshint. De lijst traint de modellen niet en herkent onbekende varianten niet vanzelf. Test met `dotnet run --file scripts/test-dictionary.cs`.
+
 ### Vragen over een opname (Windows)
 
 Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.

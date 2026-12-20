@@ -8,7 +8,7 @@ public sealed record TranscriptDocument(string Title, string Language, Guid Revi
 }
 public sealed record TranscriptTrack(string File, string Source, TimeSpan Offset, bool Complete);
 
-public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
+public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionary? dictionary = null) : IDisposable
 {
     private readonly SemaphoreSlim _processing = new(1, 1);
     private LocalSpeechEngine? _engine;
@@ -47,6 +47,7 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             try
             {
                 var engine = GetEngine(option);
+                var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
                 foreach (var track in tracks)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -96,7 +97,7 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                             offset += TimeSpan.FromSeconds((double)window.Start / SampleRate);
                             var speech = samples.AsMemory(window.Start, speechLength);
                             var segments = new List<TranscriptSegment>();
-                            await engine.RecognizeAsync(speech, language, (segmentStart, segmentEnd, value) =>
+                            await engine.RecognizeAsync(speech, language, vocabulary, (segmentStart, segmentEnd, value) =>
                             {
                                 var text = value.Trim();
                                 if (IsSpeech(text))
@@ -104,11 +105,12 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
                                     var duration = TimeSpan.FromSeconds((double)speechLength / SampleRate);
                                     var startTime = TimeSpan.FromTicks(Math.Clamp(segmentStart.Ticks, 0, duration.Ticks));
                                     var endTime = TimeSpan.FromTicks(Math.Clamp(segmentEnd.Ticks, startTime.Ticks, duration.Ticks));
+                                    var corrected = vocabulary.Apply(text);
                                     segments.Add(new TranscriptSegment(offset + startTime, track.Source, text)
                                     {
                                         End = offset + endTime,
-                                        CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(text)
-                                    });
+                                        CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(corrected)
+                                    }.Correct(corrected));
                                 }
                             }, cancellationToken);
                             foreach (var segment in segments)
@@ -143,12 +145,13 @@ public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
             reader.ReadExactly(buffer);
             var samples = SpeechAudio.ToMono16k(buffer, format);
             var pieces = new List<string>();
-            await GetEngine(option).RecognizeAsync(samples, language, (_, _, text) =>
+            var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
+            await GetEngine(option).RecognizeAsync(samples, language, vocabulary, (_, _, text) =>
             {
                 if (IsSpeech(text.Trim()))
                     pieces.Add(text.Trim());
             }, token);
-            return string.Join(" ", pieces);
+            return vocabulary.Apply(string.Join(" ", pieces));
         }
         finally { _processing.Release(); }
     }

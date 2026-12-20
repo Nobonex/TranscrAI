@@ -44,6 +44,7 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await ViewModel.Dictionary.LoadAsync();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
         await ViewModel.Capture.Model.CheckAsync();

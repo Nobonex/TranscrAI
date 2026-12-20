@@ -16,9 +16,11 @@ public partial class WorkspaceViewModel(
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
     public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
     public ModelsViewModel Models { get; } = new(capture.Model, files, preferences);
+    public DictionaryViewModel Dictionary => Detail.Dictionary;
     public RecordingChatViewModel Chat => field ??= new(Models);
     public bool ShowsChat => Section == WorkspaceSection.Chat;
     public bool ShowsModels => Section == WorkspaceSection.Models;
+    public bool ShowsDictionary => Section == WorkspaceSection.Dictionary;
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
 
     internal async Task InitializeModelsAsync()
@@ -40,6 +42,7 @@ public partial class WorkspaceViewModel(
             Chat.Reset();
         OnPropertyChanged(nameof(ShowsChat));
         OnPropertyChanged(nameof(ShowsModels));
+        OnPropertyChanged(nameof(ShowsDictionary));
         OnPropertyChanged(nameof(ShowsAccounts));
     }
 
@@ -196,5 +199,6 @@ public enum WorkspaceSection
     SessionDetail,
     Models,
     Accounts,
-    Chat
+    Chat,
+    Dictionary
 }
