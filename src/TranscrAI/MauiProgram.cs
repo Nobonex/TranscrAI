@@ -23,6 +23,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IAudioCapture, AndroidAudioCapture>();
 #else
         builder.Services.AddSingleton(_ => new PersonalDictionary(Path.Combine(FileSystem.AppDataDirectory, "woordenboek.json")));
+        builder.Services.AddSingleton<ModelsViewModel>();
         builder.Services.AddSingleton<WindowsAudioDevices>();
         builder.Services.AddSingleton<WindowsAudioCapture>();
         builder.Services.AddSingleton<IAudioDevices>(services => services.GetRequiredService<WindowsAudioDevices>());

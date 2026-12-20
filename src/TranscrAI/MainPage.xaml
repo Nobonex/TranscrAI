@@ -328,6 +328,8 @@
                                     IsVisible="{Binding ShowsFolderAction}" Margin="0,0,12,0" />
                             <Button Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
                                     IsVisible="{Binding AnalyzingSpeakers}" />
+                            <Button Text="Grammatica overslaan" Command="{Binding SkipGrammarCommand}"
+                                    IsVisible="{Binding CorrectingGrammar}" />
                             <Button Text="Transcript openen" Style="{StaticResource PrimaryButton}"
                                     Command="{Binding OpenLatestTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                     IsVisible="{Binding TranscriptSaved}" Margin="0,0,12,0" />

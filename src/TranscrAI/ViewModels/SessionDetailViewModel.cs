@@ -93,6 +93,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     DocumentViewModel documents, TranscriptAnalysis analysis,
 #if WINDOWS
     PersonalDictionary vocabulary,
+    ModelsViewModel models,
 #endif
     IPreferences preferences) : ObservableObject
 {
@@ -215,7 +216,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand), nameof(ToggleGrammarCommand))]
     public partial bool Busy { get; private set; }
     public bool CanEdit => !Busy;
 
@@ -301,6 +302,55 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     }
 
     private bool CanSave() => !Busy && HasTranscript;
+
+    private CancellationTokenSource? _grammar;
+    public string GrammarAction => _grammar is null ? "Grammatica" : "Annuleren";
+    private bool CanToggleGrammar() => CanSave() || _grammar is not null;
+
+    // Keep focus on the same button. Moving it to WinUI's ItemsRepeater while the
+    // editor is being made read-only can cancel a pending accessibility focus request.
+    [RelayCommand(CanExecute = nameof(CanToggleGrammar), AllowConcurrentExecutions = true)]
+    private async Task ToggleGrammarAsync()
+    {
+#if WINDOWS
+        if (_grammar is not null)
+        {
+            _grammar.Cancel();
+            return;
+        }
+        if (!CanSave() || _saved is null)
+            return;
+        var input = Passages.Select(p => p.ToSegment()).ToArray();
+        if (!input.Any(p => !string.IsNullOrWhiteSpace(p.Text)))
+        {
+            Status = "Geen tekst om te controleren.";
+            return;
+        }
+        using var cancellation = _grammar = new CancellationTokenSource();
+        OnPropertyChanged(nameof(GrammarAction));
+        Busy = true;
+        try
+        {
+            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text, cancellation.Token);
+            if (result is { Changed: > 0 })
+            {
+                for (var index = 0; index < result.Segments.Length; index++)
+                    if (result.Segments[index].Text != input[index].Text)
+                        Passages[index].ApplyCorrection(result.Segments[index].Text);
+                HasEdits = true;
+            }
+            Status = message;
+        }
+        finally
+        {
+            _grammar = null;
+            OnPropertyChanged(nameof(GrammarAction));
+            Busy = false;
+        }
+#else
+        await Task.CompletedTask;
+#endif
+    }
 
     [RelayCommand]
     private void AddPassage()
@@ -438,6 +488,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         OnPropertyChanged(nameof(CanRecover));
         OnPropertyChanged(nameof(ShowsRecoveryLanguage));
         SaveCommand.NotifyCanExecuteChanged();
+        ToggleGrammarCommand.NotifyCanExecuteChanged();
         RecoverCommand.NotifyCanExecuteChanged();
         OpenDocumentsCommand.NotifyCanExecuteChanged();
     }

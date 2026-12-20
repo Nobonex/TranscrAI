@@ -42,13 +42,23 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private Task _transcribing = Task.CompletedTask;
 
     public RecordingCaptureViewModel(IAudioCapture capture, LocalRecordings recordings,
-        RecordingSetupViewModel setup, LocalTranscription transcription, SpeechModelViewModel speechModel, TranscriptAnalysis analysis)
+        RecordingSetupViewModel setup, LocalTranscription transcription, TranscriptAnalysis analysis,
+#if WINDOWS
+        ModelsViewModel models)
+#else
+        SpeechModelViewModel speechModel)
+#endif
     {
         _analysis = analysis;
         _capture = capture;
         _recordings = recordings;
         _transcription = transcription;
+#if WINDOWS
+        Models = models;
+        Model = models.Speech;
+#else
         Model = speechModel;
+#endif
         Setup = setup;
         StartCommand.CanExecuteChanged += (_, _) =>
         {
@@ -186,6 +196,47 @@ public partial class RecordingCaptureViewModel : ObservableObject
     }
 
 #if WINDOWS
+    public ModelsViewModel Models { get; }
+    private bool _correctGrammar;
+    private CancellationTokenSource? _grammarCancellation;
+
+    [ObservableProperty]
+    public partial bool CorrectingGrammar { get; private set; }
+
+    [RelayCommand]
+    private void SkipGrammar() => _grammarCancellation?.Cancel();
+
+    private async Task<TranscriptSegment[]> CorrectGrammarAsync(TranscriptDocument document)
+    {
+        using var cancellation = _grammarCancellation = new CancellationTokenSource();
+        CorrectingGrammar = true;
+        var savedStatus = TranscriptStatus;
+        try
+        {
+            var (result, message) = await Models.CorrectAsync(document.Segments, document.Language,
+                status => TranscriptStatus = status, cancellation.Token);
+            if (result is { Changed: > 0 })
+            {
+                await _recordings.SaveTranscriptAsync(Folder!, document with
+                {
+                    Revision = Guid.NewGuid(), Segments = result.Segments
+                });
+            }
+            TranscriptStatus = $"{savedStatus} {message}";
+            return result?.Segments ?? document.Segments;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            TranscriptStatus = "Correcties niet opgeslagen. Het oorspronkelijke transcript is bewaard. Controleer de vrije ruimte.";
+            return document.Segments;
+        }
+        finally
+        {
+            _grammarCancellation = null;
+            CorrectingGrammar = false;
+        }
+    }
+
     internal Task StartTeamsAsync(RecordingSource[] sources)
     {
         if (Busy || HasOpenRecording || !Model.IsReady || sources.Length == 0)
@@ -210,6 +261,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
             Duration = TimeSpan.Zero;
             _language = Model.Language;
             _labelSpeakers = Model.Speakers.Enabled && Model.Speakers.Ready;
+#if WINDOWS
+            _correctGrammar = Models.GrammarEnabled;
+#endif
             _sessionModel = Model.SelectedModel;
             OnPropertyChanged(nameof(SessionModelName));
             SessionTitle = teamsTitle ?? (string.IsNullOrWhiteSpace(Setup.Title) ? "Naamloze opname" : Setup.Title.Trim());
@@ -424,6 +478,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
                                 AnalyzingSpeakers = false;
                             }
                         }
+#if WINDOWS
+                        // Keep a complete transcript on disk even when the optional model fails or is cancelled.
+                        if (_correctGrammar)
+                            final = await CorrectGrammarAsync(document with { Segments = final });
+#endif
                         TranscriptSaved = true;
                         LiveText = FormatSegments(final);
                         if (final.Any(s => s.CheckLanguage))

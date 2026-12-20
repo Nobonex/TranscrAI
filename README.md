@@ -115,6 +115,12 @@ Selecteer in een transcript het verkeerd herkende woord en kies **Woord toevoege
 
 Bij volgende opnames en bij opnieuw transcriberen gebruiken Whisper en Parakeet de lijst voor hele woorden en woordgroepen, ongeacht hoofdletters. Langere overeenkomsten gaan voor. Whisper gebruikt daarnaast maximaal twaalf recente schrijfwijzen als herkenningshint. De lijst traint de modellen niet en herkent onbekende varianten niet vanzelf. Test met `dotnet run --file scripts/test-dictionary.cs`.
 
+### Grammatica corrigeren (Windows)
+
+Kies **Grammatica** in een transcript, of zet onder **Modellen → Chat en grammatica** de optie **Grammatica corrigeren na opname** aan. Automatische correctie staat standaard uit. Beide gebruiken hetzelfde lokale Qwen-model als de opnamechat. Na een opname wordt eerst het transcript opgeslagen. Je kunt de correctie overslaan. Bij handmatige controle kun je annuleren en blijft je tekst ongewijzigd.
+
+Het model controleert werkwoordsvormen, hoofdletters en leestekens. De app koppelt elke uitkomst terug aan dezelfde spreker en tijdmarkering. Ze slaat onder meer onduidelijke antwoorden, gewijzigde bedragen, afwijkende woordenboektermen en lange of meerregelige passages over. Dit is geen garantie dat de betekenis gelijk blijft. Controleer de wijzigingen en zet een passage zo nodig via **Origineel** terug. Test met `dotnet run --file scripts/test-grammar.cs`; voeg `-- <pad-naar-GGUF>` toe voor een proef met het lokale model.
+
 ### Vragen over een opname (Windows)
 
 Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.

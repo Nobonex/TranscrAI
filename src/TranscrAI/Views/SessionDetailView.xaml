@@ -5,7 +5,7 @@
              x:Class="TranscrAI.Views.SessionDetailView" x:DataType="vm:SessionDetailViewModel">
     <Grid>
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowsTranscript}">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
                 <SearchBar x:Name="FindBox" Placeholder="Zoek in transcript" Text="{Binding SearchText}"
                            SearchButtonPressed="FindNext" SemanticProperties.Description="Zoek tekst of spreker" />
                 <Button Grid.Column="1" Text="Volgende" Style="{StaticResource SecondaryButton}"
@@ -14,6 +14,9 @@
                 <Button Grid.Column="2" Text="Woord toevoegen" Style="{StaticResource MenuButton}" Clicked="AddWord"
                         IsVisible="{OnPlatform WinUI=True, Default=False}" IsEnabled="{Binding CanEdit}"
                         ToolTipProperties.Text="Selectie toevoegen aan het woordenboek" />
+                <Button Grid.Column="3" IsVisible="{OnPlatform WinUI=True, Default=False}" Text="{Binding GrammarAction}"
+                        Command="{Binding ToggleGrammarCommand}" Style="{StaticResource MenuButton}"
+                        ToolTipProperties.Text="Grammatica corrigeren met het lokale taalmodel" />
             </Grid>
             <CollectionView x:Name="TranscriptPassages" Grid.Row="1" ItemsSource="{Binding Passages}">
                 <CollectionView.Header>

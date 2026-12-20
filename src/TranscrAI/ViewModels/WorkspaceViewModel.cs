@@ -7,7 +7,7 @@ namespace TranscrAI.ViewModels;
 public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
 #if WINDOWS
-    IPreferences preferences, LocalSpeechModel files,
+    IPreferences preferences,
 #endif
     SessionDetailViewModel detail) : ObservableObject
 {
@@ -15,7 +15,7 @@ public partial class WorkspaceViewModel(
 #if WINDOWS
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
     public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
-    public ModelsViewModel Models { get; } = new(capture.Model, files, preferences);
+    public ModelsViewModel Models => Capture.Models;
     public DictionaryViewModel Dictionary => Detail.Dictionary;
     public RecordingChatViewModel Chat => field ??= new(Models);
     public bool ShowsChat => Section == WorkspaceSection.Chat;

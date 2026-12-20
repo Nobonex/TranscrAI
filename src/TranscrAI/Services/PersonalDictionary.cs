@@ -93,6 +93,9 @@ internal sealed class Vocabulary
         catch (RegexMatchTimeoutException) { return text; }
     }
 
+    internal IEnumerable<string> Matches(string text) =>
+        _terms is null ? [] : _terms.Matches(text).Select(match => match.Value);
+
     internal bool LooksLikeEcho(string text)
     {
         if (WhisperPrompt is null)

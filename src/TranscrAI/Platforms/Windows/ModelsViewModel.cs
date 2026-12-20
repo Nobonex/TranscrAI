@@ -8,17 +8,22 @@ public sealed partial class ModelsViewModel : ObservableObject
 {
     private readonly LocalSpeechModel _files;
     private readonly IPreferences _preferences;
+    private readonly PersonalDictionary _dictionary;
     private const string AssistantKey = "assistant.model";
+    private const string GrammarKey = "assistant.grammar";
     private int _assistantIndex;
     public SpeechModelViewModel Speech { get; }
     public string[] LanguageChoices { get; } = ["Automatisch", "Nederlands", "Engels"];
     public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => $"{item.Name} · {item.DownloadSize}").ToArray();
 
-    public ModelsViewModel(SpeechModelViewModel speech, LocalSpeechModel files, IPreferences preferences)
+    public ModelsViewModel(SpeechModelViewModel speech, LocalSpeechModel files, IPreferences preferences,
+        PersonalDictionary dictionary)
     {
         Speech = speech;
         _files = files;
         _preferences = preferences;
+        _dictionary = dictionary;
+        GrammarEnabled = preferences.Get(GrammarKey, false);
         LanguageChoice = Math.Clamp(preferences.Get("advice.language", 0), 0, 2);
         var saved = preferences.Get(AssistantKey, "");
         var assistant = ModelAdvice.Assistants.FirstOrDefault(item => item.Id == saved) ?? ModelAdvice.Compact;
@@ -65,7 +70,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AssistantMissing))]
+    [NotifyPropertyChangedFor(nameof(AssistantMissing), nameof(CanToggleGrammar))]
     public partial bool AssistantReady { get; private set; }
 
     [ObservableProperty]
@@ -81,6 +86,61 @@ public sealed partial class ModelsViewModel : ObservableObject
 
     public bool CanChangeAssistant => !AssistantBusy;
     public bool AssistantMissing => !AssistantReady;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleGrammar))]
+    public partial bool GrammarEnabled { get; set; }
+
+    public bool CanToggleGrammar => AssistantReady || GrammarEnabled;
+
+    partial void OnGrammarEnabledChanged(bool value) => _preferences.Set(GrammarKey, value);
+
+    internal async Task<(GrammarResult? Result, string Message)> CorrectAsync(
+        TranscriptSegment[] input, string language, Action<string> status, CancellationToken token)
+    {
+        if (AssistantBusy)
+            return (null, "Het lokale model is in gebruik. Probeer de correctie later opnieuw.");
+        if (!AssistantReady)
+            return (null, "Kies of download eerst een taalmodel onder Modellen → Chat en grammatica.");
+        var path = ModelPath;
+        var model = Assistant;
+        var words = _dictionary.Current;
+        var active = true;
+        AssistantBusy = true;
+        try
+        {
+            status("Modelbestand controleren…");
+            var progress = new Progress<string>(message =>
+            {
+                if (active && !token.IsCancellationRequested)
+                    status(message);
+            });
+            var result = await Task.Run(() => LocalGrammar.CorrectAsync(
+                path, model, input, language, words, progress, token), token);
+            token.ThrowIfCancellationRequested();
+            return (result, result.Summary);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return (null, "Grammaticacorrectie geannuleerd.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MarkInvalid();
+            return (null, "Controleer het taalmodel onder Modellen → Chat en grammatica.");
+        }
+        catch (Exception ex) when (ex is LLama.Exceptions.RuntimeError or InvalidOperationException or
+            ArgumentException or NotSupportedException or DllNotFoundException or EntryPointNotFoundException or
+            BadImageFormatException or TypeInitializationException or OutOfMemoryException or TimeoutException)
+        {
+            return (null, "Correctie mislukt. Probeer opnieuw of kies een kleiner taalmodel onder Modellen.");
+        }
+        finally
+        {
+            active = false;
+            AssistantBusy = false;
+        }
+    }
 
     internal async Task InitializeAsync()
     {
