@@ -29,6 +29,7 @@ public partial class App : Application
         var window = new Window(page)
         {
             Title = "TranscrAI",
+            TitleBar = page.WorkspaceTitleBar,
             Width = 1280,
             Height = 880,
             MinimumWidth = 860,

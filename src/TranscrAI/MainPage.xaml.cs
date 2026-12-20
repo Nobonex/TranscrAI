@@ -5,12 +5,14 @@ namespace TranscrAI;
 public partial class MainPage : ContentPage
 {
     internal WorkspaceViewModel ViewModel { get; }
+    internal Views.WindowsTitleBar WorkspaceTitleBar { get; }
 
     public MainPage(WorkspaceViewModel viewModel)
     {
         InitializeComponent();
         ViewModel = viewModel;
         BindingContext = viewModel;
+        WorkspaceTitleBar = new Views.WindowsTitleBar(MenuColumn) { BindingContext = viewModel };
         // WinUI's ItemsRepeater cannot receive collection changes before its
         // template is loaded. A direct chat can load a session without opening the editor.
         viewModel.PropertyChanged += (_, args) =>

@@ -1,0 +1,62 @@
+<TitleBar xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+          xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+          x:Class="TranscrAI.Views.WindowsTitleBar" x:DataType="vm:WorkspaceViewModel"
+          HeightRequest="48" BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
+    <TitleBar.ControlTemplate>
+        <ControlTemplate>
+            <ContentView x:DataType="TitleBar" Content="{TemplateBinding Content}" />
+        </ControlTemplate>
+    </TitleBar.ControlTemplate>
+    <TitleBar.Content>
+        <Grid x:Name="Header">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="BrandColumn" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="23" Padding="24,0" VerticalTextAlignment="Center"
+                   BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
+            <BoxView Grid.Column="1" Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
+            <Grid Grid.Column="2" VerticalOptions="Center" Margin="24,0,12,0">
+                <Grid.Resources>
+                    <Style TargetType="Label" BasedOn="{StaticResource MutedLabel}">
+                        <Setter Property="LineBreakMode" Value="TailTruncation" />
+                    </Style>
+                </Grid.Resources>
+                <Label Text="Sessies" IsVisible="{Binding ShowsSessions}" />
+                <Label Text="{Binding Capture.RecordingLabel}" IsVisible="{Binding ShowsRecording}" />
+                <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
+                <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
+                <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
+                <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
+                <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />
+            </Grid>
+            <Label Grid.Column="3" Text="{Binding Capture.Status}" IsVisible="{Binding Capture.IsTeamsRecording}"
+                   VerticalOptions="Center" FontFamily="OpenSansSemibold" Margin="0,0,16,0"
+                   MaximumWidthRequest="160" LineBreakMode="TailTruncation"
+                   TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <HorizontalStackLayout x:Name="Actions" Grid.Column="4" Spacing="8" Margin="0,0,8,0" VerticalOptions="Center">
+                <Grid IsVisible="{Binding ShowsDetail}">
+                    <Button Text="Chat over opname" Style="{StaticResource PrimaryButton}" Padding="12,0"
+                            IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"
+                            Command="{Binding OpenChatCommand}" VerticalOptions="Center">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding Detail.ShowsDocuments}" Value="True">
+                                <Setter Property="IsVisible" Value="False" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </Grid>
+                <ImageButton Padding="8" HeightRequest="40" WidthRequest="40"
+                             VerticalOptions="Center" BackgroundColor="Transparent" BorderWidth="0"
+                             Source="{AppThemeBinding Light=moon.png, Dark=sun.png}"
+                             SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
+                             ToolTipProperties.Text="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
+                             Command="{Binding ToggleThemeCommand}" />
+            </HorizontalStackLayout>
+        </Grid>
+    </TitleBar.Content>
+</TitleBar>
