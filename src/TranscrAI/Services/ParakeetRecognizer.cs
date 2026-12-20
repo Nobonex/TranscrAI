@@ -10,15 +10,20 @@ internal sealed partial class ParakeetRecognizer : SafeHandleZeroOrMinusOneIsInv
 
     private ParakeetRecognizer() : base(ownsHandle: true) { }
 
-    public static void CheckRuntime()
+    internal static void CheckOnnxArchitecture()
     {
 #if ANDROID
         // The x64 emulator's native bridge can crash while initializing the arm64 ONNX library.
         // Normal installs on that emulator use the x64 ABI shipped in the same APK.
         if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 &&
             Android.OS.Build.SupportedAbis?.FirstOrDefault() == "x86_64")
-            throw new PlatformNotSupportedException("Parakeet vereist de x64-uitvoering van TranscrAI op deze emulator.");
+            throw new PlatformNotSupportedException("Installeer op deze emulator de x64-uitvoering van TranscrAI.");
 #endif
+    }
+
+    public static void CheckRuntime()
+    {
+        CheckOnnxArchitecture();
         if (GetVersion() == IntPtr.Zero)
             throw new InvalidOperationException("De lokale Parakeet-engine is niet beschikbaar op dit apparaat.");
     }

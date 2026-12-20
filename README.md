@@ -159,6 +159,8 @@ Schakel **Chat over opnames** in via de wizard of onder **Modellen**. Kies **Ses
 
 ### Nederlands en meerdere sprekers
 
+TranscrAI gebruikt de meegeleverde Silero-spraakdetectie om stiltes over te slaan en zinnen bij elkaar te houden. Korte aarzelingen blijven in dezelfde passage. Bij aanhoudende spraak verwerkt de app maximaal 16 seconden tegelijk. Daardoor kan live tekst later verschijnen. Bij stoppen verwerkt de app alleen de resterende audio. De tijdmarkeringen blijven gekoppeld aan de oorspronkelijke opname.
+
 Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse functiewoorden een tweede keer. Losse Engelse termen blijven mogelijk. Zoek in het transcript op **controleer taal** om verdachte passages na te lopen. Als de app helemaal geen tekst vindt, blijft de audio beschikbaar voor herstel of verwijdering.
 
 Gebruik bij een online gesprek de microfoon én systeemgeluid met een hoofdtelefoon. Met **Online gesprek** selecteer je de twee standaardcommunicatieapparaten van Windows. Controleer of je vergaderapp dezelfde apparaten gebruikt. De twee sporen blijven gescheiden. Bij gelijktijdige tekst op beide sporen staat **overlap**. Pauzeren en stoppen kan ook tijdens het bekijken van andere schermen.

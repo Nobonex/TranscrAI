@@ -12,7 +12,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private readonly List<CaptureResult> _intervals = [];
     private readonly LiveTranscript _segments = [];
     public LiveTranscript Passages => _segments;
-    private readonly Dictionary<string, long> _positions = [];
+    private readonly Dictionary<string, SpeechCursor?> _positions = [];
     private readonly LocalTranscription _transcription;
     private ICaptureInterval? _interval;
     private IDispatcherTimer? _timer;

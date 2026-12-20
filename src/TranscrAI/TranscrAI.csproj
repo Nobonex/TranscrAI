@@ -33,6 +33,7 @@
 		<MauiAsset Include="Resources\Raw\Caladea-OFL.txt" LogicalName="Caladea-OFL.txt" />
 		<MauiAsset Include="Resources\Raw\OpenSans-Apache-2.0.txt" LogicalName="OpenSans-Apache-2.0.txt" />
 		<MauiAsset Include="Resources\Raw\LocalSpeech-Notices.txt" LogicalName="LocalSpeech-Notices.txt" />
+		<MauiAsset Include="Resources\Raw\silero_vad.onnx" LogicalName="silero_vad.onnx" />
 		<MauiAsset Include="Resources\Fonts\Caladea-*.ttf" LogicalName="%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	</ItemGroup>
 	<ItemGroup>
@@ -50,6 +51,8 @@
 		<PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+		<!-- Use the native ONNX Runtime already supplied by sherpa-onnx on both platforms. -->
+		<PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.24.4" />
 		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
 		<!-- IdentityModel 8.25.0 otherwise resolves 10.0.2 (GHSA-jhxf-6qff-p2jg). -->
 		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />

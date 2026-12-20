@@ -1,95 +1,134 @@
 namespace TranscrAI.Services;
 
-// Consumed advances the WAV cursor. Only the part from Start to End goes to the recognizer.
+// All positions are in mono samples. Only [Start, End) goes to the recognizer.
 internal readonly record struct SpeechWindow(int Consumed, int Start, int End)
 {
     internal const int SampleRate = 16_000;
-    internal const int LiveSeconds = 7;
-    internal const int FinalSeconds = 9;
-    private const int FramesPerSecond = 50;
-    private const int FrameSize = SampleRate / FramesPerSecond;
-    private const int Padding = SampleRate / 5;
+    internal const int FrameSize = 512;
+    internal const int MaxSamples = 16 * SampleRate;
+    private const int Padding = 12; // 384 ms on either side of speech
+    private const int MinSpeech = 4;
+    private const int LongPhrase = 8 * SampleRate / FrameSize;
+    private const int BriefBreak = 5; // 160 ms
 
-    public static SpeechWindow Select(ReadOnlySpan<float> samples, bool lastWindow)
+    internal static SpeechWindow Select(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final)
     {
-        if (samples.IsEmpty)
-            return default;
+        var window = Locate(samples, probabilities, final);
+        if (window.End == 0)
+            return window;
 
-        // Measure 20 ms frames. Single peaks above a fixed amplitude are common even in pauses.
-        var levels = new float[(samples.Length + FrameSize - 1) / FrameSize];
-        for (var i = 0; i < levels.Length; i++)
-        {
-            var frame = samples.Slice(i * FrameSize, Math.Min(FrameSize, samples.Length - i * FrameSize));
-            double power = 0;
-            foreach (var sample in frame)
-                power += sample * sample;
-            levels[i] = (float)Math.Sqrt(power / frame.Length);
-        }
-
-        // Estimate background from the quietest tenth. Limit the threshold so continuous
-        // speech cannot raise it indefinitely, and retain context around soft consonants.
-        var sorted = (float[])levels.Clone();
-        Array.Sort(sorted);
-        var quiet = Math.Clamp(sorted[levels.Length / 10] * 1.6f, .00015f, .008f);
-        var first = Array.FindIndex(levels, level => level > quiet);
-        var last = Array.FindLastIndex(levels, level => level > quiet);
-        // Ignore an isolated 20 ms click. Keep a little live audio in case a word
-        // has just started when the recording writer updates the WAV header.
-        if (first == last)
-            return new(lastWindow ? samples.Length : Math.Max(0, samples.Length - Padding), 0, 0);
-
-        var start = Math.Max(0, first * FrameSize - Padding);
-        if (!lastWindow && start >= SampleRate)
-            return new(start, 0, 0); // Save the full live window for the upcoming phrase.
-
-        var cut = samples.Length;
-        if (!lastWindow && samples.Length - (last + 1) * FrameSize < SampleRate)
-        {
-            if (samples.Length < 6 * SampleRate)
-                return default;
-            cut = ChooseCut(levels, quiet, samples.Length >= LiveSeconds * SampleRate);
-            if (cut == 0)
-                return default;
-            last = Array.FindLastIndex(levels, cut / FrameSize - 1, level => level > quiet);
-        }
-
-        var end = Math.Min(cut, (last + 1) * FrameSize + Padding);
-        return new(cut, start, end);
+        // Isolated background sounds can look weakly speech-like for seconds.
+        // Confirm the passage as a whole so quiet words around a clear voice stay in it.
+        var confident = 0;
+        for (var i = window.Start / FrameSize; i * FrameSize < window.End; i++)
+            if (probabilities[i] >= .9f && ++confident >= 2)
+                return window;
+        return new(window.Consumed, 0, 0);
     }
 
-    private static int ChooseCut(float[] levels, float quiet, bool atLimit)
+    private static SpeechWindow Locate(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final)
     {
-        // Prefer the middle of a sustained pause. When speech runs on, use the
-        // lowest-energy 60 ms near the target instead of always splitting at 7 s.
-        const int earliest = 9 * FramesPerSecond / 2;
-        const int target = 6 * FramesPerSecond;
-        var best = 0;
-        var longest = 0;
+        var frames = Math.Min(probabilities.Length, MaxSamples / FrameSize);
+        var first = -1;
+        var last = 0;
         var run = 0;
-        var lowest = float.MaxValue;
-        var dip = 0;
-        for (var i = 3 * FramesPerSecond; i < levels.Length; i++)
+        var longest = 0;
+        var pause = 0;
+        for (var i = 0; i < frames; i++)
         {
-            run = levels[i] <= quiet ? run + 1 : 0;
-            var center = i + 1 - run / 2;
-            // An earlier break is worthwhile only for a clear phrase boundary.
-            var minimumPause = center < earliest ? 15 : 6; // 300 or 120 ms
-            if (run >= minimumPause &&
-                (run > longest || run == longest && Math.Abs(center - target) < Math.Abs(best - target)))
+            run = probabilities[i] >= (run == 0 ? .5f : .35f) ? run + 1 : 0;
+            if (run >= MinSpeech)
             {
-                longest = run;
-                best = center;
-            }
-            if (i >= earliest + 2)
-            {
-                var energy = levels[i - 2] + levels[i - 1] + levels[i];
-                if (energy < lowest || (energy == lowest && Math.Abs(i - 1 - target) < Math.Abs(dip - target)))
+                var onset = i + 1 - run;
+                if (first < 0)
+                    first = onset;
+                else if (run == MinSpeech && onset - last >= BriefBreak && last - first >= 3 * SampleRate / FrameSize)
                 {
-                    lowest = energy;
-                    dip = i - 1;
+                    // A much louder reply can drown out a soft voice in the same
+                    // recognizer input. Separate them only at a detected break.
+                    var middle = (last + onset) / 2 * FrameSize;
+                    if (LouderReply(samples, middle))
+                        return new(middle, Math.Max(0, first - Padding) * FrameSize, middle);
                 }
+                last = i + 1;
+            }
+            if (first < 0 || run != 0)
+                continue;
+
+            // Allow a hesitation within a sentence. Once we have enough context,
+            // a shorter breath can finish a passage without waiting for the limit.
+            var gap = i + 1 - last;
+            var length = last - first;
+            var requiredPause = length switch
+            {
+                < 2 * SampleRate / FrameSize => 50, // 1.6 s after a short lead-in
+                < LongPhrase => 36,                 // 1.15 s
+                _ => 16                             // 0.51 s
+            };
+            if (gap >= requiredPause)
+            {
+                var end = (last + Math.Min(Padding, gap / 2)) * FrameSize;
+                return new(end, Math.Max(0, first - Padding) * FrameSize, end);
+            }
+            if (length >= LongPhrase && gap > longest)
+            {
+                longest = gap;
+                pause = last + gap / 2;
             }
         }
-        return (best != 0 ? best : atLimit ? dip : 0) * FrameSize;
+
+        var atEnd = final && samples.Length <= MaxSamples;
+        if (first < 0)
+        {
+            // A word can have just started at a live read boundary.
+            var discard = Math.Max(0, frames - Padding - MinSpeech) * FrameSize;
+            return new(atEnd ? samples.Length : discard, 0, 0);
+        }
+
+        var start = Math.Max(0, first - Padding) * FrameSize;
+        if (atEnd)
+            return new(samples.Length, start, Math.Min(samples.Length, (last + Padding) * FrameSize));
+        if (start > 0 || frames < MaxSamples / FrameSize)
+            return new(start, 0, 0);
+
+        // Continuous speech: prefer a brief break over the quietest syllable.
+        // Never overlap two recognizer calls or lose samples at a forced cut.
+        var cut = longest >= BriefBreak ? pause * FrameSize : QuietestPoint(samples[..MaxSamples]);
+        return new(cut, 0, cut);
+    }
+
+    private static bool LouderReply(ReadOnlySpan<float> samples, int middle)
+    {
+        const int length = 3 * SampleRate / 2;
+        if (samples.Length - middle < length)
+            return false;
+        var before = Power(samples.Slice(middle - length, length));
+        var after = Power(samples.Slice(middle, length));
+        return after > 16 * before; // 12 dB over 1.5 seconds
+    }
+
+    private static double Power(ReadOnlySpan<float> samples)
+    {
+        double power = 0;
+        foreach (var sample in samples)
+            power += sample * sample;
+        return power;
+    }
+
+    private static int QuietestPoint(ReadOnlySpan<float> samples)
+    {
+        var lowest = double.MaxValue;
+        var cut = 0;
+        // Leave enough audio for the next word even if recording stops right now.
+        for (var i = samples.Length - Padding * FrameSize; i >= samples.Length * 3 / 4; i -= FrameSize)
+        {
+            var power = Power(samples.Slice(i - FrameSize, 2 * FrameSize));
+            if (power < lowest)
+            {
+                lowest = power;
+                cut = i;
+            }
+        }
+        return cut;
     }
 }
