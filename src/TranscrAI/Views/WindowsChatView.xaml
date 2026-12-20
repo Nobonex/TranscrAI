@@ -62,7 +62,7 @@
         </ScrollView>
         <Border Grid.Row="2" Style="{StaticResource Panel}" IsVisible="{Binding Models.AssistantMissing}">
             <VerticalStackLayout Spacing="8">
-                <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,248" ColumnSpacing="12">
                     <Label Text="Chatmodel" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
                     <Picker Grid.Column="1" ItemsSource="{Binding Models.AssistantNames}" SelectedIndex="{Binding Models.AssistantIndex}"
                             IsEnabled="{Binding Models.CanChangeAssistant}" SemanticProperties.Description="Chatmodel" />

@@ -12,7 +12,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private int _assistantIndex;
     public SpeechModelViewModel Speech { get; }
     public string[] LanguageChoices { get; } = ["Automatisch", "Nederlands", "Engels"];
-    public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => item.Name).ToArray();
+    public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => $"{item.Name} · {item.DownloadSize}").ToArray();
 
     public ModelsViewModel(SpeechModelViewModel speech, LocalSpeechModel files, IPreferences preferences)
     {
@@ -20,8 +20,9 @@ public sealed partial class ModelsViewModel : ObservableObject
         _files = files;
         _preferences = preferences;
         LanguageChoice = Math.Clamp(preferences.Get("advice.language", 0), 0, 2);
-        _assistantIndex = Math.Max(0, Array.FindIndex(ModelAdvice.Assistants,
-            item => item.Id == preferences.Get(AssistantKey, "")));
+        var saved = preferences.Get(AssistantKey, "");
+        var assistant = ModelAdvice.Assistants.FirstOrDefault(item => item.Id == saved) ?? ModelAdvice.Compact;
+        _assistantIndex = Array.IndexOf(ModelAdvice.Assistants, assistant);
     }
 
     [ObservableProperty]
@@ -44,7 +45,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     public string Recommendation => $"{Advice.Speech.Name}  +  {Advice.Assistant.Name}";
     public string Reason => Advice.Reason;
     public SpeechModelOption Assistant => ModelAdvice.Assistants[AssistantIndex];
-    public string AssistantDetails => $"{Assistant.DownloadSize} · Q4_K_M · {Assistant.License}";
+    public string AssistantDetails => $"Q4_K_M · {Assistant.License}";
     public string AssistantFile => Assistant.Files[0].Name;
     internal string ModelPath => _preferences.Get($"assistant.file.{Assistant.Id}", Path.Combine(_files.Folder, AssistantFile));
 
@@ -96,7 +97,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (!Speech.CanSelectModel || AssistantBusy || !HasProfile)
             return;
         AssistantIndex = Array.IndexOf(ModelAdvice.Assistants, Advice.Assistant);
-        Speech.SelectForLanguage(Advice.Speech, LanguageChoice == 2 ? 1 : 0);
+        Speech.SelectForLanguage(Advice.Speech, LanguageChoice switch { 1 => 0, 2 => 1, _ => 2 });
     }
 
     private void RefreshAssistant()

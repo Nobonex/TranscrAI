@@ -393,7 +393,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
                             TranscriptStatus = "Geen tekst herkend. Audio blijft beschikbaar. Probeer opnieuw via Sessies of verwijder de audio.";
                             return;
                         }
-                        var document = new TranscriptDocument(SessionTitle!, _language!, Guid.NewGuid(), final);
+                        var document = new TranscriptDocument(SessionTitle!, _language!, Guid.NewGuid(), final)
+                            { SpeechModelId = _sessionModel!.Id };
                         await _recordings.SaveTranscriptAsync(Folder, document);
                         TranscriptStatus = "Transcript opgeslagen in Sessies.";
                         if (_labelSpeakers)

@@ -37,7 +37,8 @@ internal abstract class LocalSpeechEngine : IDisposable
 
         public WhisperEngine(SpeechModelOption option, string folder)
         {
-            _useShortContext = OperatingSystem.IsAndroid() || option == SpeechModelCatalog.Large;
+            _useShortContext = OperatingSystem.IsAndroid() || option == SpeechModelCatalog.Large ||
+                option == SpeechModelCatalog.Turbo || option == SpeechModelCatalog.Medium;
             _factory = WhisperFactory.FromPath(Path.Combine(folder, option.Files[0].Name));
             try { _ = _factory.CreateBuilder(); }
             catch (WhisperModelLoadException ex)
@@ -50,8 +51,8 @@ internal abstract class LocalSpeechEngine : IDisposable
         public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language,
             Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
         {
-            if (language is not ("nl" or "en"))
-                throw new InvalidOperationException("Kies Nederlands of Engels voor Whisper.");
+            if (language is not ("nl" or "en" or "auto"))
+                throw new InvalidOperationException("Kies een geldige transcriptietaal.");
             List<(TimeSpan Start, TimeSpan End, string Text)> segments;
             try { segments = await DecodeAsync(samples, language, retry: false, token); }
             catch (WhisperProcessingException ex)
@@ -79,7 +80,11 @@ internal abstract class LocalSpeechEngine : IDisposable
             ReadOnlyMemory<float> samples, string language, bool retry, CancellationToken token)
         {
             // Independent windows can belong to different sources or even different recordings.
-            var builder = _factory.CreateBuilder().WithLanguage(language).WithNoContext().WithThreads(Threads);
+            var builder = _factory.CreateBuilder().WithNoContext().WithThreads(Threads);
+            if (language == "auto")
+                builder.WithLanguageDetection();
+            else
+                builder.WithLanguage(language);
             if (retry)
             {
                 builder.WithPrompt("Nederlandstalig gesprek.").WithTemperature(0).WithTemperatureInc(0);

@@ -116,8 +116,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         return _match;
     }
 
-    public string[] Languages { get; } = ["Nederlands · Whisper Small", "Engels · Whisper Small",
-        "Nederlands · Whisper large-v3", "Engels · Whisper large-v3", "Automatisch · Parakeet"];
+    public string[] Languages { get; } = SpeechModelCatalog.RecoveryOptions.Select(item =>
+        $"{item.Model.Name} · {item.Language switch { "en" => "Engels", "auto" => "Automatisch", _ => "Nederlands" }}").ToArray();
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
 #if WINDOWS
@@ -229,8 +229,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_saved?.Segments is null || _saved.Segments.Any(segment => segment?.Text is null))
             _saved = null;
         var language = _saved?.Language ?? _manifest?.Language;
-        RecoveryLanguageIndex = language == "auto" || (_saved is null && _manifest?.SpeechModelId == SpeechModelCatalog.Parakeet.Id)
-            ? 4 : (_manifest?.SpeechModelId == SpeechModelCatalog.Large.Id ? 2 : 0) + (language == "en" ? 1 : 0);
+        // Older transcripts only supported automatic recognition with Parakeet.
+        var modelId = _saved?.SpeechModelId ?? (_saved?.Language == "auto" ? null : _manifest?.SpeechModelId);
+        RecoveryLanguageIndex = SpeechModelCatalog.RecoveryIndex(modelId, language);
         Title = _saved?.Title ?? session.Title;
         Passages.Clear();
         foreach (var segment in _saved?.Segments ?? [])
@@ -303,7 +304,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 .Select(passage => passage.ToSegment()).ToArray();
             if (title != _saved!.Title || !_saved.Segments.SequenceEqual(text))
             {
-                var document = new TranscriptDocument(title, _saved.Language, Guid.NewGuid(), text);
+                var document = _saved with { Title = title, Revision = Guid.NewGuid(), Segments = text };
                 await recordings.SaveTranscriptAsync(_session!.Folder, document);
                 _saved = document;
             }
@@ -337,15 +338,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     "Transcript herstellen", "Annuleren"))
                 return;
             ClosePlayback();
-            var (option, language) = RecoveryLanguageIndex switch
-            {
-                0 => (SpeechModelCatalog.Small, "nl"),
-                1 => (SpeechModelCatalog.Small, "en"),
-                2 => (SpeechModelCatalog.Large, "nl"),
-                3 => (SpeechModelCatalog.Large, "en"),
-                4 => (SpeechModelCatalog.Parakeet, "auto"),
-                _ => throw new InvalidOperationException("Kies eerst een taal en model.")
-            };
+            if ((uint)RecoveryLanguageIndex >= SpeechModelCatalog.RecoveryOptions.Length)
+                throw new InvalidOperationException("Kies eerst een taal en model.");
+            var (option, language) = SpeechModelCatalog.RecoveryOptions[RecoveryLanguageIndex];
             Status = $"{option.Name} controleren…";
             if (!await speech.PrepareAsync(option, cancellationToken: token))
                 throw new InvalidOperationException($"Download {option.Name} via {(OperatingSystem.IsWindows() ? "Modellen" : "Instellingen")} om deze opname te herstellen.");
@@ -374,7 +369,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 final = await analysis.LabelAsync(final, tracks, option, language, token);
             }
             token.ThrowIfCancellationRequested();
-            var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final);
+            var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final)
+                { SpeechModelId = option.Id };
             await recordings.SaveTranscriptAsync(folder, transcript);
             _saved = transcript;
             SearchText = null;

@@ -2,7 +2,10 @@ using NAudio.Wave;
 
 namespace TranscrAI.Services;
 
-public sealed record TranscriptDocument(string Title, string Language, Guid Revision, TranscriptSegment[] Segments);
+public sealed record TranscriptDocument(string Title, string Language, Guid Revision, TranscriptSegment[] Segments)
+{
+    public string? SpeechModelId { get; init; }
+}
 public sealed record TranscriptTrack(string File, string Source, TimeSpan Offset, bool Complete);
 
 public sealed class LocalTranscription(LocalSpeechModel model) : IDisposable
