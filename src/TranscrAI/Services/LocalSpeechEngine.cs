@@ -99,7 +99,9 @@ internal abstract class LocalSpeechEngine : IDisposable
                 builder.WithPrompt("Nederlandstalig gesprek.").WithTemperature(0).WithTemperatureInc(0);
                 builder.WithBeamSearchSamplingStrategy(strategy => strategy.WithBeamSize(4));
             }
-            else if (_useShortContext)
+            // 512 encoder positions cover only 10.24 seconds. Leave headroom for
+            // the end of a word and use Whisper's full context for longer passages.
+            else if (_useShortContext && samples.Length <= 6 * LocalTranscription.SampleRate)
                 builder.WithAudioContextSize(512);
 
             var result = new List<(TimeSpan, TimeSpan, string)>();
@@ -132,9 +134,8 @@ internal abstract class LocalSpeechEngine : IDisposable
             _recognizer.Decode(stream);
             token.ThrowIfCancellationRequested();
             var result = stream.Result;
-            var seconds = result.Timestamps is { Length: > 0 } times && float.IsFinite(times[0])
-                ? Math.Clamp(times[0], 0, (float)samples.Length / LocalTranscription.SampleRate) : 0;
-            publish(TimeSpan.FromSeconds(seconds), TimeSpan.FromSeconds((double)samples.Length / LocalTranscription.SampleRate), result.Text);
+            var duration = TimeSpan.FromSeconds((double)samples.Length / LocalTranscription.SampleRate);
+            ParakeetPassages.Publish(result.Text, result.Tokens, result.Timestamps, duration, publish);
             return Task.CompletedTask;
         }
 

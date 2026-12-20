@@ -49,7 +49,7 @@ De gedeelde transcriptiecode draaide met de modellen uit de app op Linux x64 en 
 - De vergelijking met het veld `transcription` negeert hoofdletters en leestekens. Verschillen in getalnotatie en woordsplitsing tellen mee. De WER is de som van invoegingen, weglatingen en vervangingen gedeeld door het aantal referentiewoorden.
 - Ook na de wijziging verzon Whisper Small soms tekst bij bijgeluiden. De steekproeven zijn klein en verschillen per model. De kwaliteit via fysieke apparaten, de vertraging tijdens het opnemen en Engelstalige gesprekken moeten nog worden getoetst.
 
-Controleer de fragmentgrenzen zonder modeldownload met `dotnet run --file scripts/test-speech-window.cs` vanuit de repomap.
+Controleer de pauzekeuze, tijdmarkeringen en voortgang per WAV met `dotnet run --file scripts/test-speech-window.cs`. Test de meegeleverde Silero-spraakdetectie met `dotnet run --file scripts/test-speech-detection.cs`. Voeg aan die laatste opdracht `-- <spraak.wav>` toe voor een proef met een korte gesproken zin (maximaal 12 s) op de oorspronkelijke sterkte en 27 dB zachter. Beide scripts draaien vanuit de repomap zonder modeldownload.
 
 ## Voorlopige meetdoelen voor lokale transcriptie
 

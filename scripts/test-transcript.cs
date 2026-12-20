@@ -3,6 +3,7 @@
 #:include ../src/TranscrAI/Services/TranscriptSpeakers.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
 #:include ../src/TranscrAI/Services/DutchTranscript.cs
+#:include ../src/TranscrAI/Services/ParakeetPassages.cs
 #:include ../src/TranscrAI/ViewModels/LiveTranscript.cs
 
 using System.Collections.Specialized;
@@ -25,6 +26,29 @@ Check(!DutchTranscript.PreferRetry(english, "Ik denk het."), "Truncated retry");
 Check(!DutchTranscript.PreferRetry(english, english), "Still English");
 
 static TimeSpan At(double seconds) => TimeSpan.FromSeconds(seconds);
+var parts = new List<(TimeSpan Start, TimeSpan End, string Text)>();
+void Publish(TimeSpan start, TimeSpan end, string text) => parts.Add((start, end, text));
+const string response = "Hoe laat? Om 10.30 uur.";
+string[] tokens = [" Hoe", " laat", "?", " Om", " 10", ".", "30", " uur", "."];
+float[] times = [.25f, 1, 2, 4, 5, 6, 7, 8, 9];
+ParakeetPassages.Publish(response, tokens, times, At(10), Publish);
+Check(parts.SequenceEqual([(At(.25), At(4), "Hoe laat?"), (At(4), At(10), "Om 10.30 uur.")]),
+    "Keep Parakeet sentence timestamps and decimal points after one decode");
+var dialogue = parts.Select(p => new TranscriptSegment(p.Start, "Mic", p.Text) { End = p.End }).ToArray();
+TranscriptSpeakers.Annotate(dialogue, "Mic", [new(At(.25), At(4), 1), new(At(4), At(10), 2)]);
+Check(dialogue is [{ Speaker: 1, MultipleSpeakers: false }, { Speaker: 2, MultipleSpeakers: false }],
+    "Assign separate speakers after a timed Parakeet sentence break");
+parts.Clear();
+ParakeetPassages.Publish("Wie? Wij.", [" Wie", "?", " Wij", "."], [.25f, 1, 4, 5], At(7), Publish);
+Check(parts.SequenceEqual([(At(.25), At(7), "Wie? Wij.")]), "Keep a short Parakeet passage intact");
+parts.Clear();
+ParakeetPassages.Publish(response, [" Other", ".", " text"], [1, 3, 5], At(10), Publish);
+ParakeetPassages.Publish(response, tokens, null, At(10), Publish);
+times[3] = float.NaN;
+ParakeetPassages.Publish(response, tokens, times, At(10), Publish);
+Check(parts.SequenceEqual([(At(1), At(10), response), (At(0), At(10), response), (At(.25), At(10), response)]),
+    "Keep the original transcript when token alignment or timing is unavailable");
+
 static TranscriptSegment Segment(double begin, double end, string source) =>
     new(At(begin), source, "Ja") { End = At(end) };
 var sorted = TranscriptSpeakers.Order([Segment(2, 4, "System"), Segment(0, 3, "Mic"), Segment(3.9, 6, "Mic")]);

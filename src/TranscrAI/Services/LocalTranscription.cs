@@ -1,3 +1,4 @@
+using Microsoft.ML.OnnxRuntime;
 using NAudio.Wave;
 
 namespace TranscrAI.Services;
@@ -12,9 +13,10 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
 {
     private readonly SemaphoreSlim _processing = new(1, 1);
     private LocalSpeechEngine? _engine;
+    private SpeechDetector? _detector;
     private SpeechModelOption? _loadedModel;
     internal const int SampleRate = SpeechWindow.SampleRate;
-    private const int MinimumSeconds = 2;
+    private const int MaxOverlapSeconds = 9;
 
     public async Task<bool> PrepareAsync(SpeechModelOption option, IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
@@ -29,7 +31,10 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             try
             {
                 if (installed)
+                {
+                    _detector ??= await LoadDetectorAsync(cancellationToken);
                     GetEngine(option);
+                }
                 else
                     LocalSpeechEngine.CheckRuntime(option);
             }
@@ -39,18 +44,22 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
         return installed;
     }
 
-    public Task ReadAvailableAsync(SpeechModelOption option, string language, IReadOnlyList<TranscriptTrack> tracks,
-        Dictionary<string, long> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
+    internal Task ReadAvailableAsync(SpeechModelOption option, string language, IReadOnlyList<TranscriptTrack> tracks,
+        Dictionary<string, SpeechCursor?> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
             await _processing.WaitAsync(cancellationToken);
             try
             {
+                var detector = _detector ??= await LoadDetectorAsync(cancellationToken);
                 var engine = GetEngine(option);
                 var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
                 foreach (var track in tracks)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    // Closed tracks need only a completion marker, not a retained audio buffer.
+                    if (positions.TryGetValue(track.File, out var cursor) && cursor is null)
+                        continue;
                     if (!File.Exists(track.File))
                     {
                         if (track.Complete)
@@ -64,67 +73,54 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
                     if (!track.Complete && stream.Length < 44)
                         continue;
                     using var reader = new WaveFileReader(stream);
-                    var format = reader.WaveFormat;
-                    var start = positions.GetValueOrDefault(track.File);
-                    reader.Position = start;
-                    var minimum = format.AverageBytesPerSecond * MinimumSeconds;
-                    if (start >= reader.Length)
-                        continue;
-
-                    var liveBytes = format.AverageBytesPerSecond * SpeechWindow.LiveSeconds;
-                    var finalBytes = format.AverageBytesPerSecond * SpeechWindow.FinalSeconds;
-                    var buffer = new byte[track.Complete ? finalBytes : liveBytes];
-                    while (reader.Length - reader.Position >= minimum || (track.Complete && reader.Position < reader.Length))
+                    cursor ??= positions[track.File] = new SpeechCursor();
+                    await cursor.ReadAsync(reader, track.Complete, detector, async (start, speech) =>
                     {
-                        var position = reader.Position;
-                        var offset = track.Offset + TimeSpan.FromSeconds((double)reader.Position / format.AverageBytesPerSecond);
-                        // Keep a short final remainder with its preceding speech when it fits.
-                        var remaining = reader.Length - position;
-                        var size = remaining <= buffer.Length ? (int)remaining : liveBytes;
-                        var count = reader.Read(buffer, 0, size);
-                        if (count == 0)
-                            break;
-
-                        var samples = SpeechAudio.ToMono16k(buffer.AsSpan(0, count), format);
-                        var window = SpeechWindow.Select(samples, track.Complete && reader.Position == reader.Length);
-                        var cut = window.Consumed;
-                        if (cut == 0)
-                            break;
-
-                        var speechLength = window.End - window.Start;
-                        if (speechLength >= SampleRate / 10)
+                        var offset = track.Offset + start;
+                        var duration = TimeSpan.FromSeconds((double)speech.Length / SampleRate);
+                        var segments = new List<TranscriptSegment>();
+                        await engine.RecognizeAsync(speech, language, vocabulary, (segmentStart, segmentEnd, value) =>
                         {
-                            offset += TimeSpan.FromSeconds((double)window.Start / SampleRate);
-                            var speech = samples.AsMemory(window.Start, speechLength);
-                            var segments = new List<TranscriptSegment>();
-                            await engine.RecognizeAsync(speech, language, vocabulary, (segmentStart, segmentEnd, value) =>
+                            var text = value.Trim();
+                            if (IsSpeech(text))
                             {
-                                var text = value.Trim();
-                                if (IsSpeech(text))
+                                var startTime = TimeSpan.FromTicks(Math.Clamp(segmentStart.Ticks, 0, duration.Ticks));
+                                var endTime = TimeSpan.FromTicks(Math.Clamp(segmentEnd.Ticks, startTime.Ticks, duration.Ticks));
+                                var corrected = vocabulary.Apply(text);
+                                segments.Add(new TranscriptSegment(offset + startTime, track.Source, text)
                                 {
-                                    var duration = TimeSpan.FromSeconds((double)speechLength / SampleRate);
-                                    var startTime = TimeSpan.FromTicks(Math.Clamp(segmentStart.Ticks, 0, duration.Ticks));
-                                    var endTime = TimeSpan.FromTicks(Math.Clamp(segmentEnd.Ticks, startTime.Ticks, duration.Ticks));
-                                    var corrected = vocabulary.Apply(text);
-                                    segments.Add(new TranscriptSegment(offset + startTime, track.Source, text)
-                                    {
-                                        End = offset + endTime,
-                                        CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(corrected)
-                                    }.Correct(corrected));
-                                }
-                            }, cancellationToken);
-                            foreach (var segment in segments)
-                                publish(segment);
-                        }
-                        var consumed = cut == samples.Length ? count :
-                            (int)((long)cut * format.SampleRate / SampleRate) * format.BlockAlign;
-                        reader.Position = position + consumed;
-                        positions[track.File] = reader.Position;
-                    }
+                                    End = offset + endTime,
+                                    CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(corrected)
+                                }.Correct(corrected));
+                            }
+                        }, cancellationToken);
+                        foreach (var segment in segments)
+                            publish(segment);
+                    }, cancellationToken);
+                    if (track.Complete)
+                        positions[track.File] = null;
                 }
+            }
+            catch (OnnxRuntimeException ex)
+            {
+                throw new InvalidOperationException("Spraakdetectie is onderbroken. Probeer de opname opnieuw te transcriberen.", ex);
             }
             finally { _processing.Release(); }
         }, cancellationToken);
+
+    private static async Task<SpeechDetector> LoadDetectorAsync(CancellationToken token)
+    {
+        // Check the Android ABI before the first ONNX call, even when using Whisper.
+        ParakeetRecognizer.CheckOnnxArchitecture();
+        using var stream = await FileSystem.OpenAppPackageFileAsync("silero_vad.onnx");
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, token);
+        try { return new SpeechDetector(buffer.ToArray()); }
+        catch (OnnxRuntimeException ex)
+        {
+            throw new InvalidOperationException("Lokale spraakdetectie kon niet worden geladen.", ex);
+        }
+    }
 
     internal async Task<string> ReadOverlapAsync(SpeechModelOption option, string language,
         TranscriptTrack track, TimeSpan start, TimeSpan end, CancellationToken token)
@@ -140,7 +136,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             if (last - first < format.SampleRate / 2)
                 return "";
             reader.Position = first * format.BlockAlign;
-            var frames = Math.Min(last - first, SpeechWindow.FinalSeconds * (long)format.SampleRate);
+            var frames = Math.Min(last - first, MaxOverlapSeconds * (long)format.SampleRate);
             var buffer = new byte[checked((int)(frames * format.BlockAlign))];
             reader.ReadExactly(buffer);
             var samples = SpeechAudio.ToMono16k(buffer, format);
@@ -174,6 +170,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
     public void Dispose()
     {
         _engine?.Dispose();
+        _detector?.Dispose();
         _processing.Dispose();
     }
 
