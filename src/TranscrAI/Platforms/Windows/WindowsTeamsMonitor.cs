@@ -80,11 +80,13 @@ internal static class WindowsTeamsMonitor
     {
         IUIAutomation automation = new CUIAutomation8();
         var root = automation.GetRootElement();
-        var leave = automation.CreateAndCondition(
+        var leaveButton = automation.CreateAndCondition(
             automation.CreatePropertyCondition(UIA_ControlTypePropertyId, UIA_ControlTypeIds.UIA_ButtonControlTypeId),
             automation.CreateOrCondition(
                 automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, "hangup-button"),
                 automation.CreatePropertyCondition(UIA_AutomationIdPropertyId, "hangup-main-btn")));
+        var leave = automation.CreateAndCondition(leaveButton,
+            automation.CreatePropertyCondition(UIA_IsEnabledPropertyId, true));
         var result = TeamsState.Idle;
         foreach (var id in processIds)
         {
@@ -96,7 +98,7 @@ internal static class WindowsTeamsMonitor
             {
                 try
                 {
-                    if (windows.GetElement(i).FindFirst(TreeScope.TreeScope_Descendants, leave) is { CurrentIsEnabled: 1 })
+                    if (windows.GetElement(i).FindFirst(TreeScope.TreeScope_Descendants, leave) is not null)
                         return TeamsState.InCall;
                 }
                 catch (COMException) { result = TeamsState.Unavailable; }

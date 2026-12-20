@@ -8,7 +8,19 @@ $button = New-Object Windows.Controls.Button
 $window.Title = 'TranscrAI - UI Automation test'
 $window.Width = 320
 $window.Height = 120
-$window.Content = $button
+$panel = New-Object Windows.Controls.StackPanel
+$disabled = New-Object Windows.Controls.Button
+[Windows.Automation.AutomationProperties]::SetAutomationId($disabled, 'hangup-button')
+$disabled.Content = 'Inactive control'
+$disabled.IsEnabled = $false
+[void]$panel.Children.Add($disabled)
+[void]$panel.Children.Add($button)
+$window.Content = $panel
+$main = New-Object Windows.Window
+$main.Title = 'TranscrAI - main window without call'
+$main.Width = 280
+$main.Height = 90
+$main.Show()
 $window.Show()
 function Assert-Toolbar($id, $enabled, $expected) {
     [Windows.Automation.AutomationProperties]::SetAutomationId($button, $id)
@@ -31,6 +43,10 @@ try {
     Assert-Toolbar 'hangup-button' $false 'Idle'
     Assert-Toolbar 'hangup-button' $true 'InCall'
     Assert-Toolbar 'hangup-main-btn' $true 'InCall'
+    $window.WindowState = 'Minimized'
+    Assert-Toolbar 'hangup-main-btn' $true 'InCall'
+    Assert-Toolbar 'microphone-button' $true 'Idle'
 } finally {
     $window.Close()
+    $main.Close()
 }

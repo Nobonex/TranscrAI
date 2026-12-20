@@ -81,6 +81,24 @@ notify!(TeamsState.InCall);
 notify(TeamsState.Idle);
 WindowsAudioDevices.Pending.SetResult(["mic", "out"]);
 Check(capture.Starts == 4, "Call ended during device discovery");
+WindowsAudioDevices.Pending = new();
+WindowsAudioDevices.Pending.SetException(new InvalidOperationException("Headset connecting"));
+notify(TeamsState.InCall);
+Check(capture.Starts == 4 && teams.Error is not null, "Unavailable communication endpoint");
+WindowsAudioDevices.Pending = null;
+notify(TeamsState.InCall);
+Check(capture.Starts == 5 && teams.Error is null, "Retry after headset becomes available");
+notify(TeamsState.Idle);
+WindowsAudioDevices.Pending = new();
+WindowsAudioDevices.Pending.SetException(new InvalidOperationException("No headset"));
+for (var sample = 0; sample < 3; sample++)
+    notify(TeamsState.InCall);
+WindowsAudioDevices.Pending = null;
+notify(TeamsState.InCall);
+Check(capture.Starts == 5 && teams.Error is not null, "Bound retries if device stays unavailable");
+notify(TeamsState.Idle);
+notify(TeamsState.InCall);
+Check(capture.Starts == 6, "New call after device failure");
 teams.Stop();
 Console.WriteLine("Alle controles van de Teams-opname zijn geslaagd.");
 

@@ -13,6 +13,7 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
     private CancellationTokenSource? _monitor;
     private bool _ready;
     private bool _handled;
+    private int _deviceFailures;
     private int _generation;
     private Task _transition = Task.CompletedTask;
 
@@ -126,7 +127,10 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
         Error = null;
         // A manual stop must survive duplicate notifications and transient failures.
         if (state != TeamsState.Unavailable || _capture.IsTeamsRecording)
+        {
             _handled = false;
+            _deviceFailures = 0;
+        }
         if (_transition.IsCompleted && !_capture.IsTeamsRecording)
             return;
         _transition = ApplyAsync(_transition, ++_generation, start: false);
@@ -144,6 +148,8 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException or IOException)
         {
+            if (generation != _generation)
+                return;
             Error = start ? "Teams-opname mislukt. Controleer de standaardapparaten voor communicatie in Windows."
                 : "De Teams-opname kon niet worden afgerond. Controleer de opname.";
         }
@@ -162,10 +168,27 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
     {
         if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
             return;
-        var sources = await WindowsAudioDevices.CallSourcesAsync();
-        if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
+        // A headset may still be switching to its communications endpoint at join.
+        // Retry only discovery, never an actual recording that the user may have stopped.
+        var discovered = false;
+        try
+        {
+            var sources = await WindowsAudioDevices.CallSourcesAsync();
+            discovered = true;
+            if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
+                return;
+            await _capture.StartTeamsAsync(sources);
+        }
+        catch (Exception ex) when (!discovered && ex is COMException or InvalidOperationException)
+        {
+            if (generation != _generation)
+                return;
+            if (++_deviceFailures >= 3)
+                throw;
+            Error = "Wachten op de communicatieapparaten van Windows…";
+            _handled = false;
             return;
-        await _capture.StartTeamsAsync(sources);
+        }
         if (!_capture.IsTeamsRecording && generation == _generation)
             Error = _capture.Message ?? "De Teams-opname kon niet starten.";
     }
