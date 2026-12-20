@@ -1,0 +1,126 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.Views.WindowsSetupView" x:DataType="vm:SetupWizardViewModel">
+    <ContentView.Resources>
+        <Style x:Key="Field" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+    </ContentView.Resources>
+    <Grid RowDefinitions="Auto,*,Auto,Auto" MaximumWidthRequest="680" HeightRequest="480"
+          VerticalOptions="Start" RowSpacing="16">
+        <Label Text="{Binding Heading}" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+        <ScrollView x:Name="StepContent" Grid.Row="1">
+            <VerticalStackLayout Spacing="16" Padding="0,4,0,12" IsEnabled="{Binding CanEdit}">
+                <VerticalStackLayout IsVisible="{Binding ShowsSpeech}" Spacing="20">
+                    <Grid ColumnDefinitions="176,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="16">
+                        <Label Text="Transcriptietaal" Style="{StaticResource Field}" />
+                        <Picker Grid.Column="1" ItemsSource="{Binding Models.LanguageChoices}" SelectedIndex="{Binding LanguageIndex}"
+                                SemanticProperties.Description="Taal van de opnames" />
+                        <Label Grid.Row="1" Text="Transcriptiemodel" Style="{StaticResource Field}" />
+                        <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Models.Speech.ModelNames}" SelectedIndex="{Binding SpeechIndex}"
+                                SemanticProperties.Description="Transcriptiemodel kiezen" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <ActivityIndicator IsVisible="{Binding Models.Detecting}" IsRunning="{Binding Models.Detecting}" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding Models.HasProfile}">
+                        <Label Text="Aanbevolen voor deze pc" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Label Text="{Binding Recommended}" Style="{StaticResource GroupTitle}" VerticalOptions="Center"
+                                   ToolTipProperties.Text="{Binding Reason}" />
+                            <Button Grid.Column="1" Text="Advies gebruiken" Command="{Binding RecommendSpeechCommand}">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding UsingAdvice}" Value="True" TargetType="Button">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding Models.Profile.Processor}" Style="{StaticResource MutedLabel}"
+                                   LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding Models.Profile.Processor}" />
+                            <Label Grid.Column="1" Text="{Binding Models.Profile.Memory, StringFormat='{0} RAM'}" Style="{StaticResource MutedLabel}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+                <VerticalStackLayout IsVisible="{Binding ShowsExtras}" Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Chat over opnames" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Chat}" SemanticProperties.Description="Chat over opnames" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Grammatica corrigeren na opname" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Grammar}" SemanticProperties.Description="Grammatica corrigeren na opname"
+                                ToolTipProperties.Text="Het model past de tekst na het stoppen aan. De oorspronkelijke passages blijven beschikbaar." />
+                    </Grid>
+                    <Grid ColumnDefinitions="176,*" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="12"
+                          IsVisible="{Binding NeedsAssistant}" Margin="0,4,0,8">
+                        <Label Text="Lokaal taalmodel" Style="{StaticResource Field}" />
+                        <Picker Grid.Column="1" ItemsSource="{Binding Models.AssistantNames}" SelectedIndex="{Binding AssistantIndex}"
+                                SemanticProperties.Description="Taalmodel voor chat en grammatica" />
+                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding AssistantAdvice}" Style="{StaticResource MutedLabel}" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" Margin="0,4" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Sprekers onderscheiden na afloop" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Speakers}" SemanticProperties.Description="Sprekers onderscheiden na afloop" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Teams-gesprekken automatisch opnemen" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Teams}" SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
+                    </Grid>
+                    <Label Text="{StaticResource TeamsHint}" Style="{StaticResource MutedLabel}" IsVisible="{Binding Teams}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout IsVisible="{Binding ShowsAudio}" Spacing="16">
+                    <views:WindowsAudioSourcesView BindingContext="{Binding Devices}" />
+                    <Label Text="Schakel minstens één audiobron in." Style="{StaticResource MutedLabel}" IsVisible="False">
+                        <Label.Triggers>
+                            <MultiTrigger TargetType="Label">
+                                <MultiTrigger.Conditions>
+                                    <BindingCondition Binding="{Binding Devices.UseMicrophone}" Value="False" />
+                                    <BindingCondition Binding="{Binding Devices.UseSystemAudio}" Value="False" />
+                                </MultiTrigger.Conditions>
+                                <Setter Property="IsVisible" Value="True" />
+                            </MultiTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </VerticalStackLayout>
+                <VerticalStackLayout IsVisible="{Binding ShowsSummary}" Spacing="16">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Summary}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SetupSummaryRow">
+                                <Grid ColumnDefinitions="1.15*,1.4*,104" ColumnSpacing="12">
+                                    <Label Text="{Binding Label}" Style="{StaticResource Field}" />
+                                    <Label Grid.Column="1" Text="{Binding Value}" LineBreakMode="TailTruncation"
+                                           ToolTipProperties.Text="{Binding Value}" VerticalOptions="Center" />
+                                    <Label Grid.Column="2" Text="{Binding Download}" Style="{StaticResource MutedLabel}"
+                                           HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Te downloaden" Style="{StaticResource GroupTitle}" />
+                        <Label Grid.Column="1" Text="{Binding Total}" Style="{StaticResource GroupTitle}" />
+                    </Grid>
+                    <Label Text="{Binding Folder}" Style="{StaticResource MutedLabel}" LineBreakMode="MiddleTruncation"
+                           ToolTipProperties.Text="{Binding Folder}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="2" Spacing="8" IsVisible="{Binding HasStatus}">
+            <Label Text="{Binding Status}" />
+            <ProgressBar Progress="{Binding Progress}" IsVisible="{Binding Downloading}" SemanticProperties.Description="Downloadvoortgang"
+                         ProgressColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Button Text="{Binding ExitLabel}" Command="{Binding ExitCommand}" Style="{StaticResource MenuButton}" />
+            <Button Grid.Column="2" Text="Terug" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+            <Button Grid.Column="3" Text="{Binding NextLabel}" Command="{Binding NextCommand}" IsEnabled="{Binding CanContinue}"
+                    Style="{StaticResource PrimaryButton}" MinimumWidthRequest="120" />
+        </Grid>
+    </Grid>
+</ContentView>

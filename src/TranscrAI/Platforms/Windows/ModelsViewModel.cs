@@ -8,21 +8,35 @@ public sealed partial class ModelsViewModel : ObservableObject
 {
     private readonly LocalSpeechModel _files;
     private readonly IPreferences _preferences;
+    private readonly PersonalDictionary _dictionary;
     private const string AssistantKey = "assistant.model";
+    private const string ChatKey = "assistant.chat";
+    private const string GrammarKey = "assistant.grammar";
     private int _assistantIndex;
     public SpeechModelViewModel Speech { get; }
     public string[] LanguageChoices { get; } = ["Automatisch", "Nederlands", "Engels"];
-    public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => item.Name).ToArray();
+    public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => $"{item.Name} · {item.DownloadSize}").ToArray();
 
-    public ModelsViewModel(SpeechModelViewModel speech, LocalSpeechModel files, IPreferences preferences)
+    public ModelsViewModel(SpeechModelViewModel speech, LocalSpeechModel files, IPreferences preferences,
+        PersonalDictionary dictionary)
     {
         Speech = speech;
         _files = files;
         _preferences = preferences;
+        _dictionary = dictionary;
+        // Keep chat visible on upgrade. Skipping first-run setup leaves all optional features off.
+        var upgrade = !preferences.ContainsKey("setup.completed") &&
+            (preferences.Get("advice.presented", false) || preferences.ContainsKey("local-transcription-model"));
+        HasCompletedSetup = preferences.Get("setup.completed", upgrade);
+        ChatEnabled = preferences.Get(ChatKey, upgrade);
+        GrammarEnabled = preferences.Get(GrammarKey, false);
         LanguageChoice = Math.Clamp(preferences.Get("advice.language", 0), 0, 2);
-        _assistantIndex = Math.Max(0, Array.FindIndex(ModelAdvice.Assistants,
-            item => item.Id == preferences.Get(AssistantKey, "")));
+        var saved = preferences.Get(AssistantKey, "");
+        var assistant = ModelAdvice.Assistants.FirstOrDefault(item => item.Id == saved) ?? ModelAdvice.Compact;
+        _assistantIndex = Array.IndexOf(ModelAdvice.Assistants, assistant);
     }
+
+    internal bool HasCompletedSetup { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Recommendation), nameof(Reason), nameof(HasProfile), nameof(Detecting))]
@@ -44,9 +58,11 @@ public sealed partial class ModelsViewModel : ObservableObject
     public string Recommendation => $"{Advice.Speech.Name}  +  {Advice.Assistant.Name}";
     public string Reason => Advice.Reason;
     public SpeechModelOption Assistant => ModelAdvice.Assistants[AssistantIndex];
-    public string AssistantDetails => $"{Assistant.DownloadSize} · Q4_K_M · {Assistant.License}";
+    public string AssistantDetails => $"Q4_K_M · {Assistant.License}";
     public string AssistantFile => Assistant.Files[0].Name;
-    internal string ModelPath => _preferences.Get($"assistant.file.{Assistant.Id}", Path.Combine(_files.Folder, AssistantFile));
+    internal string? ExternalPath(SpeechModelOption assistant) =>
+        _preferences.Get<string?>($"assistant.file.{assistant.Id}", null);
+    internal string ModelPath => ExternalPath(Assistant) ?? Path.Combine(_files.Folder, AssistantFile);
 
     public int AssistantIndex
     {
@@ -64,7 +80,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AssistantMissing))]
+    [NotifyPropertyChangedFor(nameof(AssistantMissing), nameof(CanToggleGrammar))]
     public partial bool AssistantReady { get; private set; }
 
     [ObservableProperty]
@@ -81,6 +97,74 @@ public sealed partial class ModelsViewModel : ObservableObject
     public bool CanChangeAssistant => !AssistantBusy;
     public bool AssistantMissing => !AssistantReady;
 
+    [ObservableProperty]
+    public partial bool ChatEnabled { get; set; }
+
+    partial void OnChatEnabledChanged(bool value) => _preferences.Set(ChatKey, value);
+
+    internal void SelectAssistant(int index, bool useExternalFile)
+    {
+        if (!useExternalFile)
+            _preferences.Remove($"assistant.file.{ModelAdvice.Assistants[index].Id}");
+        AssistantIndex = index;
+        RefreshAssistant();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleGrammar))]
+    public partial bool GrammarEnabled { get; set; }
+
+    public bool CanToggleGrammar => AssistantReady || GrammarEnabled;
+
+    partial void OnGrammarEnabledChanged(bool value) => _preferences.Set(GrammarKey, value);
+
+    internal async Task<(GrammarResult? Result, string Message)> CorrectAsync(
+        TranscriptSegment[] input, string language, Action<string> status, CancellationToken token)
+    {
+        if (AssistantBusy)
+            return (null, "Het lokale model is in gebruik. Probeer de correctie later opnieuw.");
+        if (!AssistantReady)
+            return (null, "Kies of download eerst een taalmodel onder Modellen → Chat en grammatica.");
+        var path = ModelPath;
+        var model = Assistant;
+        var words = _dictionary.Current;
+        var active = true;
+        AssistantBusy = true;
+        try
+        {
+            status("Modelbestand controleren…");
+            var progress = new Progress<string>(message =>
+            {
+                if (active && !token.IsCancellationRequested)
+                    status(message);
+            });
+            var result = await Task.Run(() => LocalGrammar.CorrectAsync(
+                path, model, input, language, words, progress, token), token);
+            token.ThrowIfCancellationRequested();
+            return (result, result.Summary);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return (null, "Grammaticacorrectie geannuleerd.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            MarkInvalid();
+            return (null, "Controleer het taalmodel onder Modellen → Chat en grammatica.");
+        }
+        catch (Exception ex) when (ex is LLama.Exceptions.RuntimeError or InvalidOperationException or
+            ArgumentException or NotSupportedException or DllNotFoundException or EntryPointNotFoundException or
+            BadImageFormatException or TypeInitializationException or OutOfMemoryException or TimeoutException)
+        {
+            return (null, "Correctie mislukt. Probeer opnieuw of kies een kleiner taalmodel onder Modellen.");
+        }
+        finally
+        {
+            active = false;
+            AssistantBusy = false;
+        }
+    }
+
     internal async Task InitializeAsync()
     {
         Profile = await Task.Run(ComputerProfile.Detect);
@@ -96,7 +180,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         if (!Speech.CanSelectModel || AssistantBusy || !HasProfile)
             return;
         AssistantIndex = Array.IndexOf(ModelAdvice.Assistants, Advice.Assistant);
-        Speech.SelectForLanguage(Advice.Speech, LanguageChoice == 2 ? 1 : 0);
+        Speech.SelectForLanguage(Advice.Speech, LanguageChoice switch { 1 => 0, 2 => 1, _ => 2 });
     }
 
     private void RefreshAssistant()

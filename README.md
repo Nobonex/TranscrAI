@@ -99,19 +99,54 @@ dotnet tool restore
 dotnet vpk pack --packId TranscrAI --packTitle TranscrAI --packAuthors Nobonex --packVersion 0.1.0 --packDir src/TranscrAI/bin/Release/net11.0-windows10.0.22621.0/win-x64/publish --mainExe TranscrAI.exe --runtime win-x64 --msi --outputDir Releases
 ```
 
-Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map. Onder **Modellen** op Windows zie je de processor, het geïnstalleerde geheugen en de grafische kaarten. Het advies gebruikt de taalvoorkeur, het RAM en het aantal logische processors. De lokale modellen draaien op de CPU. **Advies toepassen** selecteert de modellen. Je start downloads zelf. Controleer de adviesregels met `dotnet run --file scripts/test-model-advice.cs`.
+Start `TranscrAI.exe` vanuit de gegenereerde `publish`-map.
 
-Kies via **Modellen** (Android: **Instellingen**) een lokaal transcriptiemodel: **Whisper Small Q5_1** (de standaard, circa 190 MB), **Whisper Large v3 Q5_0** (circa 1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3 INT8** (circa 671 MB). Download elk model dat je wilt gebruiken eenmalig. Daarna werkt Nederlandse en Engelse transcriptie lokaal, zonder OpenAI-account. Kies voor een vaste taal **Nederlands** of **Engels**. TranscrAI gebruikt dan Whisper. Parakeet werkt uitsluitend met **Automatisch**. De taal- en modelkeuze volgen elkaar. Whisper Large v3 kan op Android flink achterlopen. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
+### TranscrAI instellen (Windows)
+
+De eerste keer opent de installatiewizard. Je kunt zonder account doorgaan, **Overslaan** kiezen of de wizard later openen via **Instellingen → Installatiewizard openen**. Bij een upgrade blijven bestaande modelkeuzes behouden.
+
+1. **Transcriptie.** Kies een taal en gebruik het advies voor deze pc of selecteer zelf een model. Parakeet schakelt de taal naar **Automatisch**.
+2. **Extra functies.** Chat, automatische grammaticacorrectie, sprekerherkenning en automatische Teams-opname zijn optioneel. Chat en grammatica delen één taalmodel. Bij bestaande Teams-automatisering pauzeert de detectie zolang de wizard openstaat.
+3. **Audiobronnen.** Kies een microfoon, systeemgeluid of beide. **Geluid testen** meet de geselecteerde bronnen maximaal tien seconden zonder bestanden te maken. De gekozen apparaten worden de standaard voor handmatige opnames. Bij een ontbrekend apparaat kun je later een ander kiezen.
+4. **Installatie.** Controleer de keuzes en de totale downloadgrootte. TranscrAI telt alleen ontbrekende of ongeldige modellen mee en hergebruikt een gecontroleerd extern GGUF-bestand. Pas bij **Installeren** start de download. Na annuleren blijven eerder voltooide downloads beschikbaar. De keuzes worden na een geslaagde installatie toegepast.
+
+Onder **Modellen** kun je de keuzes voor transcriptie, chat, grammatica en sprekers aanpassen. Hier staan ook de processor, het geïnstalleerde geheugen en de grafische kaarten. Het advies gebruikt de taalvoorkeur, het RAM en het aantal logische processors. De lokale modellen draaien op de CPU. **Advies toepassen** selecteert de modellen. Je start downloads zelf. Controleer de wizard en adviesregels met `dotnet run --file scripts/test-setup.cs` en `dotnet run --file scripts/test-model-advice.cs`.
+
+Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** (32 MB), **Base** (60 MB), **Small** (190 MB), **Medium** (539 MB), **large-v3 Turbo** (574 MB), **large-v3** (1,08 GB) of **NVIDIA Parakeet TDT 0.6B v3** (671 MB). Whisper ondersteunt Nederlands, Engels en automatische taalherkenning per fragment. Bij korte fragmenten is een vaste taal vaak betrouwbaarder. Parakeet werkt uitsluitend met **Automatisch**. Alle combinaties zijn ook beschikbaar bij opnieuw transcriberen. Op Android staan Small, large-v3 en Parakeet onder **Instellingen** en gebruikt alleen Parakeet automatische taalherkenning. Download elk gewenst model eenmalig. Daarna werkt transcriptie lokaal zonder account. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
 
 - **Nieuwe opname:** kies microfoon, systeemgeluid of beide. Als **Audio bewaren** uit staat, verwijdert de app tijdelijke audio na geslaagde transcriptie en opslag.
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Opnemen en teruglezen (Windows)
+
+Bij **Nieuwe opname** staan titel, taal en audiobronnen bij elkaar. Met **Geluid testen** controleer je de niveaus van de gekozen apparaten. De test stopt vanzelf bij het starten van de opname. Onderaan kun je via de modelnaam een ander model kiezen of een ontbrekend model downloaden.
+
+Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters staan naast de tekst of, in een smal venster, erboven. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
+
+Via **Pauzeren → Bronnen kiezen** kun je tijdens een gesprek van apparaat wisselen. Bij een automatische Teams-opname staan hier de bronnen van het gesprek. Je keuzes voor handmatige opnames blijven bewaard. Ook vanuit andere schermen kun je de opname pauzeren of stoppen via de zijbalk.
+
+Na **Stoppen** rondt de app het transcript af. Via **Naar opname** kun je tijdens het afronden terugkeren om de sprekeranalyse of grammaticacorrectie over te slaan. Met **Transcript openen** kun je de tekst controleren en aanpassen. Als de transcriptie mislukt of geen tekst oplevert, blijft de audio beschikbaar voor herstel via **Sessies**.
+
+### Persoonlijk woordenboek (Windows)
+
+Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. Gebruik voor dezelfde herkenning steeds één schrijfwijze. De lijst staat lokaal in `woordenboek.json` in de appgegevens.
+
+Selecteer in een transcript het verkeerd herkende woord en kies **Woord toevoegen**. Pas de schrijfwijze aan. Met **Ook deze selectie vervangen** corrigeer je meteen die ene vermelding. Andere passages en bestaande opnames worden niet automatisch herschreven. Via **Origineel** kun je een gecorrigeerde passage bekijken en terugzetten.
+
+Bij volgende opnames en bij opnieuw transcriberen gebruiken Whisper en Parakeet de lijst voor hele woorden en woordgroepen, ongeacht hoofdletters. Langere overeenkomsten gaan voor. Whisper gebruikt daarnaast maximaal twaalf recente schrijfwijzen als herkenningshint. De lijst traint de modellen niet en herkent onbekende varianten niet vanzelf. Test met `dotnet run --file scripts/test-dictionary.cs`.
+
+### Grammatica corrigeren (Windows)
+
+Kies **Grammatica** in een transcript, of zet onder **Modellen → Chat en grammatica** de optie **Grammatica corrigeren na opname** aan. Automatische correctie staat standaard uit. Beide gebruiken hetzelfde lokale Qwen-model als de opnamechat. Na een opname wordt eerst het transcript opgeslagen. Je kunt de correctie overslaan. Bij handmatige controle kun je annuleren en blijft je tekst ongewijzigd.
+
+Het model controleert werkwoordsvormen, hoofdletters en leestekens. De app koppelt elke uitkomst terug aan dezelfde spreker en tijdmarkering. Ze slaat onder meer onduidelijke antwoorden, gewijzigde bedragen, afwijkende woordenboektermen en lange of meerregelige passages over. Dit is geen garantie dat de betekenis gelijk blijft. Controleer de wijzigingen en zet een passage zo nodig via **Origineel** terug. Test met `dotnet run --file scripts/test-grammar.cs`; voeg `-- <pad-naar-GGUF>` toe voor een proef met het lokale model.
+
 ### Vragen over een opname (Windows)
 
-Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
+Schakel **Chat over opnames** in via de wizard of onder **Modellen**. Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
 
-- Installeer onder **Modellen** of in de chat eenmalig Qwen 3.5 2B (circa 1,4 GB) of 4B (circa 3 GB). Met **Bestand kiezen** kun je ook de corresponderende GGUF-conversie van bartowski gebruiken (`Qwen_Qwen3.5-2B-Q4_K_M.gguf` of `Qwen_Qwen3.5-4B-Q4_K_M.gguf`). Het bestand moet op die plek beschikbaar blijven. TranscrAI controleert de inhoud voor gebruik.
+- Kies onder **Modellen** of in de chat eenmalig Qwen 3.5 0.8B (580 MB), 2B (1,4 GB), 4B (3 GB) of 9B (6,17 GB). De kleinere modellen vragen minder geheugen en kunnen meer fouten maken. Met **Bestand kiezen** kun je ook de bijbehorende GGUF-conversie van bartowski gebruiken (`Qwen_Qwen3.5-<grootte>-Q4_K_M.gguf`). Het bestand moet op die plek beschikbaar blijven. TranscrAI controleert de inhoud voor gebruik.
 - De chat gebruikt alleen het geopende transcript en draait lokaal, zonder account. Voor vervolgvragen gaan maximaal de drie laatste vraag-antwoordparen mee. Na wijziging van het transcript, **Chat wissen** of verlaten van de sessie vervalt de geschiedenis. De aparte documentfunctie gebruikt nog steeds OpenAI via **Koppelingen**.
 - Bij lange opnames selecteert de app passages op basis van vraagwoorden, eerdere bronnen en spreiding in de tijd. De chat geeft aan wanneer een selectie is gebruikt. Vraag bij ontbrekende informatie gericht naar een naam of onderwerp.
 - Test met `dotnet run --file scripts/test-recording-chat.cs`. Voeg `-- "pad-naar-model.gguf"` toe om ook een echt lokaal model te testen op een fictief gesprek.
@@ -138,7 +173,7 @@ Deze optie staat standaard uit. Je kunt haar gebruiken met de Teams-desktopapp v
 
 1. Installeer in TranscrAI een lokaal transcriptiemodel. Controleer of Teams de Windows-standaardapparaten voor communicatie gebruikt voor zowel de microfoon als de luidspreker.
 2. Schakel in TranscrAI onder **Instellingen** de optie **Teams-gesprekken automatisch opnemen** in. Daar zie je ook de detectiestatus. De keuze blijft bewaard op dit apparaat.
-3. Neem deel in de Teams-desktopapp en controleer of **Teams-opname loopt** verschijnt in de zijbalk en de venstertitel. Start zo nodig handmatig.
+3. Neem deel in de Teams-desktopapp en controleer of **Teams-opname loopt** verschijnt op het opnamescherm of, als je ergens anders werkt, in de zijbalk en de titelbalk. Start zo nodig handmatig.
 
 TranscrAI zoekt via Windows UI Automation naar de ingeschakelde ophangknop in de vensters van `ms-teams`. De [oude lokale Teams-API is uitgefaseerd](https://mc.merill.net/message/MC1266901). TranscrAI bedient Teams niet en leest geen chattekst. Teams in een browser wordt niet herkend. Bij een gewijzigde of ontoegankelijke werkbalk kan detectie mislukken. Na drie controles zonder knop (circa 3–5 seconden), bij afsluiten van Teams of uitschakelen van de optie rondt TranscrAI de automatische opname af. Klik in de zijbalk om te pauzeren of eerder te stoppen. Na een handmatige stop wacht TranscrAI op het volgende gesprek. Een bestaande handmatige opname blijft ongemoeid. Het transcript verschijnt in **Sessies**. Na geslaagde verwerking en opslag wordt de tijdelijke audio verwijderd.
 

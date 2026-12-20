@@ -11,6 +11,7 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         ViewModel = viewModel;
+        viewModel.InitializeWizard();
         BindingContext = viewModel;
         WorkspaceTitleBar = new Views.WindowsTitleBar(MenuColumn) { BindingContext = viewModel };
         // WinUI's ItemsRepeater cannot receive collection changes before its
@@ -29,7 +30,7 @@ public partial class MainPage : ContentPage
         };
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
-            if (args.PropertyName == nameof(RecordingCaptureViewModel.HasOpenRecording))
+            if (args.PropertyName == nameof(RecordingCaptureViewModel.IsRecordingOrFinishing))
                 viewModel.RefreshRecordingShortcut();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Status) && Window is { } window)
                 window.Title = viewModel.Capture.IsTeamsRecording
@@ -44,13 +45,15 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await ViewModel.Dictionary.LoadAsync();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
-        await ViewModel.Capture.Model.CheckAsync();
-        if (Window is not null)
-            ViewModel.Teams.Start();
         if (!ViewModel.Models.HasProfile)
             await ViewModel.InitializeModelsAsync();
+        else
+            await ViewModel.Capture.Model.CheckAsync();
+        if (Window is not null && !ViewModel.ShowsWizard)
+            ViewModel.Teams.Start();
     }
 
     protected override void OnSizeAllocated(double width, double height)
@@ -62,11 +65,6 @@ public partial class MainPage : ContentPage
         var compact = width < 1160;
         MenuColumn.Width = compact ? 178 : 204;
         WorkspaceContent.Padding = new Thickness(compact ? 20 : 40, 24);
-    }
-
-    private async void ScrollToLatest(object? sender, EventArgs e)
-    {
-        await LiveScroll.ScrollToAsync(0, Math.Max(0, LiveScroll.ContentSize.Height - LiveScroll.Height), animated: false);
     }
 
     private void AlignMenuText(object? sender, EventArgs e)

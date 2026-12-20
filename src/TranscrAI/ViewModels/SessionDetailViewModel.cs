@@ -16,7 +16,7 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 {
     public TimeSpan Offset => segment.Offset;
     public string Source => segment.Source;
-    public string Label => $"{Offset:hh\\:mm\\:ss} / {segment.DisplaySource}";
+    public string Label => segment.Label;
     [ObservableProperty]
     public partial bool IsMatch { get; internal set; }
 
@@ -39,6 +39,31 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 
     public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOriginal))]
+    public partial string? OriginalText { get; private set; } = segment.OriginalText;
+    public bool HasOriginal => OriginalText is not null;
+
+    internal void ApplyCorrection(string value)
+    {
+        if (Text == value)
+            return;
+        OriginalText = value == OriginalText ? null : OriginalText ?? Text;
+        Text = value;
+    }
+
+    [RelayCommand]
+    private async Task RestoreAsync()
+    {
+        if (OriginalText is { } original && await Application.Current!.Windows.First().Page!.DisplayAlertAsync(
+                "Oorspronkelijke passage herstellen?", original, "Herstellen", "Annuleren"))
+        {
+            OriginalText = null;
+            Text = original;
+            changed();
+        }
+    }
+
     [RelayCommand]
     private void AddSuggestion()
     {
@@ -58,13 +83,19 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     internal TranscriptSegment ToSegment() => segment with
     {
         Text = Text.Trim(),
+        OriginalText = OriginalText == Text.Trim() ? null : OriginalText,
         OverlapSuggestion = Suggestion,
         CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
     };
 }
 
 public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTranscription speech,
-    DocumentViewModel documents, TranscriptAnalysis analysis, IPreferences preferences) : ObservableObject
+    DocumentViewModel documents, TranscriptAnalysis analysis,
+#if WINDOWS
+    PersonalDictionary vocabulary,
+    ModelsViewModel models,
+#endif
+    IPreferences preferences) : ObservableObject
 {
     private LocalRecording? _session;
     private RecordingManifest? _manifest;
@@ -116,11 +147,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         return _match;
     }
 
-    public string[] Languages { get; } = ["Nederlands · Whisper Small", "Engels · Whisper Small",
-        "Nederlands · Whisper large-v3", "Engels · Whisper large-v3", "Automatisch · Parakeet"];
+    public string[] Languages { get; } = SpeechModelCatalog.RecoveryOptions.Select(item =>
+        $"{item.Model.Name} · {item.Language switch { "en" => "Engels", "auto" => "Automatisch", _ => "Nederlands" }}").ToArray();
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
 #if WINDOWS
+    public DictionaryViewModel Dictionary { get; } = new(vocabulary);
+
+    internal void WordSaved() => Status = "Woord opgeslagen in het woordenboek.";
+
     internal async Task<TranscriptDocument?> PrepareChatAsync()
     {
         if (Busy || ShowsDocuments || !HasTranscript || (HasEdits && !await TrySaveAsync()))
@@ -181,7 +216,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand), nameof(ToggleGrammarCommand))]
     public partial bool Busy { get; private set; }
     public bool CanEdit => !Busy;
 
@@ -229,8 +264,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_saved?.Segments is null || _saved.Segments.Any(segment => segment?.Text is null))
             _saved = null;
         var language = _saved?.Language ?? _manifest?.Language;
-        RecoveryLanguageIndex = language == "auto" || (_saved is null && _manifest?.SpeechModelId == SpeechModelCatalog.Parakeet.Id)
-            ? 4 : (_manifest?.SpeechModelId == SpeechModelCatalog.Large.Id ? 2 : 0) + (language == "en" ? 1 : 0);
+        // Older transcripts only supported automatic recognition with Parakeet.
+        var modelId = _saved?.SpeechModelId ?? (_saved?.Language == "auto" ? null : _manifest?.SpeechModelId);
+        RecoveryLanguageIndex = SpeechModelCatalog.RecoveryIndex(modelId, language);
         Title = _saved?.Title ?? session.Title;
         Passages.Clear();
         foreach (var segment in _saved?.Segments ?? [])
@@ -266,6 +302,55 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     }
 
     private bool CanSave() => !Busy && HasTranscript;
+
+    private CancellationTokenSource? GrammarCancellation { get; set; }
+    public string GrammarAction => GrammarCancellation is null ? "Grammatica" : "Annuleren";
+    private bool CanToggleGrammar() => OperatingSystem.IsWindows() && (CanSave() || GrammarCancellation is not null);
+
+    // Keep focus on the same button. Moving it to WinUI's ItemsRepeater while the
+    // editor is being made read-only can cancel a pending accessibility focus request.
+    [RelayCommand(CanExecute = nameof(CanToggleGrammar), AllowConcurrentExecutions = true)]
+    private async Task ToggleGrammarAsync()
+    {
+#if WINDOWS
+        if (GrammarCancellation is not null)
+        {
+            GrammarCancellation.Cancel();
+            return;
+        }
+        if (!CanSave() || _saved is null)
+            return;
+        var input = Passages.Select(p => p.ToSegment()).ToArray();
+        if (!input.Any(p => !string.IsNullOrWhiteSpace(p.Text)))
+        {
+            Status = "Geen tekst om te controleren.";
+            return;
+        }
+        using var cancellation = GrammarCancellation = new CancellationTokenSource();
+        OnPropertyChanged(nameof(GrammarAction));
+        Busy = true;
+        try
+        {
+            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text, cancellation.Token);
+            if (result is { Changed: > 0 })
+            {
+                for (var index = 0; index < result.Segments.Length; index++)
+                    if (result.Segments[index].Text != input[index].Text)
+                        Passages[index].ApplyCorrection(result.Segments[index].Text);
+                HasEdits = true;
+            }
+            Status = message;
+        }
+        finally
+        {
+            GrammarCancellation = null;
+            OnPropertyChanged(nameof(GrammarAction));
+            Busy = false;
+        }
+#else
+        await Task.CompletedTask;
+#endif
+    }
 
     [RelayCommand]
     private void AddPassage()
@@ -303,7 +388,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 .Select(passage => passage.ToSegment()).ToArray();
             if (title != _saved!.Title || !_saved.Segments.SequenceEqual(text))
             {
-                var document = new TranscriptDocument(title, _saved.Language, Guid.NewGuid(), text);
+                var document = _saved with { Title = title, Revision = Guid.NewGuid(), Segments = text };
                 await recordings.SaveTranscriptAsync(_session!.Folder, document);
                 _saved = document;
             }
@@ -337,15 +422,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                     "Transcript herstellen", "Annuleren"))
                 return;
             ClosePlayback();
-            var (option, language) = RecoveryLanguageIndex switch
-            {
-                0 => (SpeechModelCatalog.Small, "nl"),
-                1 => (SpeechModelCatalog.Small, "en"),
-                2 => (SpeechModelCatalog.Large, "nl"),
-                3 => (SpeechModelCatalog.Large, "en"),
-                4 => (SpeechModelCatalog.Parakeet, "auto"),
-                _ => throw new InvalidOperationException("Kies eerst een taal en model.")
-            };
+            if ((uint)RecoveryLanguageIndex >= SpeechModelCatalog.RecoveryOptions.Length)
+                throw new InvalidOperationException("Kies eerst een taal en model.");
+            var (option, language) = SpeechModelCatalog.RecoveryOptions[RecoveryLanguageIndex];
             Status = $"{option.Name} controleren…";
             if (!await speech.PrepareAsync(option, cancellationToken: token))
                 throw new InvalidOperationException($"Download {option.Name} via {(OperatingSystem.IsWindows() ? "Modellen" : "Instellingen")} om deze opname te herstellen.");
@@ -374,7 +453,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 final = await analysis.LabelAsync(final, tracks, option, language, token);
             }
             token.ThrowIfCancellationRequested();
-            var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final);
+            var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final)
+                { SpeechModelId = option.Id };
             await recordings.SaveTranscriptAsync(folder, transcript);
             _saved = transcript;
             SearchText = null;
@@ -408,6 +488,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         OnPropertyChanged(nameof(CanRecover));
         OnPropertyChanged(nameof(ShowsRecoveryLanguage));
         SaveCommand.NotifyCanExecuteChanged();
+        ToggleGrammarCommand.NotifyCanExecuteChanged();
         RecoverCommand.NotifyCanExecuteChanged();
         OpenDocumentsCommand.NotifyCanExecuteChanged();
     }

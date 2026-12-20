@@ -53,7 +53,7 @@
                     <Label Text="Vergrendeld tijdens opname" IsVisible="{Binding Speech.SelectionLocked}" Style="{StaticResource MutedLabel}" />
                     <BoxView Style="{StaticResource Divider}" />
                     <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
-                        <Label Text="Chat over opnames" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
+                        <Label Text="Chat en grammatica" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
                         <Picker Grid.Column="1" ItemsSource="{Binding AssistantNames}" SelectedIndex="{Binding AssistantIndex}"
                                 IsEnabled="{Binding CanChangeAssistant}" SemanticProperties.Description="Lokale assistent" />
                     </Grid>
@@ -65,6 +65,16 @@
                             <Button Text="Downloaden" IsVisible="{Binding AssistantMissing}" Command="{Binding InstallCommand}" />
                             <Button Text="Annuleren" IsVisible="{Binding InstallCommand.IsRunning}" Command="{Binding CancelInstallCommand}" />
                         </HorizontalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Chat over opnames" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ChatEnabled}" SemanticProperties.Description="Chat over opnames" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Grammatica corrigeren na opname" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding GrammarEnabled}" IsEnabled="{Binding CanToggleGrammar}"
+                                SemanticProperties.Description="Grammatica corrigeren na opname"
+                                ToolTipProperties.Text="Het lokale model past de tekst na het stoppen aan. Je kunt de oorspronkelijke passages terugzetten." />
                     </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <views:SpeakerSettingsView BindingContext="{Binding Speech.Speakers}" />

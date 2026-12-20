@@ -31,11 +31,7 @@ internal static class LocalAssistant
         await using var file = await OpenVerifiedAsync(path, model, token);
         token.ThrowIfCancellationRequested();
         progress.Report("Lokaal model laden…");
-        var threads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
-        var settings = new ModelParams(path)
-        {
-            ContextSize = context, GpuLayerCount = 0, Threads = threads, BatchThreads = threads
-        };
+        var settings = Settings(path, context);
         using var weights = await LLamaWeights.LoadFromFileAsync(settings, token);
         // Count real tokens before decoding. Never let the model evict instructions or sources.
         var budget = 16000;
@@ -48,17 +44,34 @@ internal static class LocalAssistant
             input = RecordingQuestions.Prepare(transcript, question, history, budget, token);
         }
         progress.Report(input.Partial ? "Geselecteerde passages lezen…" : "Transcript lezen…");
+        var reply = await GenerateAsync(weights, settings, input.Prompt, maxOutput, token,
+            () => progress.Report("Antwoord schrijven…"));
+        return input.Resolve(question, reply);
+    }
+
+    internal static ModelParams Settings(string path, uint context)
+    {
+        var threads = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+        return new ModelParams(path)
+        {
+            ContextSize = context, GpuLayerCount = 0, Threads = threads, BatchThreads = threads
+        };
+    }
+
+    internal static async Task<string> GenerateAsync(LLamaWeights weights, ModelParams settings,
+        string prompt, int maxOutput, CancellationToken token, Action? started = null)
+    {
         var executor = new StatelessExecutor(weights, settings) { ApplyTemplate = false };
         using var sampling = new DefaultSamplingPipeline { Temperature = 0 };
         var options = new InferenceParams { MaxTokens = maxOutput, SamplingPipeline = sampling };
         var reply = new StringBuilder();
-        await foreach (var piece in executor.InferAsync(input.Prompt, options, token))
+        await foreach (var piece in executor.InferAsync(prompt, options, token))
         {
             if (reply.Length == 0)
-                progress.Report("Antwoord schrijven…");
+                started?.Invoke();
             reply.Append(piece);
         }
         token.ThrowIfCancellationRequested();
-        return input.Resolve(question, reply.ToString());
+        return reply.ToString();
     }
 }

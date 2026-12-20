@@ -56,6 +56,19 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
         UpdateMonitor();
     }
 
+    // Setup can only open without an active recording. A paused monitor has no
+    // evidence that the user left a call they manually stopped recording.
+    internal void PauseForSetup()
+    {
+        _ready = false;
+        _generation++;
+        if (!_transition.IsCompleted)
+            _handled = false;
+        _monitor?.Cancel();
+        _monitor = null;
+        Error = null;
+    }
+
     private void UpdateMonitor()
     {
         var previous = _monitor;

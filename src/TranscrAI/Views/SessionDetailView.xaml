@@ -5,12 +5,18 @@
              x:Class="TranscrAI.Views.SessionDetailView" x:DataType="vm:SessionDetailViewModel">
     <Grid>
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowsTranscript}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
                 <SearchBar x:Name="FindBox" Placeholder="Zoek in transcript" Text="{Binding SearchText}"
                            SearchButtonPressed="FindNext" SemanticProperties.Description="Zoek tekst of spreker" />
                 <Button Grid.Column="1" Text="Volgende" Style="{StaticResource SecondaryButton}"
                         IsVisible="{Binding HasSearchText}" Clicked="FindNext"
-                        SemanticProperties.Description="Volgende gevonden passage" />
+                         SemanticProperties.Description="Volgende gevonden passage" />
+                <Button Grid.Column="2" Text="Woord toevoegen" Style="{StaticResource MenuButton}" Clicked="AddWord"
+                        IsVisible="{OnPlatform WinUI=True, Default=False}" IsEnabled="{Binding CanEdit}"
+                        ToolTipProperties.Text="Selectie toevoegen aan het woordenboek" />
+                <Button Grid.Column="3" IsVisible="{OnPlatform WinUI=True, Default=False}" Text="{Binding GrammarAction}"
+                        Command="{Binding ToggleGrammarCommand}" Style="{StaticResource MenuButton}"
+                        ToolTipProperties.Text="Grammatica corrigeren met het lokale taalmodel" />
             </Grid>
             <CollectionView x:Name="TranscriptPassages" Grid.Row="1" ItemsSource="{Binding Passages}">
                 <CollectionView.Header>
@@ -51,15 +57,21 @@
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:EditablePassage">
                         <VerticalStackLayout Spacing="4" Margin="0,0,0,12">
-                            <Label Text="{Binding Label}" Style="{StaticResource MutedLabel}" FontSize="14">
-                                <Label.Triggers>
-                                    <DataTrigger TargetType="Label" Binding="{Binding IsMatch}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
-                                        <Setter Property="FontFamily" Value="OpenSansSemibold" />
-                                    </DataTrigger>
-                                </Label.Triggers>
-                            </Label>
-                            <Editor Text="{Binding Text}"
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="{Binding Label}" Style="{StaticResource MutedLabel}" FontSize="14" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsMatch}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                                            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Button Grid.Column="1" Text="Origineel" Style="{StaticResource MenuButton}"
+                                        IsVisible="{Binding HasOriginal}" Command="{Binding RestoreCommand}"
+                                        IsEnabled="{Binding CanEdit, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}"
+                                        ToolTipProperties.Text="{Binding OriginalText}" />
+                            </Grid>
+                            <Editor Text="{Binding Text}" Focused="PassageFocused"
                                     IsReadOnly="{Binding Busy, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}" MinimumHeightRequest="72" AutoSize="TextChanges"
                                     FontFamily="Caladea" FontSize="20" />
                             <Border Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 8" IsVisible="{Binding HasSuggestion}"

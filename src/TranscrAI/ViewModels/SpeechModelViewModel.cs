@@ -14,7 +14,7 @@ public partial class SpeechModelViewModel : ObservableObject
     private int _whisperLanguage;
     private int _whisperModel;
     public SpeakerSettingsViewModel Speakers { get; }
-    public string[] Languages { get; } = ["Nederlands", "Engels", "Automatisch (Parakeet)"];
+    public string[] Languages { get; } = ["Nederlands", "Engels", OperatingSystem.IsAndroid() ? "Automatisch (Parakeet)" : "Automatisch"];
     public string Language => LanguageIndex switch { 1 => "en", 2 => "auto", _ => "nl" };
     public int LanguageIndex
     {
@@ -23,8 +23,8 @@ public partial class SpeechModelViewModel : ObservableObject
         {
             if (!CanSelectModel || value is < 0 or > 2 || value == LanguageIndex)
                 return;
-            if (value == 2)
-                SelectedIndex = SpeechModelCatalog.Options.ToList().IndexOf(SpeechModelCatalog.Parakeet);
+            if (value == 2 && OperatingSystem.IsAndroid())
+                SelectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Parakeet);
             else
             {
                 _whisperLanguage = value;
@@ -44,16 +44,17 @@ public partial class SpeechModelViewModel : ObservableObject
         _model = model;
         _transcription = transcription;
         _preferences = preferences;
-        _whisperLanguage = preferences.Get("whisper-language", 0) == 1 ? 1 : 0;
+        _whisperLanguage = Math.Clamp(preferences.Get("whisper-language", 0), 0, OperatingSystem.IsAndroid() ? 1 : 2);
         var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
-        _selectedIndex = Math.Max(0, Array.FindIndex(SpeechModelCatalog.Options.ToArray(), option => option.Id == saved));
-        if (SelectedModel != SpeechModelCatalog.Parakeet)
-            _whisperModel = SelectedIndex;
+        _selectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Find(saved) ?? SpeechModelCatalog.Small);
+        var previous = SpeechModelCatalog.Find(preferences.Get("whisper-model", ""));
+        _whisperModel = SelectedModel != SpeechModelCatalog.Parakeet ? SelectedIndex :
+            SpeechModelCatalog.IndexOf(previous is null || previous == SpeechModelCatalog.Parakeet ? SpeechModelCatalog.Small : previous);
     }
 
     public string Folder => _model.Folder;
 #if WINDOWS
-    internal void SelectForLanguage(SpeechModelOption option, int language)
+    internal void SelectForLanguage(SpeechModelOption option, int language, bool prepared = false)
     {
         if (!CanSelectModel)
             return;
@@ -63,31 +64,50 @@ public partial class SpeechModelViewModel : ObservableObject
             _whisperLanguage = language;
             _preferences.Set("whisper-language", language);
         }
-        SelectedIndex = SpeechModelCatalog.Options.ToList().IndexOf(option);
+        SelectModel(SpeechModelCatalog.IndexOf(option), prepared);
         OnPropertyChanged(nameof(LanguageIndex));
     }
+
+    internal Task<bool> PrepareSelectionAsync(SpeechModelOption option, CancellationToken token) =>
+        _transcription.PrepareAsync(option, cancellationToken: token);
 #endif
-    public string[] ModelNames { get; } = SpeechModelCatalog.Options.Select(option => option.Name).ToArray();
+    public string[] ModelNames { get; } = SpeechModelCatalog.Options.Select(option =>
+        OperatingSystem.IsAndroid() ? option.Name : $"{option.Name} · {option.DownloadSize}").ToArray();
     public SpeechModelOption SelectedModel => SpeechModelCatalog.Options[SelectedIndex];
-    public string ModelDetails => $"{SelectedModel.DownloadSize} · {SelectedModel.Languages}" +
-        (OperatingSystem.IsAndroid() && SelectedModel == SpeechModelCatalog.Large
-            ? " · Live tekst kan flink achterlopen." : "");
+    public string ModelDetails => OperatingSystem.IsAndroid()
+        ? $"{SelectedModel.DownloadSize} · {SelectedModel.Languages}" +
+          (SelectedModel == SpeechModelCatalog.Large ? " · Live tekst kan flink achterlopen." : "")
+        : SelectedModel.Languages;
 
     public int SelectedIndex
     {
         get => _selectedIndex;
-        set
+        set => SelectModel(value, prepared: false);
+    }
+
+    private void SelectModel(int value, bool prepared)
+    {
+        if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count)
+            return;
+        if (SetProperty(ref _selectedIndex, value, nameof(SelectedIndex)))
         {
-            if (!CanSelectModel || value < 0 || value >= SpeechModelCatalog.Options.Count ||
-                !SetProperty(ref _selectedIndex, value))
-                return;
             if (SelectedModel != SpeechModelCatalog.Parakeet)
+            {
                 _whisperModel = SelectedIndex;
+                _preferences.Set("whisper-model", SelectedModel.Id);
+            }
             OnPropertyChanged(nameof(LanguageIndex));
             _preferences.Set(PreferenceKey, SelectedModel.Id);
             OnPropertyChanged(nameof(SelectedModel));
             OnPropertyChanged(nameof(ModelDetails));
-            _ = CheckAsync();
+            if (!prepared)
+                _ = CheckAsync();
+        }
+        if (prepared)
+        {
+            NeedsDownload = false;
+            IsReady = true;
+            Status = $"{SelectedModel.Name} · Gereed";
         }
     }
 

@@ -6,6 +6,33 @@ public partial class SessionDetailView : ContentView
 {
     public SessionDetailView() => InitializeComponent();
 
+    private Editor? _passageEditor;
+
+    private void PassageFocused(object? sender, FocusEventArgs e) => _passageEditor = sender as Editor;
+
+    private async void AddWord(object? sender, EventArgs e)
+    {
+#if WINDOWS
+        if (BindingContext is not SessionDetailViewModel { CanEdit: true } detail)
+            return;
+        TranscriptSelection? selection = null;
+        var passage = _passageEditor?.BindingContext as EditablePassage;
+        if (passage is not null && detail.Passages.Contains(passage) &&
+            _passageEditor?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.TextBox box && box.Text == passage.Text)
+            selection = TranscriptSelection.From(passage.Text, box.SelectionStart, box.SelectionLength);
+        if (selection is { Length: > Services.VocabularyEntry.Limit } || selection?.Value.Any(char.IsControl) == true)
+        {
+            await Window!.Page!.DisplayAlertAsync("Selectie te lang",
+                $"Selecteer maximaal {Services.VocabularyEntry.Limit} tekens op één regel.", "Sluiten");
+            return;
+        }
+        if (await WindowsDictionaryView.EditAsync(this, detail.Dictionary, selection: selection, passage: passage))
+            detail.WordSaved();
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
 #if WINDOWS
     internal void ShowSource(int number)
     {

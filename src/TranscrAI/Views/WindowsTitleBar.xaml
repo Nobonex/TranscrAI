@@ -27,9 +27,11 @@
                     </Style>
                 </Grid.Resources>
                 <Label Text="Sessies" IsVisible="{Binding ShowsSessions}" />
-                <Label Text="{Binding Capture.RecordingLabel}" IsVisible="{Binding ShowsRecording}" />
+                <Label Text="{Binding Capture.RecordingBreadcrumb}" IsVisible="{Binding ShowsRecording}" />
                 <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
+                <Label Text="TranscrAI instellen" IsVisible="{Binding ShowsWizard}" />
                 <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
+                <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
                 <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
                 <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
                 <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />
@@ -37,7 +39,13 @@
             <Label Grid.Column="3" Text="{Binding Capture.Status}" IsVisible="{Binding Capture.IsTeamsRecording}"
                    VerticalOptions="Center" FontFamily="OpenSansSemibold" Margin="0,0,16,0"
                    MaximumWidthRequest="160" LineBreakMode="TailTruncation"
-                   TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                   TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}">
+                <Label.Triggers>
+                    <DataTrigger Binding="{Binding ShowsRecording}" Value="True" TargetType="Label">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
             <HorizontalStackLayout x:Name="Actions" Grid.Column="4" Spacing="8" Margin="0,0,8,0" VerticalOptions="Center">
                 <Grid IsVisible="{Binding ShowsDetail}">
                     <Button Text="Chat over opname" Style="{StaticResource PrimaryButton}" Padding="12,0"
@@ -45,6 +53,9 @@
                             Command="{Binding OpenChatCommand}" VerticalOptions="Center">
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding Detail.ShowsDocuments}" Value="True">
+                                <Setter Property="IsVisible" Value="False" />
+                            </DataTrigger>
+                            <DataTrigger TargetType="Button" Binding="{Binding Models.ChatEnabled}" Value="False">
                                 <Setter Property="IsVisible" Value="False" />
                             </DataTrigger>
                         </Button.Triggers>

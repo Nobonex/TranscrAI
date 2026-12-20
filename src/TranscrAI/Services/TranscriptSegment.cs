@@ -14,6 +14,18 @@ public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Te
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OverlapSuggestion { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OriginalText { get; init; }
+
+    internal TranscriptSegment Correct(string text) => text == Text ? this : this with
+    {
+        Text = text,
+        OriginalText = text == OriginalText ? null : OriginalText ?? Text
+    };
+
+    [JsonIgnore]
+    public string Label => $"{Offset:hh\\:mm\\:ss} / {DisplaySource}";
+
     [JsonIgnore]
     public string DisplaySource => Source +
         (MultipleSpeakers ? " · meerdere sprekers" : Speaker is { } id ? $" · Spreker {id}" : "") +

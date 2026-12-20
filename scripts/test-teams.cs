@@ -99,6 +99,25 @@ Check(capture.Starts == 5 && teams.Error is not null, "Bound retries if device s
 notify(TeamsState.Idle);
 notify(TeamsState.InCall);
 Check(capture.Starts == 6, "New call after device failure");
+await capture.StopCommand.ExecuteAsync(null);
+var oldMonitor = notify;
+teams.PauseForSetup();
+oldMonitor(TeamsState.Idle);
+oldMonitor(TeamsState.InCall);
+Check(capture.Starts == 6 && !capture.HasOpenRecording && preferences.Saved, "SetupPausesMonitoringWithoutOptOut");
+teams.Start();
+notify!(TeamsState.InCall);
+Check(capture.Starts == 6 && !capture.HasOpenRecording, "SetupRespectsManualStop");
+notify(TeamsState.Idle);
+WindowsAudioDevices.Pending = new();
+notify(TeamsState.InCall);
+teams.PauseForSetup();
+WindowsAudioDevices.Pending.SetResult(["mic", "out"]);
+Check(capture.Starts == 6 && !capture.HasOpenRecording, "SetupCancelsPendingDeviceLookup");
+WindowsAudioDevices.Pending = null;
+teams.Start();
+notify!(TeamsState.InCall);
+Check(capture.Starts == 7 && capture.IsTeamsRecording, "SetupResumesMonitoring");
 teams.Stop();
 Console.WriteLine("Alle controles van de Teams-opname zijn geslaagd.");
 
