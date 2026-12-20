@@ -51,3 +51,12 @@ De bijgewerkte interface is in licht en donker gecontroleerd op x64-emulators me
 Met `org.k2fsa.sherpa.onnx` 2.0.3 kon een kort, onbruikbaar spraakfragment het proces beëindigen bij zowel afronden als herstel. Met 2.0.4 is dezelfde opname uit de bewaarde audio hersteld, inclusief sprekerlabels. Ook na een crash bij het stoppen na een wijziging van de tekstgrootte is het transcript uit de bewaarde audio hersteld. De herhaalproef op Android 16 hierboven controleert beide problemen samen.
 
 `scripts/test-speaker-diarization.cs` reproduceerde op Windows met 2.0.3 de procesbeëindiging bij een toon van 100 Hz met een onvolledig laatste analysevenster. Met 2.0.4 leverde die proef geen spreker op, werden vier fragmenten van twee stemmen onderscheiden en slaagde de afzonderlijke overlapproef. `scripts/test-transcript.cs` controleert de gedeelde volgorde van livepassages, gelijke tijdstippen en het bijwerken van sprekerlabels.
+
+## Audio exporteren — 20 december 2026
+
+Op Android 16/x64 is een lokaal ondertekende Release-build van `0.5.0` bijgewerkt naar `0.5.1`. De eerste installatiedatum en alle 14 bestanden van vijf testsessies bleven gelijk. De controles gebruikten synthetische WAV-bestanden.
+
+- **Sessies → Audio exporteren:** een los microfoonfragment, het gekozen app-audiospoor en een herstelfragment zonder transcript zijn via de Android-bestandskiezer opgeslagen in Downloads. Elk bestand kwam byte voor byte overeen met het origineel.
+- **Alle fragmenten (ZIP):** het archief bevatte exact de drie oorspronkelijke WAV-bestanden van twee bronnen en twee opname-intervallen. Een sessie zonder audio toonde geen exportknop.
+- **Annuleren en fouten:** annuleren in de fragmentkeuze en bestandskiezer liet de sessie intact. Bij het afbreken van een kopie van 512 MiB kon de downloadservice van Android 16 het bestand nog indexeren tijdens het verwijderen. Na aanpassing van de volgorde bleef de service bij vier opeenvolgende annuleringen actief. Ook bij een leeg bronbestand bleef in Downloads geen gedeeltelijk bestand achter. Een bestaand bestand werd behouden. Export naar een nieuwe naam lukte daarna.
+- **Weergave:** licht en donker, inclusief 360 dp breed met 130% tekstgrootte. `dotnet run --file scripts/test-audio-export.cs` controleert de bestandsinhoud, selectie, annulering en foutpaden.

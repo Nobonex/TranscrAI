@@ -29,7 +29,22 @@
                         </Grid>
                         <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
                                SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
-                        <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}"
+                                   FontSize="14" VerticalOptions="Center" />
+                            <Grid Grid.Column="1" IsVisible="{Binding ShowsAudioExport}">
+                                <Button Text="Audio exporteren" FontSize="14" Padding="8,0" Command="{Binding ExportAudioCommand}">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding ExportAudioCommand.IsRunning}" Value="True">
+                                            <Setter Property="IsVisible" Value="False" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                                <Button Text="Annuleren" FontSize="14" Padding="8,0" Command="{Binding CancelAudioExportCommand}"
+                                        SemanticProperties.Description="Audio-export annuleren"
+                                        IsVisible="{Binding ExportAudioCommand.IsRunning}" />
+                            </Grid>
+                        </Grid>
                         <VerticalStackLayout Spacing="8" IsVisible="{Binding HasAudio}">
                             <Grid ColumnDefinitions="{OnPlatform Android='*,*', Default='*,Auto,Auto'}"
                                   RowDefinitions="{OnPlatform Android='Auto,Auto', Default='Auto'}" ColumnSpacing="8">
@@ -49,7 +64,7 @@
                                 <Button Text="Opnieuw transcriberen" Command="{Binding RecoverCommand}" Margin="0,0,8,4" />
                                 <Button Text="Herstel annuleren" Command="{Binding CancelRecoveryCommand}"
                                         IsVisible="{Binding RecoverCommand.IsRunning}" Margin="0,0,8,4" />
-                                <Button Text="Audio verwijderen" Command="{Binding DeleteAudioCommand}" Margin="0,0,8,4" />
+                                <Button Text="Audio verwijderen" Command="{Binding DeleteAudioCommand}" IsEnabled="{Binding CanEdit}" Margin="0,0,8,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
                     </VerticalStackLayout>

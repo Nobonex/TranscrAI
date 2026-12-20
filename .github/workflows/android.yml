@@ -23,6 +23,7 @@ on:
       - .github/workflows/release.yml
       - scripts/*android*.sh
       - scripts/test-android-updates.cs
+      - scripts/test-audio-export.cs
       - src/TranscrAI/Platforms/Android/**
 
 permissions:
@@ -56,6 +57,8 @@ jobs:
           overwrite-settings: false
       - name: Test Android updates
         run: dotnet run --file scripts/test-android-updates.cs
+      - name: Test lossless WAV and ZIP export
+        run: dotnet run --file scripts/test-audio-export.cs
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android --version (dotnet --version)
       - name: Ensure Android SDK platform and build tools

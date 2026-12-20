@@ -180,6 +180,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public bool ShowsRecoveryLanguage => CanRecover;
     public bool CanRecover => !Busy && HasAudio;
     public bool HasAudio => AudioFiles is { Length: > 0 };
+    public bool ShowsAudioExport => OperatingSystem.IsAndroid() && HasAudio;
     public bool ShowsTranscript => !ShowsDocuments;
     public string Breadcrumb => $"Sessies / {Title ?? "Opname"} / {(ShowsDocuments ? "Documenten" : "Transcript")}";
     private bool HasInterruptions => _manifest is null || !_manifest.Finished ||
@@ -217,12 +218,13 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(CanEdit))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RecoverCommand), nameof(OpenDocumentsCommand), nameof(ToggleGrammarCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportAudioCommand))]
     public partial bool Busy { get; private set; }
     public bool CanEdit => !Busy;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover), nameof(ShowsRecoveryLanguage))]
-    [NotifyCanExecuteChangedFor(nameof(RecoverCommand))]
+    [NotifyPropertyChangedFor(nameof(HasAudio), nameof(CanRecover), nameof(ShowsRecoveryLanguage), nameof(ShowsAudioExport))]
+    [NotifyCanExecuteChangedFor(nameof(RecoverCommand), nameof(ExportAudioCommand))]
     public partial string[]? AudioFiles { get; private set; }
 
     [ObservableProperty]
@@ -575,6 +577,52 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     [RelayCommand]
     private void PauseAudio() => _player?.Pause();
+
+    private bool CanExportAudio() => ShowsAudioExport && !Busy;
+
+    [RelayCommand]
+    private void CancelAudioExport() => ExportAudioCommand.Cancel();
+
+    [RelayCommand(CanExecute = nameof(CanExportAudio))]
+    private async Task ExportAudioAsync(CancellationToken token)
+    {
+#if ANDROID
+        if (!CanExportAudio() || _session is not { } session || AudioFiles is not { Length: > 0 } files)
+            return;
+
+        Busy = true;
+        var previousStatus = Status;
+        try
+        {
+            if (files.Length > 1)
+            {
+                var selected = AudioFile ?? files[0];
+                var all = $"Alle {files.Length} fragmenten (ZIP)";
+                var single = $"Alleen {selected}";
+                var choice = await Application.Current!.Windows.First().Page!.DisplayActionSheetAsync(
+                    "Audio exporteren", "Annuleren", null, all, single);
+                if (choice == single)
+                    files = [selected];
+                else if (choice != all)
+                    return;
+            }
+
+            var export = new AudioExport(session.Folder, _manifest?.CreatedAt ?? session.CreatedAt, files);
+            Status = "Audio exporteren…";
+            var name = await AndroidAudioExport.SaveAsync(export, token);
+            Status = name is null ? previousStatus : $"Audio geëxporteerd: {name}";
+        }
+        catch (OperationCanceledException) { Status = "Export geannuleerd."; }
+        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (InvalidDataException) { Status = "Audiofragment niet beschikbaar. Open de opname opnieuw."; }
+        catch (Exception ex) when (ex is Java.Lang.Exception or IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
+        { Status = "Export mislukt. Controleer de vrije ruimte of kies een andere map."; }
+        finally { Busy = false; }
+#else
+        await Task.CompletedTask;
+#endif
+    }
 
     partial void OnAudioFileChanged(string? value) => ClosePlayback();
 
