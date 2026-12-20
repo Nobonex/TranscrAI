@@ -16,7 +16,7 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 {
     public TimeSpan Offset => segment.Offset;
     public string Source => segment.Source;
-    public string Label => $"{Offset:hh\\:mm\\:ss} / {segment.DisplaySource}";
+    public string Label => segment.Label;
     [ObservableProperty]
     public partial bool IsMatch { get; internal set; }
 
@@ -303,9 +303,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 
     private bool CanSave() => !Busy && HasTranscript;
 
-    private CancellationTokenSource? _grammar;
-    public string GrammarAction => _grammar is null ? "Grammatica" : "Annuleren";
-    private bool CanToggleGrammar() => CanSave() || _grammar is not null;
+    private CancellationTokenSource? GrammarCancellation { get; set; }
+    public string GrammarAction => GrammarCancellation is null ? "Grammatica" : "Annuleren";
+    private bool CanToggleGrammar() => OperatingSystem.IsWindows() && (CanSave() || GrammarCancellation is not null);
 
     // Keep focus on the same button. Moving it to WinUI's ItemsRepeater while the
     // editor is being made read-only can cancel a pending accessibility focus request.
@@ -313,9 +313,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private async Task ToggleGrammarAsync()
     {
 #if WINDOWS
-        if (_grammar is not null)
+        if (GrammarCancellation is not null)
         {
-            _grammar.Cancel();
+            GrammarCancellation.Cancel();
             return;
         }
         if (!CanSave() || _saved is null)
@@ -326,7 +326,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             Status = "Geen tekst om te controleren.";
             return;
         }
-        using var cancellation = _grammar = new CancellationTokenSource();
+        using var cancellation = GrammarCancellation = new CancellationTokenSource();
         OnPropertyChanged(nameof(GrammarAction));
         Busy = true;
         try
@@ -343,7 +343,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         }
         finally
         {
-            _grammar = null;
+            GrammarCancellation = null;
             OnPropertyChanged(nameof(GrammarAction));
             Busy = false;
         }

@@ -83,9 +83,8 @@ public sealed partial class AudioLevelTest(IAudioCapture capture) : ObservableOb
             finally { result = await interval.StopAsync(); }
 
             var silent = sources.Where((_, i) => !signal[i]).Select(source => source.Label.ToLowerInvariant());
-            Status = result.Error is not null ? $"{result.Error} Controleer de apparaten en probeer opnieuw."
-                : signal.All(value => value) ? "Geluid gedetecteerd."
-                : $"Geen signaal: {string.Join(" en ", silent)}. Controleer het volume of kies een ander apparaat.";
+            Status = result.Error ?? (signal.All(value => value) ? "Geluid gedetecteerd."
+                : $"Geen signaal: {string.Join(" en ", silent)}. Controleer het volume of kies een ander apparaat.");
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException or
             IOException or ArgumentException or NotSupportedException)

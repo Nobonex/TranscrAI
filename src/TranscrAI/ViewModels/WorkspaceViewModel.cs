@@ -24,7 +24,7 @@ public partial class WorkspaceViewModel(
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
     public bool ShowsWizard => Section == WorkspaceSection.Setup;
     public bool ShowsNavigation => !ShowsWizard;
-    public SetupWizardViewModel Wizard => field ??= new(Models, Teams, Capture.Setup, setupDraft, files, FinishWizardAsync);
+    public SetupWizardViewModel Wizard => field ??= new(Models, Teams, Capture.ManualSetup, setupDraft, files, FinishWizardAsync);
 
     internal void InitializeWizard()
     {
@@ -125,7 +125,7 @@ public partial class WorkspaceViewModel(
     public bool ShowsSettings => Section == WorkspaceSection.Settings;
     public bool ShowsDetail => Section == WorkspaceSection.SessionDetail;
     public bool SessionsSelected => ShowsSessions || ShowsDetail || Section == WorkspaceSection.Chat;
-    public bool ShowsRecordingShortcut => !ShowsRecording && Capture.HasOpenRecording;
+    public bool ShowsRecordingShortcut => !ShowsRecording && Capture.IsRecordingOrFinishing;
 
     internal void RefreshRecordingShortcut() => OnPropertyChanged(nameof(ShowsRecordingShortcut));
 

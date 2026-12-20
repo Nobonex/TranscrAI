@@ -118,6 +118,16 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Opnemen en teruglezen (Windows)
+
+Bij **Nieuwe opname** staan titel, taal en audiobronnen bij elkaar. Met **Geluid testen** controleer je de niveaus van de gekozen apparaten. De test stopt vanzelf bij het starten van de opname. Onderaan kun je via de modelnaam een ander model kiezen of een ontbrekend model downloaden.
+
+Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters staan naast de tekst of, in een smal venster, erboven. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
+
+Via **Pauzeren → Bronnen kiezen** kun je tijdens een gesprek van apparaat wisselen. Bij een automatische Teams-opname staan hier de bronnen van het gesprek. Je keuzes voor handmatige opnames blijven bewaard. Ook vanuit andere schermen kun je de opname pauzeren of stoppen via de zijbalk.
+
+Na **Stoppen** rondt de app het transcript af. Via **Naar opname** kun je tijdens het afronden terugkeren om de sprekeranalyse of grammaticacorrectie over te slaan. Met **Transcript openen** kun je de tekst controleren en aanpassen. Als de transcriptie mislukt of geen tekst oplevert, blijft de audio beschikbaar voor herstel via **Sessies**.
+
 ### Persoonlijk woordenboek (Windows)
 
 Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. Gebruik voor dezelfde herkenning steeds één schrijfwijze. De lijst staat lokaal in `woordenboek.json` in de appgegevens.
@@ -163,7 +173,7 @@ Deze optie staat standaard uit. Je kunt haar gebruiken met de Teams-desktopapp v
 
 1. Installeer in TranscrAI een lokaal transcriptiemodel. Controleer of Teams de Windows-standaardapparaten voor communicatie gebruikt voor zowel de microfoon als de luidspreker.
 2. Schakel in TranscrAI onder **Instellingen** de optie **Teams-gesprekken automatisch opnemen** in. Daar zie je ook de detectiestatus. De keuze blijft bewaard op dit apparaat.
-3. Neem deel in de Teams-desktopapp en controleer of **Teams-opname loopt** verschijnt in de zijbalk en de venstertitel. Start zo nodig handmatig.
+3. Neem deel in de Teams-desktopapp en controleer of **Teams-opname loopt** verschijnt op het opnamescherm of, als je ergens anders werkt, in de zijbalk en de titelbalk. Start zo nodig handmatig.
 
 TranscrAI zoekt via Windows UI Automation naar de ingeschakelde ophangknop in de vensters van `ms-teams`. De [oude lokale Teams-API is uitgefaseerd](https://mc.merill.net/message/MC1266901). TranscrAI bedient Teams niet en leest geen chattekst. Teams in een browser wordt niet herkend. Bij een gewijzigde of ontoegankelijke werkbalk kan detectie mislukken. Na drie controles zonder knop (circa 3–5 seconden), bij afsluiten van Teams of uitschakelen van de optie rondt TranscrAI de automatische opname af. Klik in de zijbalk om te pauzeren of eerder te stoppen. Na een handmatige stop wacht TranscrAI op het volgende gesprek. Een bestaande handmatige opname blijft ongemoeid. Het transcript verschijnt in **Sessies**. Na geslaagde verwerking en opslag wordt de tijdelijke audio verwijderd.
 

@@ -10,7 +10,12 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private readonly IAudioCapture _capture;
     private readonly LocalRecordings _recordings;
     private readonly List<CaptureResult> _intervals = [];
+#if WINDOWS
+    private readonly LiveTranscript _segments = [];
+    public LiveTranscript Passages => _segments;
+#else
     private readonly List<TranscriptSegment> _segments = [];
+#endif
     private readonly Dictionary<string, long> _positions = [];
     private readonly LocalTranscription _transcription;
     private ICaptureInterval? _interval;
@@ -44,7 +49,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public RecordingCaptureViewModel(IAudioCapture capture, LocalRecordings recordings,
         RecordingSetupViewModel setup, LocalTranscription transcription, TranscriptAnalysis analysis,
 #if WINDOWS
-        ModelsViewModel models)
+        ModelsViewModel models, RecordingSetupViewModel callSetup)
 #else
         SpeechModelViewModel speechModel)
 #endif
@@ -56,29 +61,49 @@ public partial class RecordingCaptureViewModel : ObservableObject
 #if WINDOWS
         Models = models;
         Model = models.Speech;
+        ManualSetup = setup;
+        CallSetup = callSetup;
+        ObserveSetup(callSetup);
 #else
         Model = speechModel;
-#endif
         Setup = setup;
+#endif
         StartCommand.CanExecuteChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(StartHint));
             OnPropertyChanged(nameof(HasStartHint));
         };
-        Setup.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
-        Setup.RefreshDevicesCommand.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+        ObserveSetup(setup);
         Model.Speakers.InstallCommand.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
         Model.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
     }
 
+    private void ObserveSetup(RecordingSetupViewModel setup)
+    {
+        setup.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+        setup.RefreshDevicesCommand.PropertyChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
+    }
+
+#if WINDOWS
+    public RecordingSetupViewModel ManualSetup { get; }
+    public RecordingSetupViewModel CallSetup { get; }
+    public RecordingSetupViewModel Setup => IsTeamsRecording ? CallSetup : ManualSetup;
+    public bool ShowsManualSources => !IsTeamsRecording;
+#else
     public RecordingSetupViewModel Setup { get; }
+#endif
     public SpeechModelViewModel Model { get; }
 
+#if ANDROID
     [ObservableProperty]
     public partial string? LiveText { get; private set; }
+#endif
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTranscriptStatus))]
     public partial string? TranscriptStatus { get; private set; }
+
+    public bool HasTranscriptStatus => !string.IsNullOrEmpty(TranscriptStatus);
 
     [ObservableProperty]
     public partial bool TranscriptSaved { get; private set; }
@@ -88,9 +113,13 @@ public partial class RecordingCaptureViewModel : ObservableObject
         $"{_sessionModel.Name} · {(_language switch { "en" => "Engels", "nl" => "Nederlands", _ => "Automatische taalherkenning" })}";
 
     [ObservableProperty]
+#if WINDOWS
+    [NotifyPropertyChangedFor(nameof(Setup), nameof(ShowsManualSources))]
+#endif
     [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsLive), nameof(IsTeamsRecording), nameof(Status), nameof(TransportLabel),
         nameof(ShowsResume), nameof(HasOpenRecording), nameof(ShowsNewRecording), nameof(IsPreparingNew),
-        nameof(IsSelectingSources), nameof(StartLabel), nameof(RecordingLabel), nameof(ShowsSourcesAction), nameof(ShowsFolderAction))]
+        nameof(IsSelectingSources), nameof(StartLabel), nameof(RecordingLabel), nameof(ShowsSourcesAction), nameof(ShowsFolderAction),
+        nameof(IsCapturing), nameof(RecordingBreadcrumb), nameof(IsRecordingOrFinishing))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(TogglePauseCommand), nameof(StopCommand),
         nameof(ChangeSourcesCommand), nameof(NewRecordingCommand))]
     public partial RecordingPhase Phase { get; private set; }
@@ -122,12 +151,14 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public partial TimeSpan Duration { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEditSetup))]
+    [NotifyPropertyChangedFor(nameof(CanEditSetup), nameof(RecordingLabel), nameof(IsRecordingOrFinishing))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(TogglePauseCommand), nameof(StopCommand),
         nameof(ChangeSourcesCommand), nameof(NewRecordingCommand))]
     public partial bool Busy { get; private set; }
 
     public bool ShowsSetup => Phase is RecordingPhase.Ready or RecordingPhase.SelectingSources;
+    public bool IsCapturing => Phase == RecordingPhase.Capturing;
+    public string RecordingBreadcrumb => IsPreparingNew ? "Nieuwe opname" : $"Opname / {SessionTitle}";
     public bool IsPreparingNew => Phase == RecordingPhase.Ready;
     public bool IsSelectingSources => Phase == RecordingPhase.SelectingSources;
     public bool ShowsLive => !ShowsSetup;
@@ -139,13 +170,16 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public bool HasMessage => Message is not null;
     public bool IsTeamsRecording => _startedByTeams && HasOpenRecording;
     public bool HasOpenRecording => Phase is RecordingPhase.Capturing or RecordingPhase.Paused or RecordingPhase.SelectingSources;
+    // On Windows the user can return to the recording to skip optional processing.
+    public bool IsRecordingOrFinishing => HasOpenRecording || (OperatingSystem.IsWindows() && Busy && Phase == RecordingPhase.Finished);
     public string DurationText => Duration.ToString(@"hh\:mm\:ss");
     public string TransportLabel => Phase == RecordingPhase.Capturing ? "Pauzeren" : "Hervatten";
     public string StartLabel => IsSelectingSources ? "Met deze bronnen hervatten" : "Opname starten";
-    public string RecordingLabel => HasOpenRecording ? "Naar opname" : "Nieuwe opname";
+    public string RecordingLabel => IsRecordingOrFinishing ? "Naar opname" : "Nieuwe opname";
     public string Status => Phase switch
     {
-        RecordingPhase.SelectingSources => "Kies de bronnen waarmee je wilt hervatten",
+        RecordingPhase.SelectingSources when OperatingSystem.IsAndroid() => "Kies de bronnen waarmee je wilt hervatten",
+        RecordingPhase.SelectingSources => "Opname gepauzeerd",
         RecordingPhase.Capturing when IsTeamsRecording => "Teams-opname loopt",
         RecordingPhase.Capturing => "Opname loopt",
         RecordingPhase.Paused => "Opname gepauzeerd",
@@ -178,9 +212,13 @@ public partial class RecordingCaptureViewModel : ObservableObject
                 return "Sprekermodellen downloaden…";
             if (IsSelectingSources || Model.IsReady)
                 return null;
+#if WINDOWS
+            return Model.Status;
+#else
             return Model.NeedsDownload && !Model.IsBusy
                 ? "Download eerst het gekozen model of kies een geïnstalleerd model."
                 : Model.Status;
+#endif
         }
     }
 
@@ -237,7 +275,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
         if (Busy || HasOpenRecording || !Model.IsReady || sources.Length == 0)
             return Task.CompletedTask;
 
-        Phase = RecordingPhase.Ready;
+        if (Phase == RecordingPhase.Finished)
+            NewRecording();
+        CallSetup.SetCallSources(sources);
         return StartRecordingAsync(sources, $"Teams-gesprek {DateTime.Now:dd-MM-yyyy HH.mm}");
     }
 #endif
@@ -250,7 +290,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
             _intervals.Clear();
             _segments.Clear();
             _positions.Clear();
+#if ANDROID
             LiveText = null;
+#endif
             TranscriptStatus = null;
             TranscriptSaved = false;
             Duration = TimeSpan.Zero;
@@ -294,6 +336,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
     private async Task ChangeSourcesAsync()
     {
         Setup.ShowsRecordingDetails = false;
+#if WINDOWS
+        Message = null;
+#endif
         Phase = RecordingPhase.SelectingSources;
         await Setup.RefreshDevicesCommand.ExecuteAsync(null);
     }
@@ -303,8 +348,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanNewRecording))]
     private void NewRecording()
     {
-        Setup.Title = "";
-        Setup.KeepAudio = false;
+        if (!_startedByTeams)
+        {
+            Setup.Title = "";
+            Setup.KeepAudio = false;
+        }
         Setup.ShowsRecordingDetails = true;
         Message = null;
         Phase = RecordingPhase.Ready;
@@ -331,6 +379,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
 #if WINDOWS
             await Setup.Levels.StopAsync();
             Setup.Levels.Clear();
+            Setup.DeviceMessage = null;
 #endif
             if (Phase == RecordingPhase.Ready && Folder is { } folder)
             {
@@ -346,7 +395,15 @@ public partial class RecordingCaptureViewModel : ObservableObject
             {
                 var result = await FinishIntervalAsync(interval, stop: false);
                 _capture.EndSession();
-                Message = result.Error ?? "De opname kon niet worden gestart.";
+                var problem = result.Error ?? "Starten mislukt. Controleer de audiobronnen en probeer opnieuw.";
+#if WINDOWS
+                // A failed automatic start has no source picker. Surface that error to
+                // the Teams monitor instead of attaching it to the manual devices.
+                if (IsSelectingSources || (IsPreparingNew && !_startedByTeams))
+                    Setup.DeviceMessage = problem;
+                else
+#endif
+                    Message = problem;
                 await SaveSessionAsync();
                 return;
             }
@@ -397,7 +454,6 @@ public partial class RecordingCaptureViewModel : ObservableObject
             return;
         }
 
-        Duration = TotalDuration() + interval.Elapsed;
         if (!_transcribing.IsCompleted && Stopwatch.GetElapsedTime(_lastCheck) >= TimeSpan.FromSeconds(8))
             TranscriptStatus = "Transcriptie loopt achter; de opname gaat door.";
         if (_transcribing.IsCompleted && Stopwatch.GetElapsedTime(_lastCheck) >= TimeSpan.FromSeconds(1))
@@ -412,6 +468,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
             else
                 MicrophoneLevel = interval.GetLevel(index);
         }
+        Duration = TotalDuration() + interval.Elapsed;
     }
 
     private async Task EndIntervalAsync(RecordingPhase next)
@@ -463,7 +520,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
                             {
                                 final = await _analysis.LabelAsync(final, CompletedTracks(), _sessionModel!, _language!, cancellation.Token);
                                 await _recordings.SaveTranscriptAsync(Folder, document with { Segments = final });
-                                TranscriptStatus = "Transcript opgeslagen. Controleer de sprekerlabels bij overlap.";
+                                TranscriptStatus = final.Any(segment => segment.Overlap)
+                                    ? "Transcript opgeslagen. Controleer de sprekerlabels bij overlap."
+                                    : "Transcript opgeslagen in Sessies.";
                             }
                             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                             {
@@ -487,7 +546,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
                             final = await CorrectGrammarAsync(document with { Segments = final });
 #endif
                         TranscriptSaved = true;
+#if WINDOWS
+                        _segments.ApplyFinal(final);
+#else
                         LiveText = FormatSegments(final);
+#endif
                         if (final.Any(s => s.CheckLanguage))
                             TranscriptStatus += " Controleer de gemarkeerde Engelse passages.";
                         if (!_keepAudio && manifestSaved && _intervals.All(interval => interval.Error is null))
@@ -523,11 +586,13 @@ public partial class RecordingCaptureViewModel : ObservableObject
 
     private TimeSpan TotalDuration() => new(_intervals.Sum(interval => interval.Duration.Ticks));
 
+#if ANDROID
     private TranscriptSegment[] OrderedSegments() => _segments.OrderBy(segment => segment.Offset).ToArray();
 
     private static string FormatSegments(TranscriptSegment[] segments) =>
         string.Join("\n\n", segments.Select(segment =>
             $"{segment.Offset:hh\\:mm\\:ss}  /  {segment.DisplaySource}\n{segment.Text}"));
+#endif
 
     private List<TranscriptTrack> CompletedTracks() => _intervals.SelectMany(interval => interval.Tracks
         .Where(track => track.File is not null)
@@ -568,7 +633,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
             if (additions.Count != 0)
             {
                 _segments.AddRange(additions);
+#if ANDROID
                 LiveText = FormatSegments(OrderedSegments());
+#endif
             }
         }
     }

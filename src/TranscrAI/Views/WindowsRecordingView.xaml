@@ -1,0 +1,187 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:services="clr-namespace:TranscrAI.Services"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.Views.WindowsRecordingView" x:DataType="vm:RecordingCaptureViewModel">
+    <ContentView.Resources>
+        <x:String x:Key="KeepAudioHint">Als dit uitstaat, verwijdert TranscrAI de audio na een geslaagde transcriptie.</x:String>
+        <Style x:Key="Field" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="Alert" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+        </Style>
+        <Style TargetType="views:WindowsLevelMeter">
+            <Setter Property="HeightRequest" Value="24" />
+            <Setter Property="Ink" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+        </Style>
+    </ContentView.Resources>
+    <Grid>
+        <Grid IsVisible="{Binding ShowsSetup}" MaximumWidthRequest="760" RowDefinitions="*,Auto" RowSpacing="16">
+            <ScrollView x:Name="Preparation">
+                <VerticalStackLayout Spacing="18" IsEnabled="{Binding CanEditSetup}" Padding="0,0,0,4">
+                    <Label Text="Nieuwe opname" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1"
+                           IsVisible="{Binding IsPreparingNew}" />
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSelectingSources}" ColumnSpacing="12">
+                        <Label Text="{Binding SessionTitle}" Style="{StaticResource Heading}" LineBreakMode="TailTruncation"
+                               SemanticProperties.HeadingLevel="Level1" ToolTipProperties.Text="{Binding SessionTitle}" />
+                        <Label Grid.Column="1" Text="{Binding Status}" Style="{StaticResource Field}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="6"
+                          IsVisible="{Binding IsPreparingNew}">
+                        <Label Text="Titel" Style="{StaticResource Field}" />
+                        <Entry Grid.Row="1" Text="{Binding ManualSetup.Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Titel" />
+                        <Label Grid.Column="1" Text="Taal" Style="{StaticResource Field}" />
+                        <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Model.Languages}" SelectedIndex="{Binding Model.LanguageIndex}"
+                                IsEnabled="{Binding Model.CanSelectModel}" SemanticProperties.Description="Transcriptietaal" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <!-- Keep each two-way picker bound to its own devices. WinUI writes its
+                         current selection back while swapping a picker's binding context. -->
+                    <Grid IsVisible="{Binding ShowsManualSources}">
+                        <views:WindowsAudioSourcesView BindingContext="{Binding ManualSetup}" ShowHeading="True" />
+                    </Grid>
+                    <Grid IsVisible="{Binding IsTeamsRecording}">
+                        <views:WindowsAudioSourcesView BindingContext="{Binding CallSetup}" ShowHeading="True" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" IsVisible="{Binding IsPreparingNew}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28" IsVisible="{Binding IsPreparingNew}">
+                        <HorizontalStackLayout Spacing="12">
+                            <Label Text="Audio bewaren" Style="{StaticResource Field}" />
+                            <Switch IsToggled="{Binding ManualSetup.KeepAudio}" SemanticProperties.Description="Audio bewaren"
+                                    ToolTipProperties.Text="{StaticResource KeepAudioHint}" SemanticProperties.Hint="{StaticResource KeepAudioHint}" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Grid.Column="1" Spacing="12" IsVisible="{Binding Model.Speakers.Ready}">
+                            <Label Text="Sprekers onderscheiden" Style="{StaticResource Field}" />
+                            <Switch IsToggled="{Binding Model.Speakers.Enabled}" SemanticProperties.Description="Sprekers onderscheiden na afloop"
+                                    ToolTipProperties.Text="Sprekers onderscheiden na afloop" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}" Style="{StaticResource MutedLabel}" />
+                </VerticalStackLayout>
+            </ScrollView>
+            <VerticalStackLayout Grid.Row="1" Spacing="10">
+                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource Alert}" />
+                <Label Text="{Binding StartHint}" IsVisible="{Binding HasStartHint}" Style="{StaticResource MutedLabel}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding Setup.HasDeviceStatus}" Value="True">
+                            <Setter Property="IsVisible" Value="False" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                    <Button Text="{Binding Model.SelectedModel.Name, StringFormat='{0}  ›'}" Style="{StaticResource MenuButton}"
+                            Padding="0,0,8,0" BorderWidth="0" BorderColor="Transparent" HorizontalOptions="Start"
+                            IsVisible="{Binding IsPreparingNew}" ToolTipProperties.Text="Modellen kiezen" SemanticProperties.Description="Modellen kiezen"
+                            Command="{Binding NavigateCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                            CommandParameter="{x:Static vm:WorkspaceSection.Models}" />
+                    <Grid Grid.Column="1" IsVisible="{Binding IsPreparingNew}">
+                        <Button Text="{Binding Model.SelectedModel.DownloadSize, StringFormat='Downloaden · {0}'}"
+                                SemanticProperties.Description="Model downloaden" IsVisible="{Binding Model.NeedsDownload}"
+                                Command="{Binding Model.DownloadCommand}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding Model.DownloadCommand.IsRunning}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Text="Download annuleren" IsVisible="{Binding Model.DownloadCommand.IsRunning}"
+                                Command="{Binding Model.CancelDownloadCommand}" />
+                    </Grid>
+                    <Button Grid.Column="1" Text="Stoppen" Command="{Binding StopCommand}" IsVisible="{Binding IsSelectingSources}"
+                            Style="{StaticResource SecondaryButton}" />
+                    <Button Grid.Column="2" Text="{Binding StartLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20" IsVisible="{Binding ShowsLive}" MaximumWidthRequest="1104">
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                    <Label Text="{Binding SessionTitle}" Style="{StaticResource Heading}" ToolTipProperties.Text="{Binding SessionTitle}"
+                           LineBreakMode="TailTruncation" SemanticProperties.HeadingLevel="Level1" />
+                    <Border Grid.Column="1" Padding="12,4" StrokeThickness="0" StrokeShape="RoundRectangle 4" VerticalOptions="Center"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}">
+                        <HorizontalStackLayout Spacing="8">
+                            <Ellipse WidthRequest="8" HeightRequest="8" VerticalOptions="Center" IsVisible="{Binding IsCapturing}"
+                                     Fill="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                            <Label Text="{Binding Status}" Style="{StaticResource Alert}" FontFamily="OpenSansSemibold" />
+                        </HorizontalStackLayout>
+                    </Border>
+                    <Label Grid.Column="2" Text="{Binding DurationText}" FontFamily="CaladeaBold" FontSize="24" VerticalOptions="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="{Binding SessionModelName}" Style="{StaticResource MutedLabel}" LineBreakMode="TailTruncation"
+                           ToolTipProperties.Text="{Binding SessionModelName}" />
+                    <Label Grid.Column="1" Text="{Binding AudioPolicy}" Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsResume}" />
+                </Grid>
+                <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource Alert}" />
+                <Label Text="{Binding TranscriptStatus}" IsVisible="{Binding HasTranscriptStatus}" />
+            </VerticalStackLayout>
+            <Grid x:Name="ReadingArea" Grid.Row="1" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,0" SizeChanged="ResizeReadingArea">
+                <Grid x:Name="Sources" VerticalOptions="Start" IsVisible="{Binding ShowsResume}" ColumnDefinitions="*,*"
+                      RowDefinitions="Auto,Auto,Auto" ColumnSpacing="20" Padding="16,12" Margin="0,0,0,16"
+                      BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
+                    <Label x:Name="SourcesTitle" Text="Opnamebronnen" FontFamily="CaladeaBold" FontSize="20" IsVisible="False"
+                           Margin="0,0,0,16" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout Grid.Row="1" Spacing="4">
+                        <Label Text="Microfoon" Style="{StaticResource Field}" />
+                        <Label Text="{Binding MicrophoneName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}"
+                               LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding MicrophoneName}" />
+                        <views:WindowsLevelMeter x:Name="Microphone" SemanticProperties.Description="Microfoonniveau" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="SystemAudio" Grid.Row="1" Grid.Column="1" Spacing="4">
+                        <Label Text="Systeemgeluid" Style="{StaticResource Field}" />
+                        <Label Text="{Binding OutputName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}"
+                               LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding OutputName}" />
+                        <views:WindowsLevelMeter x:Name="Output" SemanticProperties.Description="Niveau systeemgeluid" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Label Grid.Row="1" Text="Voorlopig transcript" Style="{StaticResource Field}" SemanticProperties.HeadingLevel="Level2"
+                       Margin="0,0,0,12" IsVisible="{Binding ShowsResume}" />
+                <CollectionView Grid.Row="2" x:Name="Transcript" ItemsUpdatingScrollMode="KeepScrollOffset"
+                                Loaded="TranscriptLoaded" Unloaded="TranscriptUnloaded" SizeChanged="TranscriptLoaded" SelectionMode="None">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="services:TranscriptSegment">
+                            <VerticalStackLayout Spacing="5" Padding="0,0,16,18">
+                                <Label Text="{Binding Label}" Style="{StaticResource MutedLabel}" />
+                                <Label Text="{Binding Text}" FontFamily="Caladea" FontSize="20" LineHeight="1.25" />
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <Button x:Name="Latest" Text="Naar nieuwste tekst" HorizontalOptions="Start" Clicked="ScrollToLatest" IsVisible="False"
+                        Style="{StaticResource MenuButton}" BorderColor="Transparent" BorderWidth="0" Padding="0,0,8,0"
+                        TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                <HorizontalStackLayout Grid.Column="1" Spacing="12" IsVisible="{Binding ShowsResume}">
+                    <Button Text="Bronnen kiezen" Command="{Binding ChangeSourcesCommand}" IsVisible="{Binding ShowsSourcesAction}" />
+                    <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}" MinimumWidthRequest="116"
+                            Style="{StaticResource SecondaryButton}" />
+                    <Button Text="Stoppen" Command="{Binding StopCommand}" MinimumWidthRequest="136" Style="{StaticResource PrimaryButton}" />
+                </HorizontalStackLayout>
+                <Button Grid.Column="1" Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
+                        IsVisible="{Binding AnalyzingSpeakers}" />
+                <Button Grid.Column="1" Text="Grammatica overslaan" Command="{Binding SkipGrammarCommand}"
+                        IsVisible="{Binding CorrectingGrammar}" />
+                <HorizontalStackLayout Grid.ColumnSpan="2" HorizontalOptions="End" Spacing="12" IsVisible="{Binding ShowsNewRecording}">
+                    <HorizontalStackLayout.Triggers>
+                        <DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding Busy}" Value="True">
+                            <Setter Property="IsVisible" Value="False" />
+                        </DataTrigger>
+                    </HorizontalStackLayout.Triggers>
+                    <Button Text="Map openen" Command="{Binding OpenFolderCommand}" IsVisible="{Binding ShowsFolderAction}"
+                            ToolTipProperties.Text="{Binding Folder}" />
+                    <Button Text="Nieuwe opname" Style="{StaticResource SecondaryButton}"
+                            Command="{Binding NavigateCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                            CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+                    <Button Text="Transcript openen" Style="{StaticResource PrimaryButton}" IsVisible="{Binding TranscriptSaved}"
+                            Command="{Binding OpenLatestTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
+                </HorizontalStackLayout>
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentView>

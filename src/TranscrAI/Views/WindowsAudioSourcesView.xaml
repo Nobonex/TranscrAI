@@ -10,10 +10,11 @@
         </Style>
     </ContentView.Resources>
     <VerticalStackLayout Spacing="12">
-        <Grid ColumnDefinitions="Auto,Auto,*,38" ColumnSpacing="10">
-            <Button Text="Online gesprek" Command="{Binding UseCallDevicesCommand}" IsEnabled="{Binding CanChooseDevices}"
+        <Grid ColumnDefinitions="*,Auto,Auto,38" ColumnSpacing="10">
+            <Label x:Name="Heading" Text="Audiobronnen" Style="{StaticResource GroupTitle}" VerticalOptions="Center" IsVisible="False" />
+            <Button Grid.Column="1" Text="Online gesprek" Command="{Binding UseCallDevicesCommand}" IsEnabled="{Binding CanChooseDevices}"
                     ToolTipProperties.Text="Kies de Windows-communicatieapparaten voor beide bronnen" />
-            <Button Grid.Column="1" Text="{Binding Levels.ActionLabel}" Command="{Binding ToggleTestCommand}"
+            <Button Grid.Column="2" Text="{Binding Levels.ActionLabel}" Command="{Binding ToggleTestCommand}"
                     ToolTipProperties.Text="Meet de niveaus 10 seconden zonder audio op te slaan" />
             <Button Grid.Column="3" Text="&#xE72C;" FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0"
                     Style="{StaticResource MenuButton}" Command="{Binding RefreshDevicesCommand}" IsEnabled="{Binding CanChooseDevices}"

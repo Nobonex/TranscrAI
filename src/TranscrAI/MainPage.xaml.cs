@@ -30,7 +30,7 @@ public partial class MainPage : ContentPage
         };
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
-            if (args.PropertyName == nameof(RecordingCaptureViewModel.HasOpenRecording))
+            if (args.PropertyName == nameof(RecordingCaptureViewModel.IsRecordingOrFinishing))
                 viewModel.RefreshRecordingShortcut();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Status) && Window is { } window)
                 window.Title = viewModel.Capture.IsTeamsRecording
@@ -65,11 +65,6 @@ public partial class MainPage : ContentPage
         var compact = width < 1160;
         MenuColumn.Width = compact ? 178 : 204;
         WorkspaceContent.Padding = new Thickness(compact ? 20 : 40, 24);
-    }
-
-    private async void ScrollToLatest(object? sender, EventArgs e)
-    {
-        await LiveScroll.ScrollToAsync(0, Math.Max(0, LiveScroll.ContentSize.Height - LiveScroll.Height), animated: false);
     }
 
     private void AlignMenuText(object? sender, EventArgs e)

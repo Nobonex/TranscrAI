@@ -129,13 +129,13 @@ public sealed class CaptureInterval : ICaptureInterval
 
     private static string DescribeError(RecordingSource? source, Exception error) => error switch
     {
-        IOException => "De opname kon niet verder naar schijf worden geschreven.",
-        UnauthorizedAccessException when source is null => "Geen toegang tot de opnamemap.",
+        IOException => "Audio opslaan mislukt. Controleer de vrije schijfruimte en de opnamemap.",
+        UnauthorizedAccessException when source is null => "Geen toegang tot de opnamemap. Controleer de schrijfrechten.",
         _ when error.HResult == unchecked((int)0x80070005) && source is { IsSystemAudio: false } =>
             "Geen microfoontoegang. Controleer de privacy-instellingen van Windows.",
         _ when source is not null =>
-            $"{source.Label} is niet beschikbaar: {source.Device.Name}.",
-        _ => "Windows kon de audiobronnen niet openen."
+            $"{source.Label} niet beschikbaar: {source.Device.Name}. Sluit het apparaat opnieuw aan of kies een andere bron.",
+        _ => "Windows kon de audiobronnen niet openen. Controleer de geluidsinstellingen en probeer opnieuw."
     };
 }
 

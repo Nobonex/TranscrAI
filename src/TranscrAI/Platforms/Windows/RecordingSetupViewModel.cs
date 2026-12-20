@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using TranscrAI.Services;
 
 namespace TranscrAI.ViewModels;
 
@@ -18,6 +19,21 @@ public partial class RecordingSetupViewModel
         ReadDefaults();
         _hasLoadedDevices = false;
         Microphone = Output = null;
+        Levels.Clear();
+    }
+
+    // The paused call must reopen its own endpoints, even if a manual recording
+    // would use a different microphone or leave system audio off.
+    internal void SetCallSources(RecordingSource[] sources)
+    {
+        Microphones = sources.Where(s => !s.IsSystemAudio).Select(s => s.Device).ToArray();
+        Outputs = sources.Where(s => s.IsSystemAudio).Select(s => s.Device).ToArray();
+        Microphone = Microphones.FirstOrDefault();
+        Output = Outputs.FirstOrDefault();
+        UseMicrophone = Microphone is not null;
+        UseSystemAudio = Output is not null;
+        _hasLoadedDevices = true;
+        DeviceMessage = null;
         Levels.Clear();
     }
 

@@ -29,6 +29,8 @@ public partial class RecordingSetupViewModel : ObservableObject
         {
             if (e.PropertyName is nameof(UseMicrophone) or nameof(UseSystemAudio) or nameof(Microphone) or nameof(Output))
             {
+                if (!Discovering && (Microphones.Length > 0 || Outputs.Length > 0))
+                    DeviceMessage = null;
                 Levels.Clear();
                 ToggleTestCommand.NotifyCanExecuteChanged();
             }
@@ -38,7 +40,11 @@ public partial class RecordingSetupViewModel : ObservableObject
         Levels.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AudioLevelTest.IsTesting))
+            {
+                if (Levels.IsTesting)
+                    DeviceMessage = null;
                 OnPropertyChanged(nameof(CanChooseDevices));
+            }
         };
 #else
         UseMicrophone = true;
@@ -87,7 +93,7 @@ public partial class RecordingSetupViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DeviceStatus), nameof(HasDeviceStatus))]
-    public partial string? DeviceMessage { get; private set; }
+    public partial string? DeviceMessage { get; internal set; }
 
     public string? DeviceStatus => DeviceMessage ?? (
         (UseMicrophone && Microphone is null) || (UseSystemAudio && Output is null)
@@ -144,6 +150,7 @@ public partial class RecordingSetupViewModel : ObservableObject
     [RelayCommand]
     private async Task UseCallDevicesAsync()
     {
+        Levels.Clear();
         try
         {
             var pair = await WindowsAudioDevices.CallSourcesAsync();

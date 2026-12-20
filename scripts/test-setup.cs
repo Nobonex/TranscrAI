@@ -166,6 +166,59 @@ try
     var restored = new RecordingSetupViewModel(audio, audio, preferences);
     await restored.RefreshDevicesCommand.ExecuteAsync(null);
     Check(restored.Sources() is [{ Device.Id: "usb" }, { Device.Id: "out", IsSystemAudio: true }], "RestoreSelectedAudioDevices");
+    var call = new RecordingSetupViewModel(audio, audio, preferences);
+    call.SetCallSources([new(new("mic", "Gespreksmicrofoon"), false), new(new("call", "Oortjes"), true)]);
+    await call.RefreshDevicesCommand.ExecuteAsync(null);
+    Check(call.Sources() is [{ Device: { Id: "mic", Name: "Microfoon" } }, { Device.Id: "call", IsSystemAudio: true }] &&
+        call.ToggleTestCommand.CanExecute(null), "ResumeWithCallDevicesInsteadOfManualDefaults");
+    call.UseSystemAudio = false;
+    call.Microphone = call.Microphones[1];
+    await call.RefreshDevicesCommand.ExecuteAsync(null);
+    Check(call.Sources() is [{ Device.Id: "usb", IsSystemAudio: false }] &&
+        restored.Sources() is [{ Device.Id: "usb" }, { Device.Id: "out" }] &&
+        preferences.Get("audio.useSystemAudio", false) && preferences.Get("audio.output", "") == "out" &&
+        preferences.Get("audio.microphone", "") == "usb", "KeepCallChangesSeparateFromManualSetup");
+    call.SetCallSources([new(new("missing", "Losgekoppeld"), false), new(new("out", "Oortjes"), true)]);
+    await call.RefreshDevicesCommand.ExecuteAsync(null);
+    Check(call.Microphone is null && call.UseMicrophone && call.UseSystemAudio && call.Output?.Id == "out" &&
+        call.HasDeviceStatus && !call.ToggleTestCommand.CanExecute(null), "MissingCallMicrophoneRequiresExplicitSelection");
+    call.SetCallSources([new(new("usb", "USB"), false), new(new("missing", "Losgekoppeld"), true)]);
+    await call.RefreshDevicesCommand.ExecuteAsync(null);
+    Check(call.Output is null && call.Microphone?.Id == "usb" && call.UseSystemAudio &&
+        !call.ToggleTestCommand.CanExecute(null), "NoFallbackToUnrelatedSystemOutput");
+    await call.UseCallDevicesCommand.ExecuteAsync(null);
+    Check(call.DeviceStatus?.Contains("handmatig") == true && call.Microphone?.Id == "usb" &&
+        call.Output is null, "CommunicationLookupFailurePreservesSelection");
+    call.Output = call.Outputs[0];
+    Check(!call.HasDeviceStatus && call.ToggleTestCommand.CanExecute(null), "ManualSelectionClearsDeviceFailure");
+    WindowsAudioDevices.Pair = [new(new("mic", "Microfoon"), false), new(new("missing", "Losgekoppeld"), true)];
+    await call.UseCallDevicesCommand.ExecuteAsync(null);
+    Check(call.DeviceStatus?.Contains("Vernieuw") == true && call.Sources() is [{ Device.Id: "usb" }, { Device.Id: "out" }],
+        "RejectIncompleteCommunicationPair");
+    await call.RefreshDevicesCommand.ExecuteAsync(null);
+    Check(!call.HasDeviceStatus && call.Sources() is [{ Device.Id: "usb" }, { Device.Id: "out" }],
+        "RefreshClearsDeviceFailureAndPreservesChoices");
+    WindowsAudioDevices.Pair = [new(new("mic", "Microfoon"), false), new(new("call", "Oortjes"), true)];
+    call.UseSystemAudio = false;
+    await call.UseCallDevicesCommand.ExecuteAsync(null);
+    Check(call.Sources() is [{ Device.Id: "mic", IsSystemAudio: false }, { Device.Id: "call", IsSystemAudio: true }] &&
+        !call.HasDeviceStatus, "OnlineCallActivatesBothCommunicationEndpoints");
+    var both = call.ToggleTestCommand.ExecuteAsync(null);
+    await call.Levels.StopAsync();
+    await both;
+    Check(call.Levels.Status?.StartsWith("Geen signaal: systeemgeluid.") == true && audio.Interval.Disposed,
+        "IdentifyOnlySilentSource");
+    WindowsAudioDevices.Pair = null;
+    await call.UseCallDevicesCommand.ExecuteAsync(null);
+    Check(call.DeviceStatus?.Contains("handmatig") == true && !call.Levels.HasStatus &&
+        call.Sources() is [{ Device.Id: "mic" }, { Device.Id: "call" }], "DeviceLookupReplacesStaleLevelResult");
+    var retest = call.ToggleTestCommand.ExecuteAsync(null);
+    Check(!call.HasDeviceStatus && call.Levels.IsTesting && !call.CanChooseDevices &&
+        audio.Sources is [{ Device.Id: "mic" }, { Device.Id: "call" }], "RetestClearsDeviceErrorWithoutSwitchingSources");
+    await call.StopDeviceWorkAsync();
+    await retest;
+    Check(audio.Interval is { Stopped: true, Disposed: true } && !call.Levels.IsTesting && call.CanChooseDevices,
+        "StopTestBeforeLeavingCallSetup");
     audio.RemoveUsb = true;
     await restored.RefreshDevicesCommand.ExecuteAsync(null);
     Check(restored.Microphone is null && restored.HasDeviceStatus &&
@@ -218,7 +271,7 @@ internal sealed class TestAudio : IAudioDevices, IAudioCapture
     public TestInterval Interval = null!;
     public Task<RecordingDevices> ListAsync() => Lookup?.Task ?? Task.FromResult(new RecordingDevices(
         new AudioDeviceList(RemoveUsb ? [new("mic", "Microfoon")] : [new("mic", "Microfoon"), new("usb", "USB")], "mic"),
-        new AudioDeviceList([new("out", "Headset")], "out")));
+        new AudioDeviceList([new("out", "Headset"), new("call", "Oortjes")], "out")));
     public Task<ICaptureInterval> StartAsync(RecordingSource[] sources, string? folder, int number, long sessionStart)
     {
         Sources = sources;
@@ -260,7 +313,9 @@ public sealed class IPreferences
 
 public static class WindowsAudioDevices
 {
-    public static Task<RecordingSource[]> CallSourcesAsync() => throw new NotSupportedException();
+    public static RecordingSource[]? Pair;
+    public static Task<RecordingSource[]> CallSourcesAsync() =>
+        Pair is null ? throw new InvalidOperationException() : Task.FromResult(Pair);
 }
 
 internal static class SpeakerDiarization

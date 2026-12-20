@@ -3,9 +3,12 @@
 #:include ../src/TranscrAI/Services/TranscriptSpeakers.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
 #:include ../src/TranscrAI/Services/DutchTranscript.cs
+#:include ../src/TranscrAI/Platforms/Windows/LiveTranscript.cs
 
+using System.Collections.Specialized;
 using System.Text.Json;
 using TranscrAI.Services;
+using TranscrAI.ViewModels;
 
 static void Check(bool success, string scenario)
 {
@@ -42,4 +45,35 @@ Check(mixed[2] is { MultipleSpeakers: true, Overlap: false, Speaker: null }, "Ch
 var legacy = JsonSerializer.Deserialize<TranscriptSegment>("""{"Offset":"00:00:01","Source":"Mic","Text":"Hoi"}""");
 Check(legacy is { Speaker: null, End: null, DisplaySource: "Mic" }, "Existing recordings");
 Check(JsonSerializer.Deserialize<TranscriptSegment>(JsonSerializer.Serialize(mixed[0])) == mixed[0], "Round trip");
-Console.WriteLine("Taalcontrole, sprekerlabels en overlap geslaagd.");
+
+var live = new LiveTranscript();
+var changes = new List<(NotifyCollectionChangedAction Action, int Index)>();
+live.CollectionChanged += (_, e) => changes.Add((e.Action, e.NewStartingIndex));
+live.AddRange([]);
+live.ApplyFinal([]);
+Check(changes.Count == 0 && live.Count == 0, "EmptyLiveTranscript");
+var microphone = Segment(10, 12, "Microfoon");
+var later = Segment(15, 17, "Microfoon") with { Text = "Tot morgen." };
+var earlier = Segment(1, 3, "Systeemgeluid");
+var simultaneous = Segment(10, 11, "Systeemgeluid") with { Text = "Goed." };
+live.AddRange([microphone, later]);
+live.AddRange([earlier, simultaneous]);
+Check(live.SequenceEqual([earlier, microphone, simultaneous, later]) &&
+    changes.SequenceEqual([(NotifyCollectionChangedAction.Add, 0), (NotifyCollectionChangedAction.Add, 1),
+        (NotifyCollectionChangedAction.Add, 0), (NotifyCollectionChangedAction.Add, 2)]), "StableLiveTrackOrder");
+changes.Clear();
+var final = TranscriptSpeakers.Order(live);
+final[1] = final[1].Correct("Ja.") with { Speaker = 2 };
+live.ApplyFinal(final);
+Check(changes.SequenceEqual([(NotifyCollectionChangedAction.Replace, 1), (NotifyCollectionChangedAction.Replace, 2)]) &&
+    live[1] is { Label: "00:00:10 / Microfoon · Spreker 2 · overlap", Text: "Ja.", OriginalText: "Ja" } &&
+    live[2].Label == "00:00:10 / Systeemgeluid · overlap" && ReferenceEquals(live[3], later), "UpdateOnlyChangedPassages");
+Check(!JsonSerializer.Serialize(live[1]).Contains("\"Label\""), "LiveLabelIsPresentationOnly");
+changes.Clear();
+live.ApplyFinal(final.Select(segment => segment with { }).ToArray());
+Check(changes.Count == 0 && ReferenceEquals(live[1], final[1]) && ReferenceEquals(live[3], later),
+    "KeepEqualPassagesInPlace");
+live.Clear();
+live.AddRange([earlier]);
+Check(live is [{ Label: "00:00:01 / Systeemgeluid", Overlap: false }], "NewRecordingClearsLiveText");
+Console.WriteLine("Taalcontrole, live transcript, sprekerlabels en overlap geslaagd.");

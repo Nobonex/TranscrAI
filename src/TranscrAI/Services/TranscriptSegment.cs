@@ -24,6 +24,9 @@ public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Te
     };
 
     [JsonIgnore]
+    public string Label => $"{Offset:hh\\:mm\\:ss} / {DisplaySource}";
+
+    [JsonIgnore]
     public string DisplaySource => Source +
         (MultipleSpeakers ? " · meerdere sprekers" : Speaker is { } id ? $" · Spreker {id}" : "") +
         (Overlap ? " · overlap" : "") + (CheckLanguage ? " · controleer taal" : "");
