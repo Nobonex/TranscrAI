@@ -26,7 +26,8 @@
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
     </queries>
-    <application android:allowBackup="false" android:allowAudioPlaybackCapture="false" android:supportsRtl="true">
+    <application android:allowBackup="false" android:allowAudioPlaybackCapture="false" android:supportsRtl="true"
+                 android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round">
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates"
                   android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />

@@ -7,7 +7,6 @@ public partial class MainPage : ContentPage
     internal WorkspaceViewModel ViewModel { get; }
 
     public AndroidUpdateViewModel Updates { get; }
-    private bool _checkedForUpdates;
 
     public MainPage(WorkspaceViewModel viewModel, HttpClient http)
     {
@@ -32,11 +31,7 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_checkedForUpdates)
-        {
-            _checkedForUpdates = true;
-            _ = Updates.CheckCommand.ExecuteAsync(null);
-        }
+        _ = Updates.CheckWhenActiveAsync();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();
         await ViewModel.Capture.Model.CheckAsync();

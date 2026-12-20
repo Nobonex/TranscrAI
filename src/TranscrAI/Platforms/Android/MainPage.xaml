@@ -213,6 +213,7 @@
                     <VerticalStackLayout Spacing="6" x:DataType="local:AndroidUpdateViewModel"
                             BindingContext="{Binding Updates, Source={x:Reference PageRoot}, x:DataType=local:MainPage}">
                         <Label Text="App-updates" FontFamily="OpenSansSemibold" />
+                        <Label Text="{Binding VersionLabel}" Style="{StaticResource MutedLabel}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
                             <Switch Grid.Column="1" IsToggled="{Binding IncludePrereleases, Mode=TwoWay}"

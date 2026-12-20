@@ -47,8 +47,18 @@ const engine = await createEngine({
     maskSecrets: true,
 });
 
+// JKS/JCEKS magic + first two bytes of the version. Six bytes also give an
+// exact Base64 prefix for the value used by the Android signing workflow.
+const javaStores = ["feedfeed0000", "cececece0000"].map(hex => Buffer.from(hex, "hex"));
 for (const file of paths.toString("utf8").split("\0").slice(0, -1)) {
-    const content = stagedText(git(["cat-file", "blob", `:${file}`]));
+    const bytes = git(["cat-file", "blob", `:${file}`]);
+    const content = stagedText(bytes);
+    if (javaStores.some(header => bytes.subarray(0, header.length).equals(header) ||
+        content?.includes(header.toString("base64")))) {
+        console.error(`Haal de Java-keystore uit de commit: ${JSON.stringify(file)}`);
+        process.exitCode = 1;
+        continue;
+    }
     if (content === null) {
         continue;
     }

@@ -3,6 +3,12 @@ name: Release TranscrAI
 on:
   push:
     tags: ['v[0-9]*.*.*', '[0-9]*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Android APK from main only, without publishing a release (e.g. 0.5.0-rc.1)'
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -13,24 +19,28 @@ defaults:
 
 jobs:
   version:
-    if: github.event.created && !github.event.deleted
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
     runs-on: ubuntu-latest
     outputs:
       number: ${{ steps.tag.outputs.version }}
       core: ${{ steps.tag.outputs.core }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
-      # Set to 'true' to resume building and publishing the signed APK.
-      android: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate release tag and main ancestry
+      - name: Validate version and main ancestry
         id: tag
         shell: bash
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
         run: |
           version=${GITHUB_REF_NAME#v}
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $GITHUB_REF == refs/heads/main ]] || { echo "::error::Select main for a signed APK."; exit 1; }
+            version=${MANUAL_VERSION#v}
+          fi
           number='(0|[1-9][0-9]*)'
           identifier="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
           pattern="^${number}\.${number}\.${number}(-${identifier}(\.${identifier})*)?$"
@@ -49,6 +59,7 @@ jobs:
 
   windows:
     needs: version
+    if: github.event_name == 'push'
     name: Windows x64
     runs-on: windows-2025
     timeout-minutes: 45
@@ -115,102 +126,18 @@ jobs:
 
   android:
     needs: version
-    if: needs.version.outputs.android == 'true'
-    name: Android ARM64 + x64
-    runs-on: windows-2025
-    timeout-minutes: 45
-    env:
-      TARGET_FRAMEWORK: net11.0-android
-      RELEASE_VERSION: ${{ needs.version.outputs.number }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        env:
-          DOTNET_INSTALL_DIR: "${{ runner.temp }}\\dotnet"
-        with:
-          global-json-file: global.json
-          skip-lts-prepass: true
-
-      - name: Set up Microsoft OpenJDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: microsoft
-          java-version: '21'
-          overwrite-settings: false
-
-      - name: Install MAUI Android workload
-        run: dotnet workload install maui-android --version (dotnet --version)
-
-      - name: Ensure Android SDK platform and build tools
-        run: |
-          $androidJar = "$env:ANDROID_HOME/platforms/android-37.0/android.jar"
-          $apkSigner = "$env:ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar"
-          if (-not (Test-Path -LiteralPath $androidJar) -or -not (Test-Path -LiteralPath $apkSigner)) {
-            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" `
-              "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
-          }
-
-      - name: Publish Android release APK
-        env:
-          NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
-        run: |
-          # Use the same versionCode for stable and prerelease to allow in-place switches in both directions.
-          # The project sets both runtime identifiers; a single RID would produce a single-ABI APK.
-          dotnet publish src/TranscrAI/TranscrAI.csproj `
-            -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" `
-            -c Release -p:AndroidPackageFormats=apk -p:AndroidKeyStore=false `
-            "-p:ApplicationDisplayVersion=$env:RELEASE_VERSION" -p:ApplicationVersion=1000000 `
-            "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME" `
-            --output "$env:RUNNER_TEMP/android-publish"
-
-      - name: Set up Microsoft OpenJDK 25 for ML-DSA signing
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: microsoft
-          java-version: '25'
-          overwrite-settings: false
-
-      - name: Sign and verify classical and post-quantum APK signatures
-        shell: bash
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
-          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
-        run: |
-          bash scripts/sign-android-release.sh "$RUNNER_TEMP/android-publish/com.nobonex.transcrai.apk" \
-            "$RUNNER_TEMP/TranscrAI-android-arm64-x64.apk"
-
-      - name: Verify both APK ABIs
-        run: |
-          $apk = "$env:RUNNER_TEMP/TranscrAI-android-arm64-x64.apk"
-          $entries = tar.exe -tf $apk
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($abi in 'arm64-v8a', 'x86_64') {
-            if (-not ($entries -match "^lib/$abi/.+\.so$")) {
-              throw "APK is missing native libraries for $abi."
-            }
-          }
-
-      - name: Upload Android release APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-android
-          path: "${{ runner.temp }}/TranscrAI-android-arm64-x64.apk"
-          compression-level: 0
-          if-no-files-found: error
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.version.outputs.number }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+      ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
 
   release:
     needs: [version, windows, android]
-    if: >-
-      !cancelled() && needs.version.result == 'success' && needs.windows.result == 'success' &&
-      (needs.android.result == 'success' ||
-       (needs.version.outputs.android == 'false' && needs.android.result == 'skipped'))
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -234,4 +161,20 @@ jobs:
             downloads/*-Portable.zip
             downloads/releases.win.json
             downloads/*-full.nupkg
-            ${{ needs.android.result == 'success' && 'downloads/TranscrAI-android-arm64-x64.apk' || '' }}
+            downloads/TranscrAI-android-arm64-x64.apk
+
+      - name: Check published Android update metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          $apk = Get-Item -LiteralPath 'downloads/TranscrAI-android-arm64-x64.apk'
+          $digest = 'sha256:' + (Get-FileHash -LiteralPath $apk.FullName -Algorithm SHA256).Hash
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $asset = @($release.assets | Where-Object name -CEQ $apk.Name)
+          if ($release.draft -or $release.prerelease -ne [bool]::Parse($env:PRERELEASE) -or
+              $asset.Count -ne 1 -or $asset[0].state -ne 'uploaded' -or
+              $asset[0].size -ne $apk.Length -or $asset[0].digest -ne $digest) {
+            throw "Published APK or release channel does not match the Android updater."
+          }
