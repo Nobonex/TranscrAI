@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TranscrAI.Services;
@@ -120,7 +119,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             if (file is null)
                 return;
             AssistantStatus = "Modelbestand controleren…";
-            await using var stream = await OpenVerifiedAsync(file.FullPath, Assistant, token);
+            await using var stream = await LocalAssistant.OpenVerifiedAsync(file.FullPath, Assistant, token);
             _preferences.Set($"assistant.file.{Assistant.Id}", file.FullPath);
             RefreshAssistant();
         }
@@ -131,21 +130,6 @@ public sealed partial class ModelsViewModel : ObservableObject
             AssistantStatus = "Kies een leesbaar GGUF-bestand op deze pc.";
         }
         finally { AssistantBusy = false; }
-    }
-
-    // Keep this read handle open while llama.cpp opens the same file. A user-selected
-    // file can have changed since the previous launch.
-    internal static async Task<FileStream> OpenVerifiedAsync(string path, SpeechModelOption model, CancellationToken token)
-    {
-        var file = model.Files[0];
-        var input = File.OpenRead(path);
-        try
-        {
-            if (input.Length != file.Bytes || Convert.ToHexString(await SHA256.HashDataAsync(input, token)) != file.Sha256)
-                throw new InvalidDataException($"Het bestand komt niet overeen met {file.Name} van bartowski.");
-            return input;
-        }
-        catch { await input.DisposeAsync(); throw; }
     }
 
     [RelayCommand]

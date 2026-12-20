@@ -29,27 +29,33 @@
         <BoxView Grid.RowSpan="3" Color="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
         <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="23"
                Margin="24,0" VerticalOptions="Center" />
-        <Grid Grid.Column="2" ColumnDefinitions="*,44" Padding="24,0">
-            <Label Style="{StaticResource MutedLabel}" FontSize="14" Text="Sessies" VerticalOptions="Center">
-                <Label.Triggers>
-                    <DataTrigger TargetType="Label" Binding="{Binding ShowsRecording}" Value="True">
-                        <Setter Property="Text" Value="{Binding Capture.RecordingLabel}" />
-                    </DataTrigger>
-                    <DataTrigger TargetType="Label" Binding="{Binding ShowsSettings}" Value="True">
-                        <Setter Property="Text" Value="Instellingen" />
-                    </DataTrigger>
-                    <DataTrigger TargetType="Label" Binding="{Binding ShowsModels}" Value="True">
-                        <Setter Property="Text" Value="Modellen / Lokaal" />
-                    </DataTrigger>
-                    <DataTrigger TargetType="Label" Binding="{Binding ShowsAccounts}" Value="True">
-                        <Setter Property="Text" Value="Koppelingen / OpenAI" />
-                    </DataTrigger>
-                    <DataTrigger TargetType="Label" Binding="{Binding ShowsDetail}" Value="True">
-                        <Setter Property="Text" Value="{Binding Detail.Breadcrumb}" />
-                    </DataTrigger>
-                </Label.Triggers>
-            </Label>
-             <ImageButton Grid.Column="1" Padding="10" HeightRequest="44" WidthRequest="44"
+        <Grid Grid.Column="2" ColumnDefinitions="*,Auto,44" ColumnSpacing="12" Padding="24,0">
+            <Grid VerticalOptions="Center">
+                <Grid.Resources>
+                    <Style TargetType="Label" BasedOn="{StaticResource MutedLabel}">
+                        <Setter Property="LineBreakMode" Value="TailTruncation" />
+                    </Style>
+                </Grid.Resources>
+                <Label Text="Sessies" IsVisible="{Binding ShowsSessions}" />
+                <Label Text="{Binding Capture.RecordingLabel}" IsVisible="{Binding ShowsRecording}" />
+                <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
+                <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
+                <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
+                <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
+                <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />
+            </Grid>
+            <Grid Grid.Column="1" IsVisible="{Binding ShowsDetail}">
+                <Button Text="Chat over opname" Style="{StaticResource PrimaryButton}" Padding="16,0"
+                        IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"
+                        Command="{Binding OpenChatCommand}" VerticalOptions="Center">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding Detail.ShowsDocuments}" Value="True">
+                            <Setter Property="IsVisible" Value="False" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+            </Grid>
+             <ImageButton Grid.Column="2" Padding="10" HeightRequest="44" WidthRequest="44"
                           VerticalOptions="Center" BackgroundColor="Transparent" BorderWidth="0"
                          Source="{AppThemeBinding Light=moon.png, Dark=sun.png}"
                          SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"
@@ -150,7 +156,7 @@
                       x:DataType="vm:SessionsViewModel">
                     <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}"
                            Margin="0,0,0,12" />
-                    <Grid Grid.Row="1" ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
+                    <Grid Grid.Row="1" ColumnDefinitions="3*,2*,1.2*,2*,108" ColumnSpacing="12"
                           Padding="8,4" IsVisible="{Binding HasResults}">
                         <Label Text="Opname" Style="{StaticResource MutedLabel}" FontSize="14" />
                         <Label Grid.Column="1" Text="Datum" Style="{StaticResource MutedLabel}" FontSize="14" />
@@ -166,9 +172,10 @@
                         </CollectionView.EmptyViewTemplate>
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="vm:SavedSessionRow">
-                                <Grid ColumnDefinitions="3*,2*,1.2*,2*,112" ColumnSpacing="12"
+                                <Grid ColumnDefinitions="3*,2*,1.2*,2*,108" ColumnSpacing="12"
                                       Padding="8,0" HeightRequest="52">
                                     <Button Text="{Binding Title}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
+                                            Padding="0" BorderWidth="0" BorderColor="Transparent"
                                             ToolTipProperties.Text="{Binding Title}"
                                             Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                             CommandParameter="{Binding .}" />
@@ -177,11 +184,17 @@
                                     <Label Grid.Column="2" Text="{Binding Duration}" FontSize="14" VerticalOptions="Center" />
                                     <Label Grid.Column="3" Text="{Binding Status}" FontSize="14"
                                            LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                    <Button Grid.Column="4" Text="Map openen" Style="{StaticResource MenuButton}"
-                                            FontSize="14"
-                                            SemanticProperties.Description="{Binding Title, StringFormat='Open opnamemap: {0}'}"
-                                            Command="{Binding OpenFolderCommand, Source={RelativeSource AncestorType={x:Type vm:SessionsViewModel}}, x:DataType=vm:SessionsViewModel}"
-                                            CommandParameter="{Binding .}" />
+                                    <Grid Grid.Column="4" ColumnDefinitions="*,38" ColumnSpacing="6" VerticalOptions="Center">
+                                        <Button Text="Chat" IsVisible="{Binding HasTranscript}" Style="{StaticResource MenuButton}"
+                                                SemanticProperties.Description="{Binding Title, StringFormat='Chat over {0}'}"
+                                                Command="{Binding OpenChatCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="&#xE8B7;" Style="{StaticResource MenuButton}"
+                                                FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0" ToolTipProperties.Text="Map openen"
+                                                SemanticProperties.Description="{Binding Title, StringFormat='Open opnamemap: {0}'}"
+                                                Command="{Binding OpenFolderCommand, Source={RelativeSource AncestorType={x:Type vm:SessionsViewModel}}, x:DataType=vm:SessionsViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
                                 </Grid>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
@@ -348,7 +361,10 @@
                 </Grid>
             </Grid>
             <Grid IsVisible="{Binding ShowsDetail}">
-                <views:SessionDetailView BindingContext="{Binding Detail}" />
+                <views:SessionDetailView x:Name="DetailView" BindingContext="{x:Null}" />
+            </Grid>
+            <Grid IsVisible="{Binding ShowsChat}">
+                <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding Chat}" />
             </Grid>
             <views:WindowsModelsView IsVisible="{Binding ShowsModels, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" BindingContext="{Binding Models}" />
             <ScrollView IsVisible="{Binding ShowsAccounts}">

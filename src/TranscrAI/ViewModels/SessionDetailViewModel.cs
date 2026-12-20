@@ -120,6 +120,27 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         "Nederlands · Whisper large-v3", "Engels · Whisper large-v3", "Automatisch · Parakeet"];
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
+#if WINDOWS
+    internal async Task<TranscriptDocument?> PrepareChatAsync()
+    {
+        if (Busy || ShowsDocuments || !HasTranscript || (HasEdits && !await TrySaveAsync()))
+            return null;
+        ClosePlayback();
+        return _saved;
+    }
+
+    internal EditablePassage? LocateSource(int number)
+    {
+        SearchText = null;
+        if (_match is not null)
+            _match.IsMatch = false;
+        // Saving drops empty edits; source numbers refer to the saved order.
+        _match = Passages.Where(p => !string.IsNullOrWhiteSpace(p.Text)).ElementAtOrDefault(number - 1);
+        if (_match is not null)
+            _match.IsMatch = true;
+        return _match;
+    }
+#endif
     public bool RequiresLeaveCheck => Busy || HasEdits || (ShowsDocuments && (Documents.Editing || Documents.Busy));
     public bool ShowsRecoveryLanguage => CanRecover;
     public bool CanRecover => !Busy && HasAudio;

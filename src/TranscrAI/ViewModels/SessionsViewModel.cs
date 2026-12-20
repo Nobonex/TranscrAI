@@ -76,6 +76,7 @@ public sealed class SavedSessionRow(LocalRecording recording)
     public string Date { get; } = recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
     public string Duration => Recording.Duration == TimeSpan.Zero ? "—" : Recording.Duration.ToString(@"hh\:mm\:ss");
     public string Status => Recording.Status;
+    public bool HasTranscript => Recording.Status is "Transcript" or "Concept";
 
     internal bool Matches(string term) =>
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||

@@ -16,6 +16,8 @@ public partial class WorkspaceViewModel(
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
     public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
     public ModelsViewModel Models { get; } = new(capture.Model, files, preferences);
+    public RecordingChatViewModel Chat => field ??= new(Models);
+    public bool ShowsChat => Section == WorkspaceSection.Chat;
     public bool ShowsModels => Section == WorkspaceSection.Models;
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
 
@@ -30,10 +32,41 @@ public partial class WorkspaceViewModel(
         await Models.InitializeAsync();
     }
 
-    partial void OnSectionChanged(WorkspaceSection value)
+    partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
     {
+        if (oldValue == WorkspaceSection.Chat)
+            Chat.Cancel();
+        if (newValue is not (WorkspaceSection.SessionDetail or WorkspaceSection.Chat))
+            Chat.Reset();
+        OnPropertyChanged(nameof(ShowsChat));
         OnPropertyChanged(nameof(ShowsModels));
         OnPropertyChanged(nameof(ShowsAccounts));
+    }
+
+    [RelayCommand]
+    private async Task OpenChatAsync(SavedSessionRow? row)
+    {
+        var origin = Section;
+        if (row is not null)
+        {
+            if (!ShowsSessions || Detail.Busy || Detail.Documents.Busy)
+                return;
+            // Go directly to chat. Showing and immediately hiding the transcript
+            // interrupts initialisation of the WinUI CollectionView.
+            await Detail.LoadAsync(row.Recording);
+        }
+        else if (!ShowsDetail)
+            return;
+        var document = await Detail.PrepareChatAsync();
+        if (Section != origin)
+            return;
+        if (document is null)
+        {
+            Section = WorkspaceSection.SessionDetail;
+            return;
+        }
+        Chat.Open(document);
+        Section = WorkspaceSection.Chat;
     }
 #endif
     public SessionsViewModel Sessions { get; } = sessions;
@@ -48,7 +81,7 @@ public partial class WorkspaceViewModel(
     public bool ShowsRecording => Section == WorkspaceSection.Recording;
     public bool ShowsSettings => Section == WorkspaceSection.Settings;
     public bool ShowsDetail => Section == WorkspaceSection.SessionDetail;
-    public bool SessionsSelected => ShowsSessions || ShowsDetail;
+    public bool SessionsSelected => ShowsSessions || ShowsDetail || Section == WorkspaceSection.Chat;
     public bool ShowsRecordingShortcut => !ShowsRecording && Capture.HasOpenRecording;
 
     internal void RefreshRecordingShortcut() => OnPropertyChanged(nameof(ShowsRecordingShortcut));
@@ -162,5 +195,6 @@ public enum WorkspaceSection
     Settings,
     SessionDetail,
     Models,
-    Accounts
+    Accounts,
+    Chat
 }

@@ -37,6 +37,7 @@ public partial class App : Application
         window.Destroying += (_, _) =>
         {
             page.ViewModel.Teams.Stop();
+            page.ViewModel.Chat.Reset();
             page.ViewModel.Updates.OnClosing();
         };
         // AppWindow lets us defer closing until the active WAV headers are finalized.

@@ -11,6 +11,20 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         ViewModel = viewModel;
         BindingContext = viewModel;
+        // WinUI's ItemsRepeater cannot receive collection changes before its
+        // template is loaded. A direct chat can load a session without opening the editor.
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(WorkspaceViewModel.ShowsDetail) && viewModel.ShowsDetail)
+                DetailView.BindingContext = viewModel.Detail;
+        };
+        RecordingChat.SourceSelected += number =>
+        {
+            if (!ViewModel.ShowsChat || !ViewModel.NavigateCommand.CanExecute(WorkspaceSection.SessionDetail))
+                return;
+            ViewModel.NavigateCommand.Execute(WorkspaceSection.SessionDetail);
+            DetailView.ShowSource(number);
+        };
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName == nameof(RecordingCaptureViewModel.HasOpenRecording))

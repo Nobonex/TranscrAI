@@ -107,6 +107,15 @@ Kies via **Modellen** (Android: **Instellingen**) een lokaal transcriptiemodel: 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Vragen over een opname (Windows)
+
+Kies **Sessies → Chat** bij een opname of **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
+
+- Installeer onder **Modellen** of in de chat eenmalig Qwen 3.5 2B (circa 1,4 GB) of 4B (circa 3 GB). Met **Bestand kiezen** kun je ook de corresponderende GGUF-conversie van bartowski gebruiken (`Qwen_Qwen3.5-2B-Q4_K_M.gguf` of `Qwen_Qwen3.5-4B-Q4_K_M.gguf`). Het bestand moet op die plek beschikbaar blijven. TranscrAI controleert de inhoud voor gebruik.
+- De chat gebruikt alleen het geopende transcript en draait lokaal, zonder account. Voor vervolgvragen gaan maximaal de drie laatste vraag-antwoordparen mee. Na wijziging van het transcript, **Chat wissen** of verlaten van de sessie vervalt de geschiedenis. De aparte documentfunctie gebruikt nog steeds OpenAI via **Koppelingen**.
+- Bij lange opnames selecteert de app passages op basis van vraagwoorden, eerdere bronnen en spreiding in de tijd. De chat geeft aan wanneer een selectie is gebruikt. Vraag bij ontbrekende informatie gericht naar een naam of onderwerp.
+- Test met `dotnet run --file scripts/test-recording-chat.cs`. Voeg `-- "pad-naar-model.gguf"` toe om ook een echt lokaal model te testen op een fictief gesprek.
+
 ### Nederlands en meerdere sprekers
 
 Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse functiewoorden een tweede keer. Losse Engelse termen blijven mogelijk. Zoek in het transcript op **controleer taal** om verdachte passages na te lopen. Als de app helemaal geen tekst vindt, blijft de audio beschikbaar voor herstel of verwijdering.
