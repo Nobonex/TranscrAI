@@ -6,6 +6,9 @@
              x:DataType="vm:WorkspaceViewModel"
              BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
     <ContentPage.Resources>
+        <x:String x:Key="SystemAudioHint">Alle apps op deze uitgang worden opgenomen.</x:String>
+        <x:String x:Key="KeepAudioHint">Als dit uitstaat, verwijdert TranscrAI de audio na een geslaagde transcriptie.</x:String>
+        <x:String x:Key="TeamsHint">Teams meldt de opname niet aan deelnemers. Vraag waar nodig toestemming. TranscrAI neemt je microfoon ook op als je in Teams gedempt bent, plus alle apps op de communicatie-uitgang. De audio is tijdelijk.</x:String>
         <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource MenuButton}">
             <Setter Property="Padding" Value="38,0,4,0" />
             <Setter Property="BorderWidth" Value="0" />
@@ -247,23 +250,21 @@
                                                             SemanticProperties.Description="Invoerapparaat" ToolTipProperties.Text="{Binding Microphone.Name}" />
                                                 </Grid>
                                                 <Grid ColumnDefinitions="32,114,*" ColumnSpacing="6">
-                                                    <CheckBox IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken" />
+                                                    <CheckBox IsChecked="{Binding UseSystemAudio}" SemanticProperties.Description="Systeemgeluid gebruiken"
+                                                              ToolTipProperties.Text="{StaticResource SystemAudioHint}" SemanticProperties.Hint="{StaticResource SystemAudioHint}" />
                                                     <Label Grid.Column="1" Text="Systeemgeluid" VerticalOptions="Center" />
                                                     <Picker Grid.Column="2" ItemsSource="{Binding Outputs}"
                                                             SelectedItem="{Binding Output}" IsEnabled="{Binding UseSystemAudio}"
                                                             SemanticProperties.Description="Uitvoerapparaat" ToolTipProperties.Text="{Binding Output.Name}" />
                                                 </Grid>
-                                                <Label IsVisible="{Binding UseSystemAudio}" Style="{StaticResource MutedLabel}"
-                                                       Text="Alle apps op deze uitgang zijn hoorbaar. Gebruik een hoofdtelefoon om dubbele stemmen te beperken." />
                                                 <Label Text="{Binding DeviceStatus}" IsVisible="{Binding HasDeviceStatus}" Style="{StaticResource MutedLabel}" />
                                             </VerticalStackLayout>
                                         </Border>
                                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsRecordingDetails}">
                                             <Label Text="Audio bewaren" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                                            <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding KeepAudio}" SemanticProperties.Description="Audio bewaren"
+                                                    ToolTipProperties.Text="{StaticResource KeepAudioHint}" SemanticProperties.Hint="{StaticResource KeepAudioHint}" />
                                         </Grid>
-                                        <Label Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsRecordingDetails}"
-                                               Text="Staat dit uit? Dan verwijdert TranscrAI de audio na een geslaagde transcriptie." />
                                     </VerticalStackLayout>
                                 </VerticalStackLayout>
                                  <VerticalStackLayout Spacing="8" IsVisible="{Binding IsPreparingNew}">
@@ -374,8 +375,8 @@
                 <VerticalStackLayout Spacing="20" MaximumWidthRequest="760">
                     <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                     <VerticalStackLayout Spacing="8" HorizontalOptions="Start" WidthRequest="360">
-                        <Label Text="Weergave" FontFamily="OpenSansSemibold" />
-                        <Picker Title="Thema" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
+                        <Label Text="Thema" FontFamily="OpenSansSemibold" />
+                        <Picker ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
                                 SemanticProperties.Description="Thema" />
                     </VerticalStackLayout>
                     <BoxView Style="{StaticResource Divider}" />
@@ -384,17 +385,10 @@
                             <Label Text="Teams-gesprekken automatisch opnemen" FontFamily="OpenSansSemibold"
                                    VerticalOptions="Center" />
                             <Switch Grid.Column="1" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
+                                    ToolTipProperties.Text="{StaticResource TeamsHint}" SemanticProperties.Hint="{StaticResource TeamsHint}"
                                     SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
                         </Grid>
-                        <Label Style="{StaticResource MutedLabel}"
-                               Text="Houd TranscrAI open. De opname start bij deelname in de Teams-desktopapp en stopt bij ophangen. Teams waarschuwt deelnemers niet. Informeer ze zelf en vraag waar nodig toestemming." />
-                        <Label Style="{StaticResource MutedLabel}"
-                               Text="TranscrAI gebruikt de standaardapparaten voor communicatie van Windows. Je microfoon blijft opgenomen als je in Teams gedempt bent. Ook andere apps op dezelfde audio-uitgang zijn hoorbaar. De audio is tijdelijk." />
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding Teams.Enabled}">
-                            <Label Text="TranscrAI herkent de ophangknop in je Teams-venster. Controleer bij deelname of de opname loopt."
-                                   Style="{StaticResource MutedLabel}" />
-                            <Label Text="{Binding Teams.Status}" />
-                        </VerticalStackLayout>
+                        <Label Text="{Binding Teams.Status}" IsVisible="{Binding Teams.Enabled}" />
                     </VerticalStackLayout>
                     <BoxView Style="{StaticResource Divider}" />
                     <VerticalStackLayout Spacing="8">
@@ -406,7 +400,7 @@
                                     IsEnabled="{Binding Updates.CanChangeChannel}"
                                     SemanticProperties.Description="Prereleases ontvangen" />
                         </Grid>
-                        <Label Text="{Binding Updates.Status}" />
+                        <Label Text="{Binding Updates.Status}" IsVisible="{Binding Updates.IsInstalled}" />
                         <Button Text="Controleren op updates" HorizontalOptions="Start"
                                 IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
                     </VerticalStackLayout>

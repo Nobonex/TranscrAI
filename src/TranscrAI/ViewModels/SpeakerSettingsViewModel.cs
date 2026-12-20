@@ -27,7 +27,7 @@ public partial class SpeakerSettingsViewModel : ObservableObject
     public partial bool Ready { get; private set; }
 
     [ObservableProperty]
-    public partial string Status { get; private set; } = "Voor sprekerlabels is een eenmalige download van 33 MB nodig.";
+    public partial string Status { get; private set; } = "33 MB";
 
     public async Task CheckAsync()
     {
@@ -41,7 +41,7 @@ public partial class SpeakerSettingsViewModel : ObservableObject
                     return;
                 }
             Ready = true;
-            Status = "Sprekerlabels zijn offline beschikbaar.";
+            Status = "Beschikbaar";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -74,7 +74,7 @@ public partial class SpeakerSettingsViewModel : ObservableObject
             await CheckAsync();
             Enabled = Ready;
         }
-        catch (OperationCanceledException) { Status = "Download afgebroken. Je kunt opnieuw proberen."; }
+        catch (OperationCanceledException) { Status = "Download afgebroken"; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException)
         {
             Status = "Download mislukt. Controleer je verbinding en vrije opslagruimte.";

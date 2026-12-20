@@ -50,7 +50,7 @@ public sealed partial class RecordingChatViewModel : ObservableObject
         _document = document;
         Title = document.Title;
         if (!HasContent)
-            Status = "Het transcript is leeg. Voeg eerst een passage toe.";
+            Status = "Leeg transcript";
         OnPropertyChanged(nameof(HasContent));
         AskCommand.NotifyCanExecuteChanged();
     }
@@ -113,7 +113,7 @@ public sealed partial class RecordingChatViewModel : ObservableObject
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             if (ReferenceEquals(document, _document))
-                Status = "Gestopt. Je kunt je vraag aanpassen of opnieuw stellen.";
+                Status = "Gestopt";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

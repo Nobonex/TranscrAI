@@ -16,7 +16,7 @@ public sealed partial class WindowsUpdateViewModel(
     private bool _closing;
 
     public bool IsInstalled => locator.CurrentlyInstalledVersion is not null;
-    public string VersionLabel => IsInstalled ? $"Geïnstalleerd: {locator.CurrentlyInstalledVersion}" : "Lokale build";
+    public string VersionLabel => IsInstalled ? $"Geïnstalleerd: {locator.CurrentlyInstalledVersion}" : "Lokale build · Updates niet beschikbaar";
 
     [ObservableProperty]
     public partial string Status { get; private set; } = "";
@@ -44,12 +44,8 @@ public sealed partial class WindowsUpdateViewModel(
     [RelayCommand(CanExecute = nameof(CanCheck))]
     private async Task CheckAsync(CancellationToken token)
     {
-        if (locator.CurrentlyInstalledVersion is not { } current)
-        {
-            Status = "Automatische updates zijn alleen beschikbaar in een Velopack-installatie.";
+        if (locator.CurrentlyInstalledVersion is not { } current || !CanCheck())
             return;
-        }
-        if (!CanCheck()) return;
 
         Busy = true;
         Status = "Zoeken naar updates…";

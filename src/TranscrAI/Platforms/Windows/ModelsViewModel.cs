@@ -68,7 +68,10 @@ public sealed partial class ModelsViewModel : ObservableObject
     public partial bool AssistantReady { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAssistantStatus))]
     public partial string? AssistantStatus { get; private set; }
+
+    public bool HasAssistantStatus => !string.IsNullOrEmpty(AssistantStatus);
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(ChooseFileCommand))]
@@ -99,7 +102,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private void RefreshAssistant()
     {
         AssistantReady = File.Exists(ModelPath);
-        AssistantStatus = AssistantReady ? "Beschikbaar op deze pc" : "Kies een bestaand GGUF-bestand of download het model.";
+        AssistantStatus = AssistantReady ? "Beschikbaar" : null;
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeAssistant))]

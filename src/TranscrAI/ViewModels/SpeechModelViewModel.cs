@@ -178,7 +178,7 @@ public partial class SpeechModelViewModel : ObservableObject
         {
             IsReady = await _transcription.PrepareAsync(option, progress, token);
             NeedsDownload = !IsReady;
-            Status = IsReady ? $"{option.Name} is gereed voor offline transcriptie." : "Nog niet geïnstalleerd of onvolledig.";
+            Status = IsReady ? $"{option.Name} · Gereed" : "Niet geïnstalleerd of onvolledig";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

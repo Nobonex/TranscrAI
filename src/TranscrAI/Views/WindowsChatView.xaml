@@ -8,7 +8,7 @@
             <Button Text="← Transcript" Style="{StaticResource MenuButton}"
                     Command="{Binding NavigateCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                     CommandParameter="{x:Static vm:WorkspaceSection.SessionDetail}" />
-            <Label Grid.Column="1" Text="{Binding Models.Assistant.Name, StringFormat='Lokaal  ·  {0}'}"
+            <Label Grid.Column="1" Text="{Binding Models.Assistant.Name}" IsVisible="{Binding Models.AssistantReady}"
                    Style="{StaticResource MutedLabel}" HorizontalOptions="Center" VerticalOptions="Center" />
             <Button Grid.Column="2" Text="Chat wissen" Style="{StaticResource MenuButton}"
                     Command="{Binding ClearCommand}" IsEnabled="{Binding Idle}" IsVisible="{Binding HasAnswers}" />
@@ -22,9 +22,8 @@
                             <Setter Property="Spacing" Value="8" />
                         </DataTrigger>
                     </VerticalStackLayout.Triggers>
-                    <Label Text="Wat wil je weten?" Style="{StaticResource Heading}"
+                    <Label Text="{Binding Title}" Style="{StaticResource Heading}"
                            HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="{Binding Title}" HorizontalTextAlignment="Center" Style="{StaticResource MutedLabel}" />
                     <VerticalStackLayout Spacing="8" MaximumWidthRequest="420" IsVisible="{Binding HasContent}">
                         <Button Text="Wat zijn de belangrijkste punten?" Style="{StaticResource SecondaryButton}"
                                 Command="{Binding SuggestCommand}" CommandParameter="Wat zijn de belangrijkste punten?" />
@@ -52,7 +51,7 @@
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </FlexLayout>
-                                <Label Text="Lang transcript: het antwoord gebruikt een selectie van passages."
+                                <Label Text="Selectie uit het transcript"
                                        Style="{StaticResource MutedLabel}" IsVisible="{Binding Partial}" />
                                 <BoxView Style="{StaticResource Divider}" />
                             </VerticalStackLayout>
@@ -64,11 +63,11 @@
         <Border Grid.Row="2" Style="{StaticResource Panel}" IsVisible="{Binding Models.AssistantMissing}">
             <VerticalStackLayout Spacing="8">
                 <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
-                    <Label Text="Kies een lokaal chatmodel" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
+                    <Label Text="Chatmodel" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
                     <Picker Grid.Column="1" ItemsSource="{Binding Models.AssistantNames}" SelectedIndex="{Binding Models.AssistantIndex}"
                             IsEnabled="{Binding Models.CanChangeAssistant}" SemanticProperties.Description="Chatmodel" />
                 </Grid>
-                <Label Text="{Binding Models.AssistantStatus}" Style="{StaticResource MutedLabel}" />
+                <Label Text="{Binding Models.AssistantStatus}" IsVisible="{Binding Models.HasAssistantStatus}" Style="{StaticResource MutedLabel}" />
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                     <Label Text="{Binding Models.AssistantDetails}" VerticalOptions="Center" />
                     <Button Grid.Column="1" Text="Bestand kiezen" Command="{Binding Models.ChooseFileCommand}" ToolTipProperties.Text="{Binding Models.AssistantFile}" />
@@ -90,15 +89,13 @@
             </HorizontalStackLayout>
             <Border Style="{StaticResource Panel}" Padding="12,10" IsVisible="{Binding Models.AssistantReady}" IsEnabled="{Binding HasContent}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Entry Text="{Binding Question}" Placeholder="Stel een vraag over deze opname…"
+                    <Entry Text="{Binding Question}" Placeholder="Vraag over de opname…"
                            MaxLength="1200" IsReadOnly="{Binding Busy}" ReturnType="Send" ReturnCommand="{Binding AskCommand}"
                            SemanticProperties.Description="Vraag over de opname" />
                     <Button Grid.Column="1" Text="Versturen" Style="{StaticResource PrimaryButton}" IsVisible="{Binding Idle}" Command="{Binding AskCommand}" />
                     <Button Grid.Column="1" Text="Stoppen" IsVisible="{Binding Busy}" Command="{Binding CancelCommand}" />
                 </Grid>
             </Border>
-            <Label Text="Alleen dit transcript · De chat blijft op je pc en verdwijnt als je de sessie verlaat."
-                   Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" FontSize="13" />
         </VerticalStackLayout>
     </Grid>
 </ContentView>

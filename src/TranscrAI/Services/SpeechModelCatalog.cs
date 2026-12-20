@@ -45,7 +45,7 @@ public static class SpeechModelCatalog
 
     // NVIDIA weights, exported and quantized to ONNX int8 by the sherpa-onnx project.
     public static SpeechModelOption Parakeet { get; } = new("parakeet-tdt-0.6b-v3", "NVIDIA Parakeet TDT 0.6B v3",
-        "Automatische taalherkenning. Kies Nederlands of Engels bij Transcriptietaal voor een vaste taal met Whisper.", "NVIDIA · CC BY 4.0 · ONNX-int8 door sherpa-onnx",
+        "Automatische taalherkenning", "NVIDIA · CC BY 4.0 · ONNX-int8 door sherpa-onnx",
         "parakeet-tdt-0.6b-v3-int8",
         "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/",
         new SpeechModelFile("encoder.int8.onnx", 652_282_294,

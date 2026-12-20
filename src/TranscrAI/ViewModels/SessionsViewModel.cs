@@ -22,8 +22,8 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     public bool HasMessage => Message is not null;
     public bool HasResults => VisibleSessions.Count > 0;
     public string EmptyText => HasMessage ? "" : _sessions.Length == 0
-        ? "Kies ‘Nieuwe opname’ om je eerste gesprek op te nemen. Je transcript verschijnt hier."
-        : "Geen sessies gevonden. Probeer een andere titel, datum of status.";
+        ? "Nog geen opnames"
+        : "Geen resultaten";
 
     [RelayCommand]
     private async Task ReloadAsync(string? activeFolder)

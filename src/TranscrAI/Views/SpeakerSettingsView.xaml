@@ -8,8 +8,6 @@
             <Switch Grid.Column="1" IsVisible="{Binding Ready}" IsToggled="{Binding Enabled}"
                     SemanticProperties.Description="Sprekers onderscheiden na afloop" />
         </Grid>
-        <Label Text="De analyse gebeurt lokaal. Bij gelijktijdige stemmen kan tekst ontbreken. Sprekers krijgen per opnamefragment en na vijf minuten nieuwe nummers."
-               Style="{StaticResource MutedLabel}" />
         <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
         <Button Text="Downloaden en inschakelen" Command="{Binding InstallCommand}" HorizontalOptions="Start">
             <Button.Triggers>

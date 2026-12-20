@@ -19,16 +19,15 @@
                         <Label Grid.Row="1" Grid.Column="2" Text="{Binding Profile.Graphics}" />
                     </Grid>
                     <BoxView Style="{StaticResource Divider}" />
-                    <Grid ColumnDefinitions="*,180" ColumnSpacing="16">
-                        <Label Text="{Binding Recommendation}" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                    <Grid ColumnDefinitions="*,144,Auto" ColumnSpacing="12">
+                        <Label Text="{Binding Recommendation}" FontFamily="OpenSansSemibold" VerticalOptions="Center"
+                               ToolTipProperties.Text="{Binding Reason}" />
                         <Picker Grid.Column="1" ItemsSource="{Binding LanguageChoices}" SelectedIndex="{Binding LanguageChoice}"
-                                SemanticProperties.Description="Taalvoorkeur voor advies" />
-                    </Grid>
-                    <Label Text="{Binding Reason}" Style="{StaticResource MutedLabel}" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsEnabled="{Binding Speech.CanSelectModel}">
-                        <Label Text="Beide modellen werken op de processor. Downloads start je zelf." VerticalOptions="Center" Style="{StaticResource MutedLabel}" />
-                        <Button Grid.Column="1" Text="Advies toepassen" Style="{StaticResource PrimaryButton}"
-                                IsEnabled="{Binding CanChangeAssistant}" Command="{Binding ApplyCommand}" />
+                                VerticalOptions="Center" SemanticProperties.Description="Taalvoorkeur voor advies" />
+                        <Grid Grid.Column="2" IsEnabled="{Binding Speech.CanSelectModel}">
+                            <Button Text="Advies toepassen" Style="{StaticResource PrimaryButton}" Padding="14,0"
+                                    IsEnabled="{Binding CanChangeAssistant}" Command="{Binding ApplyCommand}" />
+                        </Grid>
                     </Grid>
                 </VerticalStackLayout>
             </Border>
@@ -51,7 +50,7 @@
                         </Button>
                         <Button Grid.Column="1" Text="Annuleren" Command="{Binding Speech.CancelDownloadCommand}" IsVisible="{Binding Speech.DownloadCommand.IsRunning}" />
                     </Grid>
-                    <Label Text="De modelkeuze staat vast tot deze opname is afgerond." IsVisible="{Binding Speech.SelectionLocked}" Style="{StaticResource MutedLabel}" />
+                    <Label Text="Vergrendeld tijdens opname" IsVisible="{Binding Speech.SelectionLocked}" Style="{StaticResource MutedLabel}" />
                     <BoxView Style="{StaticResource Divider}" />
                     <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
                         <Label Text="Chat over opnames" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
@@ -60,7 +59,7 @@
                     </Grid>
                     <Label Text="{Binding AssistantDetails}" Style="{StaticResource MutedLabel}" ToolTipProperties.Text="{Binding AssistantFile}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="{Binding AssistantStatus}" VerticalOptions="Center" />
+                        <Label Text="{Binding AssistantStatus}" IsVisible="{Binding HasAssistantStatus}" VerticalOptions="Center" />
                         <HorizontalStackLayout Grid.Column="1" Spacing="8">
                             <Button Text="Bestand kiezen" Command="{Binding ChooseFileCommand}" ToolTipProperties.Text="{Binding AssistantFile}" />
                             <Button Text="Downloaden" IsVisible="{Binding AssistantMissing}" Command="{Binding InstallCommand}" />
