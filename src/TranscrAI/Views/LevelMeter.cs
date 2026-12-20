@@ -1,15 +1,15 @@
 namespace TranscrAI.Views;
 
 // Each bar shows a measured peak from the last few seconds of this source.
-public sealed class WindowsLevelMeter : GraphicsView, IDrawable
+public sealed class LevelMeter : GraphicsView, IDrawable
 {
     private const int Capacity = 64;
     private readonly float[] _samples = new float[Capacity];
     private int _next;
 
     public static readonly BindableProperty InkProperty = BindableProperty.Create(
-        nameof(Ink), typeof(Color), typeof(WindowsLevelMeter), Colors.Transparent,
-        propertyChanged: (view, _, _) => ((WindowsLevelMeter)view).Invalidate());
+        nameof(Ink), typeof(Color), typeof(LevelMeter), Colors.Transparent,
+        propertyChanged: (view, _, _) => ((LevelMeter)view).Invalidate());
 
     public Color Ink
     {
@@ -17,7 +17,7 @@ public sealed class WindowsLevelMeter : GraphicsView, IDrawable
         set => SetValue(InkProperty, value);
     }
 
-    public WindowsLevelMeter() => Drawable = this;
+    public LevelMeter() => Drawable = this;
 
     internal void Reset(bool show)
     {

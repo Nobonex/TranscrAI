@@ -8,24 +8,13 @@ permissions:
   contents: read
 
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+
   compile:
-    name: ${{ matrix.name }}
+    name: Windows x64
     runs-on: windows-2025
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows x64
-            workload: maui-windows
-            framework: net11.0-windows10.0.22621.0
-            runtime: win-x64
-            target: Build
-          - name: Android ARM64
-            workload: maui-android
-            framework: net11.0-android
-            runtime: android-arm64
-            target: Compile
     defaults:
       run:
         shell: pwsh
@@ -40,24 +29,12 @@ jobs:
           global-json-file: global.json
           skip-lts-prepass: true
       - name: Install workload
-        run: dotnet workload install ${{ matrix.workload }} --version (dotnet --version)
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.workload == 'maui-android'
-        with:
-          distribution: microsoft
-          java-version: '21'
-          overwrite-settings: false
-      - name: Ensure Android SDK platform
-        if: matrix.workload == 'maui-android'
-        run: |
-          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" `
-            "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
+        run: dotnet workload install maui-windows --version (dotnet --version)
       - name: Compile without packaging
         env:
-          TARGET_FRAMEWORK: ${{ matrix.framework }}
+          TARGET_FRAMEWORK: net11.0-windows10.0.22621.0
           NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
         run: |
-          dotnet build src/TranscrAI/TranscrAI.csproj -t:${{ matrix.target }} -c Release `
-            -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" -r ${{ matrix.runtime }} `
-            -p:UseAppHost=false `
-            "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME"
+          dotnet build src/TranscrAI/TranscrAI.csproj -c Release `
+            -f $env:TARGET_FRAMEWORK "-p:TargetFrameworks=$env:TARGET_FRAMEWORK" -r win-x64 `
+            -p:UseAppHost=false

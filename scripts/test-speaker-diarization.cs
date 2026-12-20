@@ -2,7 +2,7 @@
 #:property PublishAot=false
 #:property AllowUnsafeBlocks=true
 #:package NAudio.Core@2.4.0
-#:package org.k2fsa.sherpa.onnx@2.0.3
+#:package org.k2fsa.sherpa.onnx@2.0.4
 #:include ../src/TranscrAI/Services/SpeakerDiarization.cs
 #:include ../src/TranscrAI/Services/TranscriptSpeakers.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
@@ -48,6 +48,7 @@ foreach (var option in SpeakerDiarization.Models)
 
 if (SpeakerDiarization.Analyze(new float[16_000 * 3], model, default).Length != 0)
     throw new Exception("Speech detected in silence.");
+PaddedToneHasNoSpeaker(model);
 var turns = SpeakerDiarization.AnalyzeTrack(args[1], model, default).ToArray();
 if (!turns.Select(t => t.Speaker).Distinct().SequenceEqual([1, 2]) ||
     turns.Any(t => t.Start < TimeSpan.Zero || t.End <= t.Start) ||
@@ -57,6 +58,18 @@ if (args.Length == 3 && !turns.Any(t => turns.Any(other =>
     other.Speaker != t.Speaker && t.Start < other.End && other.Start < t.End)))
     throw new Exception("Expected overlapping turns.");
 Console.WriteLine($"OK: {turns.Length} turns for two speakers.");
+
+static void PaddedToneHasNoSpeaker(LocalSpeechModel model)
+{
+    // At 12.6 s the last pyannote window is padded. sherpa-onnx 2.0.3
+    // terminated the process when a speaker was detected only in that padding.
+    var tone = new float[201_600];
+    for (var i = 0; i < tone.Length; i++)
+        tone[i] = .8f * (float)Math.Sin(2 * Math.PI * 100 * i / SpeechWindow.SampleRate);
+    if (SpeakerDiarization.Analyze(tone, model, default).Length != 0)
+        throw new Exception("A 100 Hz tone was labelled as speech.");
+    Console.WriteLine("OK: PaddedToneHasNoSpeaker");
+}
 
 internal static class FileSystem
 {

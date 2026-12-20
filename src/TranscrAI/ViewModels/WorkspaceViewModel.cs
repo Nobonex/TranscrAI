@@ -8,6 +8,8 @@ public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
 #if WINDOWS
     IPreferences preferences, RecordingSetupViewModel setupDraft, LocalSpeechModel files,
+#elif ANDROID
+    AndroidUpdateViewModel updates,
 #endif
     SessionDetailViewModel detail) : ObservableObject
 {
@@ -111,6 +113,8 @@ public partial class WorkspaceViewModel(
         Chat.Open(document);
         Section = WorkspaceSection.Chat;
     }
+#elif ANDROID
+    public AndroidUpdateViewModel Updates { get; } = updates;
 #endif
     public SessionsViewModel Sessions { get; } = sessions;
     public SessionDetailViewModel Detail { get; } = detail;

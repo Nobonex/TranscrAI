@@ -13,7 +13,7 @@
         <Style x:Key="Alert" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </Style>
-        <Style TargetType="views:WindowsLevelMeter">
+        <Style TargetType="views:LevelMeter">
             <Setter Property="HeightRequest" Value="24" />
             <Setter Property="Ink" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </Style>
@@ -130,13 +130,13 @@
                         <Label Text="Microfoon" Style="{StaticResource Field}" />
                         <Label Text="{Binding MicrophoneName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}"
                                LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding MicrophoneName}" />
-                        <views:WindowsLevelMeter x:Name="Microphone" SemanticProperties.Description="Microfoonniveau" />
+                        <views:LevelMeter x:Name="Microphone" SemanticProperties.Description="Microfoonniveau" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="SystemAudio" Grid.Row="1" Grid.Column="1" Spacing="4">
                         <Label Text="Systeemgeluid" Style="{StaticResource Field}" />
                         <Label Text="{Binding OutputName, TargetNullValue='Uit'}" Style="{StaticResource MutedLabel}"
                                LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding OutputName}" />
-                        <views:WindowsLevelMeter x:Name="Output" SemanticProperties.Description="Niveau systeemgeluid" />
+                        <views:LevelMeter x:Name="Output" SemanticProperties.Description="Niveau systeemgeluid" />
                     </VerticalStackLayout>
                 </Grid>
                 <Label Grid.Row="1" Text="Voorlopig transcript" Style="{StaticResource Field}" SemanticProperties.HeadingLevel="Level2"

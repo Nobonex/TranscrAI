@@ -49,7 +49,7 @@
 		<PackageReference Include="Whisper.net" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
-		<PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.3" />
+		<PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
 		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
 		<!-- IdentityModel 8.25.0 otherwise resolves 10.0.2 (GHSA-jhxf-6qff-p2jg). -->
 		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />

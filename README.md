@@ -6,16 +6,16 @@ App voor Windows 11 en Android voor lokale live transcriptie en het maken van do
 
 Voer na het klonen `npm ci` uit in de repomap met Node.js 22 of nieuwer. Daarmee activeer je de lokale Husky-hook. Bij een commit controleert Secretlint gestagede tekst op onder meer API-sleutels, tokens, privésleutels en lokale Windows-paden. De hook weigert ook gestagede bestanden die volgens Git genegeerd horen te worden, zoals `.env` en releasesleutels.
 
-Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig. De controle is lokaal en scant geen binaire inhoud of oudere commits.
+Met `npm run lint:secrets` controleer je de gestagede wijzigingen ook handmatig. De hook herkent bovendien JKS- en JCEKS-keystores aan hun bestandskop of Base64-waarde, ook na hernoemen. De controle scant geen oudere commits en is geen algemene scanner voor binaire bestanden.
 
 ## Automatische builds
 
-Pull requests naar `main` compileren de Windows- en Android-app zonder distributiepakketten te maken. Een push of merge naar `main` start op zichzelf geen build.
+Pull requests naar `main` bouwen Windows en maken één Android-release-APK voor ARM64 en x64. De Android-controle draait ook bij wijzigingen in `Platforms/Android`, de Android-buildscripts of de releaseworkflow op een werkbranch. Hij test de updater, controleert het pakket en doorloopt de ondertekening met tijdelijke sleutels. Zo’n APK wordt niet verspreid. Een push of merge naar `main` start op zichzelf geen release.
 
-Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel. Gebruik bijvoorbeeld `v1.2.3` voor een stabiele release of `v0.1.0-rc.1` voor een release candidate. GitHub markeert versies met een prerelease-aanduiding als **Pre-release**. De Android-releasebuild is tijdelijk gepauzeerd. GitHub Actions publiceert bij nieuwe tags alleen de Windows-downloads op de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases).
+Push een nieuwe versietag op de gewenste commit uit `main`. De `v` is optioneel. Gebruik bijvoorbeeld `v1.2.3` voor een stabiele release of `v1.2.3-rc.1` voor een release candidate. GitHub markeert versies met een prerelease-aanduiding als **Pre-release**. GitHub Actions publiceert de [GitHub Release](https://github.com/Nobonex/TranscrAI/releases) zodra zowel de Windows-downloads als de ondertekende Android-APK klaar zijn. Na publicatie controleert de workflow het updatekanaal, de bestandsnaam, de grootte en de SHA-256 van het Android-bestand bij GitHub.
 
 - **Windows 11 x64:** installeer met de MSI of `Setup.exe`. Voor gebruik zonder installatie pak je de portable ZIP volledig uit en start je `TranscrAI.exe`.
-- **Android ARM64 en x64 (eerdere releases):** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Daarna controleert TranscrAI bij het starten op nieuwe stabiele versies. Tik bij **Sessies** op de beschikbare update of open **Instellingen → App-updates**. Kies **Update downloaden** en daarna **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Je sessies en modellen blijven bij een normale update bewaard.
+- **Android ARM64 en x64:** open bij de eerste installatie `TranscrAI-android-arm64-x64.apk` op je telefoon en geef je browser of bestandsbeheerder desgevraagd toestemming voor **Onbekende apps installeren**. Gebruik voor volgende versies de ingebouwde updater.
 
 ### Windows-updates
 
@@ -27,11 +27,17 @@ De releaseworkflow publiceert `releases.win.json` en het bijbehorende `*-full.nu
 
 ### Android-updates
 
-Onder **Instellingen → App-updates** staat **Prereleases ontvangen** standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem op een prerelease weer uit, dan biedt TranscrAI de nieuwste beschikbare stabiele Android-versie aan, ook als het versienummer lager is. Je bevestigt de download en installatie op dezelfde manier. De app onthoudt je keuze.
+TranscrAI controleert bij het starten op nieuwe versies en bij terugkeer naar de app als de vorige controle ten minste zes uur geleden is. Bij een mislukte controle probeert de app het bij terugkeer na een kwartier opnieuw. TranscrAI kiest de hoogste geschikte versie met een volledig geüploade Android-APK. Windows-releases zonder APK en oude testbestanden tellen niet mee.
+
+Op een verbinding die Android als onbeperkt aanmerkt, downloadt TranscrAI een nieuwere versie automatisch. Bij een datalimiet kies je zelf **Update downloaden**. Tik bij **Sessies** op de update of ga naar **Instellingen → App-updates** en kies **Update installeren**. Geef TranscrAI de eerste keer installatietoestemming en bevestig de update in Android. Een opname onderbreekt een lopende download. Installeren kan zodra de opname is afgerond. Je sessies en modellen blijven bij een normale update bewaard.
+
+**Prereleases ontvangen** staat standaard uit. Zet de schakelaar aan om ook testversies te ontvangen. Zet je hem op een prerelease weer uit, dan biedt TranscrAI de nieuwste beschikbare stabiele Android-versie aan, ook als het versienummer lager is. Teruggaan naar een oudere versie vraagt altijd om een handmatige download. De app onthoudt je kanaalkeuze.
 
 Oudere test-APK’s hebben een debughandtekening. Android weigert een update als de ondertekening verschilt. Exporteer belangrijke documenten en stel benodigde opnamebestanden veilig vóór je zo’n testinstallatie verwijdert. Verwijderen wist de lokale appgegevens.
 
 ### Android-releases ondertekenen
+
+Voor een losse, officieel ondertekende APK kies je op GitHub **Actions → Release TranscrAI → Run workflow**, selecteer je `main` en vul je een uniek versienummer in. Download het artefact `release-android` uit de geslaagde run. Deze handmatige build maakt geen tag of GitHub Release aan en wordt dus niet aangeboden aan andere installaties. De workflow stopt als een verplichte sleutel ontbreekt of de ondertekening mislukt.
 
 Android 17 en nieuwer controleren twee handtekeningen via APK Signature Scheme v3.2: ECDSA en ML-DSA-65. Android 10 t/m 16 controleren de v3-handtekening van de oorspronkelijke releasesleutel. Dit werkt voor APK’s uit GitHub Releases. Gebruik voor stabiele versies en prereleases dezelfde drie sleutels. De appbuild gebruikt JDK 21, het ondertekenen gebruikt JDK 25. [Android-specificatie voor v3.2](https://source.android.com/docs/security/features/apksigning/v3-2)
 
@@ -50,7 +56,7 @@ Android 17 en nieuwer controleren twee handtekeningen via APK Signature Scheme v
    keytool -genkeypair -keystore transcrai-release.jks -alias transcrai-pqc -keyalg ML-DSA-65 -validity 10000
    ```
 
-3. Zet de **hele bijgewerkte keystore** in GitHub Actions. Onderstaande opdracht gebruikt de GitHub CLI en stuurt de Base64-waarde rechtstreeks naar de TranscrAI-repo.
+3. Bewaar de **hele bijgewerkte keystore** als GitHub Actions Secret. Base64 is geen versleuteling. Houd ook de gecodeerde waarde buiten Git, logs en chat. Onderstaande opdracht stuurt die waarde rechtstreeks naar de geheime instelling met de GitHub CLI.
 
    ```powershell
    $bestand = (Resolve-Path .\transcrai-release.jks).Path
@@ -61,7 +67,7 @@ Android 17 en nieuwer controleren twee handtekeningen via APK Signature Scheme v
 
 **Later overstappen.** De oorspronkelijke sleutel ondertekent het rotatiebewijs voor elk van de twee nieuwe sleutels. Zo kan Android 17 een bestaande klassieke installatie in-place bijwerken. Heeft die installatie nog een updater die exact hetzelfde certificaat eist, open dan de eerste hybride APK eenmalig vanuit de officiële GitHub Release en bevestig de update in Android. Publiceer ook een hybride stabiele APK vóór je gebruikers laat terugschakelen vanaf een hybride prerelease.
 
-De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemVer). Onderling uitwisselbare Android-releases gebruiken dezelfde `versionCode` (1000000). Daardoor kan Android beide kanten van een kanaalwissel over de bestaande installatie heen uitvoeren. Houd opgeslagen sessies en instellingen in prereleases leesbaar voor de stabiele versie. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent.
+De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemVer). Onderling uitwisselbare Android-releases gebruiken dezelfde `versionCode` (1000000). Daardoor kan Android beide kanten van een kanaalwissel over de bestaande installatie heen uitvoeren. Houd opgeslagen sessies en instellingen in prereleases leesbaar voor de stabiele versie. De app controleert de SHA-256 van het GitHub-releasebestand, de pakketnaam, de versienaam, de versiecode en het ondertekeningscertificaat voordat Android de APK opent. Ook een eerder gedownloade APK wordt opnieuw gecontroleerd. Test de updater met `dotnet run --file scripts/test-android-updates.cs`.
 
 ## Bouwen op Windows
 
@@ -195,8 +201,10 @@ Als de SDK of JDK niet automatisch wordt gevonden, geef de paden mee via `-p:And
 
 Met `-c Release -p:AndroidPackageFormats=apk` en zonder `RuntimeIdentifier` bouw je één test-APK voor beide architecturen. Die staat onder `src/TranscrAI/bin/Release/net11.0-android/`. Deze lokaal ondertekende testbuild is bedoeld voor installatie buiten de Play Store.
 
-- Installeer bij het eerste gebruik een lokaal transcriptiemodel. **Microfoon** staat standaard aan; **App-audio** vereist extra toestemming en werkt alleen voor geschikte afspeelbare media. Systeemgeluid en telefoongesprekken zijn geen beschikbare Android-bronnen.
-- De navigatie onderaan brengt je terug naar dezelfde lopende of gepauzeerde sessie. Een Android-voorgrondservice houdt de actieve opname bij als je van app wisselt.
+- Kies in **Sessies** voor **Nieuwe opname**. Stel de titel, taal, audiobronnen en **Audio bewaren** in. Ontbreekt het gekozen transcriptiemodel, dan verschijnt **Model downloaden** met de downloadgrootte. De modelkeuze staat ook onder **Instellingen**.
+- **Microfoon** staat standaard aan. **App-audio** vereist extra toestemming en werkt alleen voor media waarvan de andere app opname toestaat. Android geeft geen algemene toegang tot systeemgeluid of telefoongesprekken.
+- Tijdens de opname zie je per bron het geluidsniveau en bij elke passage de tijd en bron. Terugscrollen onderbreekt het automatisch volgen. Met **Naar nieuwste tekst** volg je het gesprek weer. Via **Pauzeren → Bronnen kiezen** wissel je van bron binnen dezelfde sessie.
+- Een Android-voorgrondservice houdt de opname bij als je van app wisselt. Ook vanuit **Sessies** en **Instellingen** kun je pauzeren, hervatten of stoppen. Tijdens het afronden kun je terug naar de opname om de sprekeranalyse over te slaan. Na geslaagde verwerking opent vanuit **Opname** het transcript.
 - Controleer de tekst vóór generatie en het volledige concept vóór export. Android opent zijn eigen bestandskiezer voor Word en PDF; na deeluitval blijven alleen mislukte formaten aangevinkt.
 
 Zie [Android-acceptatie](docs/android-acceptatie.md) voor de uitgevoerde proeven en de nog openstaande toestel- en OpenAI-validatie.

@@ -3,7 +3,7 @@
 #:include ../src/TranscrAI/Services/TranscriptSpeakers.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
 #:include ../src/TranscrAI/Services/DutchTranscript.cs
-#:include ../src/TranscrAI/Platforms/Windows/LiveTranscript.cs
+#:include ../src/TranscrAI/ViewModels/LiveTranscript.cs
 
 using System.Collections.Specialized;
 using System.Text.Json;

@@ -21,11 +21,17 @@ public static class MauiProgram
 #if ANDROID
         builder.Services.AddSingleton<IAudioDevices, AndroidAudioDevices>();
         builder.Services.AddSingleton<IAudioCapture, AndroidAudioCapture>();
+        // The foreground service outlives a recreated activity. Its controls and
+        // the updater must keep observing the same recording across windows.
+        builder.Services.AddSingleton<RecordingCaptureViewModel>();
+        builder.Services.AddSingleton(services => new AndroidUpdateViewModel(
+            services.GetRequiredService<HttpClient>(), services.GetRequiredService<RecordingCaptureViewModel>()));
 #else
         builder.Services.AddSingleton(_ => new PersonalDictionary(Path.Combine(FileSystem.AppDataDirectory, "woordenboek.json")));
         builder.Services.AddSingleton<ModelsViewModel>();
         builder.Services.AddSingleton<WindowsAudioDevices>();
         builder.Services.AddSingleton<WindowsAudioCapture>();
+        builder.Services.AddTransient<RecordingCaptureViewModel>();
         builder.Services.AddSingleton<IAudioDevices>(services => services.GetRequiredService<WindowsAudioDevices>());
         builder.Services.AddSingleton<IAudioCapture>(services => services.GetRequiredService<WindowsAudioCapture>());
 #endif
@@ -50,7 +56,6 @@ public static class MauiProgram
         builder.Services.AddTransient<SessionDetailViewModel>();
         builder.Services.AddTransient<SessionsViewModel>();
         builder.Services.AddTransient<RecordingSetupViewModel>();
-        builder.Services.AddTransient<RecordingCaptureViewModel>();
         builder.Services.AddTransient<WorkspaceViewModel>();
         builder.Services.AddTransient<MainPage>();
 
