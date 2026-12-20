@@ -77,7 +77,7 @@ internal sealed partial class SpeakerDiarizer : SafeHandleZeroOrMinusOneIsInvali
                 throw new InvalidOperationException("Sprekers konden niet worden ingelezen.");
             try
             {
-                // In sherpa-onnx 2.0.3 a segment holds start, end, speaker ID and confidence.
+                // SherpaOnnxOfflineSpeakerDiarizationSegment: start, end, speaker ID and confidence.
                 const int size = 3 * sizeof(float) + sizeof(int);
                 var duration = TimeSpan.FromSeconds((double)samples.Length / SpeechWindow.SampleRate);
                 var ids = new Dictionary<int, int>();
