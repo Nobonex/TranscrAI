@@ -2,6 +2,15 @@ Local speech recognition in TranscrAI
 
 The downloadable model files are not included in the application package.
 
+Optional Windows recording assistant:
+  Qwen3.5 2B and 4B — Qwen Team, Apache License 2.0.
+  https://huggingface.co/Qwen/Qwen3.5-2B
+  https://huggingface.co/Qwen/Qwen3.5-4B
+  License: https://www.apache.org/licenses/LICENSE-2.0
+  Q4_K_M GGUF conversions by bartowski:
+  https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF
+  https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF
+
 OpenAI Whisper Small and Large v3:
   Copyright (c) 2022 OpenAI — MIT License (below).
   GGML conversions: https://huggingface.co/ggerganov/whisper.cpp

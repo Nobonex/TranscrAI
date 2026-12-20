@@ -106,7 +106,7 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
                 return;
             if (!_capture.Model.IsReady)
             {
-                Error = "Teams wacht op een werkend transcriptiemodel. Controleer Instellingen.";
+                Error = "Teams wacht op een werkend transcriptiemodel. Controleer Modellen.";
                 return;
             }
             if (_capture.Busy && !_capture.HasOpenRecording)

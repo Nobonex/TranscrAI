@@ -28,6 +28,7 @@ public partial class SpeechModelViewModel : ObservableObject
             else
             {
                 _whisperLanguage = value;
+                _preferences.Set("whisper-language", value);
                 if (SelectedModel == SpeechModelCatalog.Parakeet)
                     SelectedIndex = _whisperModel;
                 else
@@ -43,6 +44,7 @@ public partial class SpeechModelViewModel : ObservableObject
         _model = model;
         _transcription = transcription;
         _preferences = preferences;
+        _whisperLanguage = preferences.Get("whisper-language", 0) == 1 ? 1 : 0;
         var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
         _selectedIndex = Math.Max(0, Array.FindIndex(SpeechModelCatalog.Options.ToArray(), option => option.Id == saved));
         if (SelectedModel != SpeechModelCatalog.Parakeet)
@@ -50,6 +52,21 @@ public partial class SpeechModelViewModel : ObservableObject
     }
 
     public string Folder => _model.Folder;
+#if WINDOWS
+    internal void SelectForLanguage(SpeechModelOption option, int language)
+    {
+        if (!CanSelectModel)
+            return;
+        // Set the language before changing models: that starts validation and locks the picker.
+        if (option != SpeechModelCatalog.Parakeet)
+        {
+            _whisperLanguage = language;
+            _preferences.Set("whisper-language", language);
+        }
+        SelectedIndex = SpeechModelCatalog.Options.ToList().IndexOf(option);
+        OnPropertyChanged(nameof(LanguageIndex));
+    }
+#endif
     public string[] ModelNames { get; } = SpeechModelCatalog.Options.Select(option => option.Name).ToArray();
     public SpeechModelOption SelectedModel => SpeechModelCatalog.Options[SelectedIndex];
     public string ModelDetails => $"{SelectedModel.DownloadSize} · {SelectedModel.Languages}" +

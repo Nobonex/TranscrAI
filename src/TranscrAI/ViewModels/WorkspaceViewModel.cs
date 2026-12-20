@@ -7,7 +7,7 @@ namespace TranscrAI.ViewModels;
 public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
 #if WINDOWS
-    IPreferences preferences,
+    IPreferences preferences, LocalSpeechModel files,
 #endif
     SessionDetailViewModel detail) : ObservableObject
 {
@@ -15,6 +15,26 @@ public partial class WorkspaceViewModel(
 #if WINDOWS
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
     public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
+    public ModelsViewModel Models { get; } = new(capture.Model, files, preferences);
+    public bool ShowsModels => Section == WorkspaceSection.Models;
+    public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
+
+    internal async Task InitializeModelsAsync()
+    {
+        if (!preferences.Get("advice.presented", false))
+        {
+            if (ShowsSessions && !Capture.HasOpenRecording && !Capture.Model.IsReady)
+                Section = WorkspaceSection.Models;
+            preferences.Set("advice.presented", true);
+        }
+        await Models.InitializeAsync();
+    }
+
+    partial void OnSectionChanged(WorkspaceSection value)
+    {
+        OnPropertyChanged(nameof(ShowsModels));
+        OnPropertyChanged(nameof(ShowsAccounts));
+    }
 #endif
     public SessionsViewModel Sessions { get; } = sessions;
     public SessionDetailViewModel Detail { get; } = detail;
@@ -70,7 +90,7 @@ public partial class WorkspaceViewModel(
         Section = section;
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
-        if (section == WorkspaceSection.Settings)
+        if (section is WorkspaceSection.Settings or WorkspaceSection.Accounts)
             await Connections.ReloadAsync();
 
         if (section != WorkspaceSection.Recording)
@@ -140,5 +160,7 @@ public enum WorkspaceSection
     Sessions,
     Recording,
     Settings,
-    SessionDetail
+    SessionDetail,
+    Models,
+    Accounts
 }

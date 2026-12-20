@@ -33,6 +33,8 @@ public partial class MainPage : ContentPage
         await ViewModel.Capture.Model.CheckAsync();
         if (Window is not null)
             ViewModel.Teams.Start();
+        if (!ViewModel.Models.HasProfile)
+            await ViewModel.InitializeModelsAsync();
     }
 
     protected override void OnSizeAllocated(double width, double height)
@@ -42,8 +44,8 @@ public partial class MainPage : ContentPage
             return;
 
         var compact = width < 1160;
-        MenuColumn.Width = compact ? 200 : 224;
-        WorkspaceContent.Padding = new Thickness(compact ? 32 : 56, 32);
+        MenuColumn.Width = compact ? 178 : 204;
+        WorkspaceContent.Padding = new Thickness(compact ? 20 : 40, 24);
     }
 
     private async void ScrollToLatest(object? sender, EventArgs e)

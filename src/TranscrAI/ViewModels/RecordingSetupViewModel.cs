@@ -105,6 +105,30 @@ public partial class RecordingSetupViewModel : ObservableObject
     }
 #else
     public bool HasRecordingAccess => true;
+
+    [RelayCommand]
+    private async Task UseCallDevicesAsync()
+    {
+        try
+        {
+            var pair = await WindowsAudioDevices.CallSourcesAsync();
+            var mic = Microphones.FirstOrDefault(d => d.Id == pair[0].Device.Id);
+            var output = Outputs.FirstOrDefault(d => d.Id == pair[1].Device.Id);
+            if (mic is null || output is null)
+            {
+                DeviceMessage = "Vernieuw de apparaten en kies opnieuw ‘Online gesprek’.";
+                return;
+            }
+            Microphone = mic;
+            Output = output;
+            UseMicrophone = UseSystemAudio = true;
+            DeviceMessage = null;
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DeviceMessage = "Geen communicatieapparaten gevonden. Kies de microfoon en uitgang handmatig.";
+        }
+    }
 #endif
 
     [RelayCommand]

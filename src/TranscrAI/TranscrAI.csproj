@@ -42,6 +42,7 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="NAudio.Wasapi" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+		<PackageReference Include="System.Management" Version="11.0.1" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="NAudio.Core" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Whisper.net" Version="1.9.1" />
 		<PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
@@ -54,8 +55,8 @@
 		<PackageReference Include="System.Drawing.Common" Version="11.0.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 	</ItemGroup>
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-		<Compile Remove="Services\WindowsAudio*.cs;MainPage.xaml.cs" />
-		<MauiXaml Remove="MainPage.xaml" />
+		<Compile Remove="Services\WindowsAudio*.cs;MainPage.xaml.cs;Views\Windows*.xaml.cs" />
+		<MauiXaml Remove="MainPage.xaml;Views\Windows*.xaml" />
 	</ItemGroup>
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<MauiXaml Remove="Platforms\Android\MainPage.xaml" />

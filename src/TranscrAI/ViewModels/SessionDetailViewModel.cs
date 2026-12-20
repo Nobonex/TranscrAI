@@ -327,7 +327,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             };
             Status = $"{option.Name} controleren…";
             if (!await speech.PrepareAsync(option, cancellationToken: token))
-                throw new InvalidOperationException($"Download {option.Name} via Instellingen om deze opname te herstellen.");
+                throw new InvalidOperationException($"Download {option.Name} via {(OperatingSystem.IsWindows() ? "Modellen" : "Instellingen")} om deze opname te herstellen.");
             Status = $"Opgeslagen audio transcriberen met {option.Name}…";
             var folder = _session!.Folder;
             var savedTracks = _manifest?.Intervals.SelectMany(interval => interval.Tracks
