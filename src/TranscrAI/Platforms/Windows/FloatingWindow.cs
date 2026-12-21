@@ -25,10 +25,13 @@ internal sealed partial class FloatingWindow
     internal Rectangle Bounds { get; private set; }
     internal bool Visible => App.IsVisible;
 
-    internal unsafe FloatingWindow(string title, Xaml.FrameworkElement content, Action dismiss, Action? deactivated = null)
+    internal unsafe FloatingWindow(string title, Xaml.FrameworkElement content, Xaml.Media.Brush surface,
+        Action dismiss, Action? deactivated = null)
     {
         _window.Title = title;
-        _window.Content = content;
+        // The native region and XAML's antialiased corners don't cover exactly
+        // the same pixels. Paint the entire client area behind the control.
+        _window.Content = new Xaml.Controls.Grid { Background = surface, Children = { content } };
         _handle = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         var presenter = (OverlappedPresenter)App.Presenter;
         presenter.IsMaximizable = presenter.IsMinimizable = presenter.IsResizable = false;
@@ -82,6 +85,15 @@ internal sealed partial class FloatingWindow
             new Rectangle(work.X, work.Y, work.Width, work.Height), scale);
     }
 
+    // WinUI can queue several local pointer samples before MoveAndResize.
+    // Combining those with the *new* window origin counts movement twice.
+    internal static Point? ScreenPointer(Microsoft.UI.Input.PointerPoint point)
+    {
+        if (point.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            return GetCursorPos(out var cursor) != 0 ? cursor.Position : null;
+        return GetPointerInfo(point.PointerId, out var info) != 0 ? info.PixelLocation.Position : null;
+    }
+
     internal void Show(Rectangle bounds, int radius)
     {
         if (Bounds != bounds)
@@ -89,11 +101,17 @@ internal sealed partial class FloatingWindow
             var resize = Bounds.Size != bounds.Size;
             Bounds = bounds;
             var target = new RectInt32(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
-            App.MoveAndResize(target);
+            if (resize)
+                App.MoveAndResize(target);
+            else
+                App.Move(new PointInt32(bounds.Left, bounds.Top));
             // Moving across monitors can apply an extra WM_DPICHANGED resize.
             var actual = App.Size;
             if (actual.Width != bounds.Width || actual.Height != bounds.Height)
+            {
                 App.MoveAndResize(target);
+                resize = true;
+            }
             if (resize)
             {
                 // Clip both rendering and hit testing, including the corners
@@ -121,6 +139,30 @@ internal sealed partial class FloatingWindow
         _window.Close();
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        internal int X, Y;
+        internal readonly Point Position => new(X, Y);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointerInfo
+    {
+        internal uint Type, Id, Frame, Flags;
+        internal nint Device, Target;
+        internal NativePoint PixelLocation, HimetricLocation, RawPixelLocation, RawHimetricLocation;
+        internal uint Time, HistoryCount;
+        internal int InputData;
+        internal uint KeyStates;
+        internal ulong PerformanceCount;
+        internal uint ButtonChangeType;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetCursorPos(out NativePoint point);
+    [LibraryImport("user32.dll")]
+    private static partial int GetPointerInfo(uint id, out PointerInfo info);
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static partial int GetWindowLong(nint window, int index);
     [LibraryImport("user32.dll", EntryPoint = "SetWindowLongW")]
