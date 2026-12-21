@@ -38,6 +38,7 @@ public partial class SpeakerSettingsViewModel : ObservableObject
                 {
                     Ready = false;
                     Enabled = false;
+                    Status = "33 MB";
                     return;
                 }
             Ready = true;

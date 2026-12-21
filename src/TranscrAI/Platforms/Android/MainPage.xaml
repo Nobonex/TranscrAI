@@ -433,6 +433,8 @@
                             </Button.Triggers>
                         </Button>
                         <Button Text="Download annuleren" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding DownloadCommand.IsRunning}" />
+                        <views:InstalledModelsView BindingContext="{Binding InstalledModels}"
+                                                   IsVisible="{Binding HasItems, x:DataType=vm:InstalledModelsViewModel}" />
                     </VerticalStackLayout>
                     <BoxView Style="{StaticResource Divider}" />
                     <views:OpenAiSettingsView BindingContext="{Binding Connections}" />

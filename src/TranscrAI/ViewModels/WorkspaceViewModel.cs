@@ -259,11 +259,15 @@ public partial class WorkspaceViewModel(
 #endif
         Section = section;
 #if WINDOWS
+        if (ShowsModels)
+            Models.InstalledModels.Refresh();
         if (ShowsNotebook)
             await Book.ReloadAsync(ActiveFolder);
         if (ShowsAccounts)
             await Sharing.ReloadAsync();
 #else
+        if (section == WorkspaceSection.Settings)
+            Capture.Model.InstalledModels.Refresh();
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
 #endif

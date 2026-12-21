@@ -73,6 +73,32 @@ try
     plan = await SetupPlan.CheckAsync(files, speech, assistant, external, [segmentation, embedding], default);
     Check(handler.Requests.SequenceEqual(["assistant", "embed"]) && done == 1 && plan.DownloadBytes == 0 &&
         !plan.UseExternalAssistant && await files.CheckAsync(embedding, default), "ReuseVerifiedDownloads");
+    files.Remove([speech]);
+    plan = await SetupPlan.CheckAsync(files, speech, assistant, external, [segmentation, embedding], default);
+    Check(plan.Missing.SequenceEqual([speech]) && files.InstalledBytes([speech]) is null &&
+        File.Exists(external), "RemoveOnlySelectedModelInSharedDirectory");
+    handler.Requests.Clear();
+    await plan.InstallAsync(files, (_, _) => { }, default);
+    Check(handler.Requests.SequenceEqual(["speech"]) && await files.CheckAsync(speech, default),
+        "ReinstallOnlyRemovedModel");
+
+    var multi = new SpeechModelOption("multi", "multi", "", "", "onnx", speech.Source,
+        speech.Files[0], assistant.Files[0]);
+    var folder = Directory.CreateDirectory(files.ModelFolder(multi)).FullName;
+    await File.WriteAllBytesAsync(Path.Combine(folder, "speech"), [1, 2, 3]);
+    await File.WriteAllTextAsync(Path.Combine(folder, "other.txt"), "keep");
+    Check(files.InstalledBytes([multi]) == 3, "CountOnlyExistingModelFilesInPartialSet");
+    files.Remove([multi]);
+    Check(files.InstalledBytes([multi]) is null && File.ReadAllText(Path.Combine(folder, "other.txt")) == "keep",
+        "PreserveUnknownFilesInModelSubfolder");
+    await files.InstallAsync(multi, new Progress<string>(), default);
+    Check(await files.CheckAsync(multi, default) && File.ReadAllText(Path.Combine(folder, "other.txt")) == "keep",
+        "ReinstallMultiFileModelWithoutDeletingOtherFiles");
+    files.Remove([multi]);
+    Check(files.InstalledBytes([multi]) is null, "RemoveAllFilesFromMultiFileModel");
+    files.Remove([segmentation, embedding]);
+    Check(files.InstalledBytes([segmentation, embedding]) is null && await files.CheckAsync(speech, default),
+        "RemoveSpeakerPairTogether");
     try
     {
         files.RequireSpace(long.MaxValue);
@@ -84,7 +110,7 @@ try
     var preferences = new IPreferences();
     var current = new RecordingSetupViewModel(audio, audio, preferences);
     var draft = new RecordingSetupViewModel(audio, audio, preferences);
-    var models = new ModelsViewModel(new SpeechModelViewModel(files, new LocalTranscription(), preferences));
+    var models = new ModelsViewModel(new SpeechModelViewModel(files, new LocalTranscription(files), preferences));
     var teams = new TeamsRecordingViewModel();
     bool? applied = null;
     var wizard = new SetupWizardViewModel(models, teams, current, draft, files, success =>
@@ -132,6 +158,12 @@ try
     handler.Hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
     var installing = wizard.NextCommand.ExecuteAsync(null);
     await handler.Hold.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    try
+    {
+        files.Remove([speech]);
+        throw new Exception("Removed while installing");
+    }
+    catch (IOException) { Check(files.InstalledBytes([speech]) == 3, "RejectRemovalDuringDownload"); }
     await wizard.ExitCommand.ExecuteAsync(null);
     await installing;
     Check(!wizard.Busy && !wizard.Downloading && wizard.Status?.StartsWith("Geannuleerd") == true &&
@@ -236,6 +268,16 @@ try
     await Task.WhenAll(pending, leaving);
     Check(wizard.ShowsExtras && wizard.CanEdit && draft.CanChooseDevices && draft.Sources().Length == 0 &&
         draft.DeviceStatus?.Contains("Sluit een apparaat aan") == true, "NoConnectedAudioDevices");
+
+    var selected = models.Speech.SelectedModel;
+    models.Speech.SelectForLanguage(selected, 0, prepared: true);
+    await File.WriteAllBytesAsync(Path.Combine(files.Folder, selected.Files[0].Name), [1]);
+    await models.Speech.RemoveAsync(speech);
+    Check(models.Speech.SelectedModel == selected && models.Speech.IsReady && !models.Speech.NeedsDownload &&
+        files.InstalledBytes([selected]) == 1, "RemovingOtherModelKeepsSelectionReady");
+    await models.Speech.RemoveAsync(selected);
+    Check(!models.Speech.IsReady && models.Speech.DownloadCommand.CanExecute(null) &&
+        files.InstalledBytes([selected]) is null, "RemovingActiveModelAllowsNewDownload");
 }
 finally { Directory.Delete(root, recursive: true); }
 
@@ -323,8 +365,14 @@ internal static class SpeakerDiarization
     public static IReadOnlyList<SpeechModelOption> Models => throw new NotSupportedException();
 }
 
-public sealed class LocalTranscription
+public sealed class LocalTranscription(LocalSpeechModel files)
 {
+    public Task RemoveAsync(SpeechModelOption model)
+    {
+        files.Remove([model]);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> PrepareAsync(SpeechModelOption model, IProgress<string>? progress = null,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }
