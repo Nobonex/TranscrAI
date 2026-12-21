@@ -10,7 +10,9 @@ internal sealed record KnowledgeStatus(bool Enabled, int Indexed, int Total, int
 internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken, IEmbedding> load)
 {
     private string Database => Path.Combine(store.AppData, "knowledge.db");
+    private string Journal => Database + "-journal";
     internal bool Enabled => File.Exists(Database);
+    internal bool HasFiles => Enabled || File.Exists(Journal);
 
     internal static bool IsUnavailable(Exception ex) =>
         NotebookStore.IsStorageError(ex) || ex is SqliteException or OnnxRuntimeException or DllNotFoundException
@@ -20,7 +22,7 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
     internal void Remove()
     {
         File.Delete(Database);
-        File.Delete(Database + "-journal");
+        File.Delete(Journal);
     }
 
     private sealed class Scan

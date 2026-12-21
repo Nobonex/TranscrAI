@@ -22,7 +22,7 @@
                     Command="{Binding Knowledge.CancelCommand}" IsVisible="{Binding Knowledge.Busy}" />
             <Button Grid.Column="2" Grid.RowSpan="2" Text="Verwijderen" Style="{StaticResource SecondaryButton}"
                     SemanticProperties.Description="Lokale kennisbank verwijderen"
-                    Command="{Binding Knowledge.RemoveCommand}" IsVisible="{Binding Knowledge.Enabled}"
+                    Command="{Binding Knowledge.RemoveCommand}" IsVisible="{Binding Knowledge.HasFiles}"
                     IsEnabled="{Binding Knowledge.Idle}" />
         </Grid>
         <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />

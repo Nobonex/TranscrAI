@@ -1,11 +1,14 @@
 #!/usr/bin/env dotnet
 #:property PublishAot=false
+#:package CommunityToolkit.Mvvm@8.4.2
 #:package Microsoft.Data.Sqlite@11.0.1
 #:package org.k2fsa.sherpa.onnx@2.0.4
 #:package Microsoft.ML.OnnxRuntime.Managed@1.24.4
 #:package Tokenizers.HuggingFace@3.23.1
 #:include ../src/TranscrAI/Services/SpeechModelCatalog.cs
+#:include ../src/TranscrAI/Services/LocalSpeechModel.cs
 #:include ../src/TranscrAI/Platforms/Windows/E5Embedding.cs
+#:include ../src/TranscrAI/Platforms/Windows/LocalKnowledgeViewModel.cs
 #:include ../src/TranscrAI/Platforms/Windows/KnowledgeBase.cs
 #:include ../src/TranscrAI/Platforms/Windows/KnowledgeSources.cs
 #:include ../src/TranscrAI/Platforms/Windows/KnowledgeDatabase.cs
@@ -18,6 +21,7 @@
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using TranscrAI.Services;
+using TranscrAI.ViewModels;
 
 static void Check(bool success, string scenario)
 {
@@ -25,7 +29,7 @@ static void Check(bool success, string scenario)
     Console.WriteLine($"OK: {scenario}");
 }
 
-var root = Directory.CreateTempSubdirectory("transcrai-knowledge-").FullName;
+var root = FileSystem.AppDataDirectory;
 try
 {
     var store = new NotebookStore(root);
@@ -60,6 +64,54 @@ try
     knowledge.Remove();
     Check(!knowledge.Enabled && (await store.ReadIndexAsync()).Project(project.Id) == project,
         "Remove cache without removing projects");
+
+    using var http = new HttpClient();
+    var files = new LocalSpeechModel(http);
+    var modelFolder = Directory.CreateDirectory(files.ModelFolder(E5Embedding.Model)).FullName;
+    var modelPath = Path.Combine(modelFolder, "model.onnx");
+    var tokenizerPath = Path.Combine(modelFolder, "tokenizer.json");
+    var unrelated = Path.Combine(modelFolder, "keep.txt");
+    File.WriteAllText(unrelated, "keep");
+    File.WriteAllBytes(tokenizerPath, [1]);
+    if (OperatingSystem.IsWindows())
+    {
+        await knowledge.RefreshAsync(true, null, default);
+        File.WriteAllBytes(modelPath, [2]);
+        var installed = new LocalKnowledgeViewModel(store, files, new());
+        using (File.OpenRead(Path.Combine(root, "knowledge.db")))
+            await installed.RemoveCommand.ExecuteAsync(null);
+        Check(installed.Enabled && installed.HasFiles && File.Exists(modelPath) && File.Exists(tokenizerPath),
+            "LockedIndexKeepsModelAndRemovalAvailable");
+        using (File.OpenRead(modelPath))
+            await installed.RemoveCommand.ExecuteAsync(null);
+        Check(!installed.Enabled && installed.HasFiles && !knowledge.Enabled && File.Exists(modelPath) &&
+            File.Exists(tokenizerPath), "LockedModelKeepsRemovalAvailable");
+        using (File.OpenRead(tokenizerPath))
+            await installed.RemoveCommand.ExecuteAsync(null);
+        Check(!installed.Enabled && installed.HasFiles && !knowledge.Enabled && !File.Exists(modelPath) &&
+            File.Exists(tokenizerPath) && installed.Status.Contains("niet voltooid"), "LockedTokenizerLeavesIndexDisabled");
+        installed.Close();
+    }
+    var reopened = new LocalKnowledgeViewModel(store, files, new());
+    Check(!reopened.Enabled && reopened.HasFiles && reopened.Status.Contains("bestanden"), "DetectRemainingFilesOnRestart");
+    var removalHidden = false;
+    reopened.PropertyChanged += (_, e) =>
+    {
+        if (e.PropertyName == nameof(reopened.HasFiles) && !reopened.HasFiles)
+            removalHidden = true;
+    };
+    await reopened.RemoveCommand.ExecuteAsync(null);
+    Check(removalHidden && !reopened.HasFiles && !File.Exists(tokenizerPath) && !knowledge.Enabled &&
+        File.ReadAllText(unrelated) == "keep" && (await store.ReadIndexAsync()).Project(project.Id) == project,
+        "RetryRemovesOnlyKnowledgeFiles");
+    reopened.Close();
+    var journalPath = Path.Combine(root, "knowledge.db-journal");
+    File.WriteAllBytes(journalPath, [1]);
+    var leftover = new LocalKnowledgeViewModel(store, files, new());
+    Check(!leftover.Enabled && leftover.HasFiles, "JournalAloneAllowsRemovalWithoutEnablingSearch");
+    await leftover.RemoveCommand.ExecuteAsync(null);
+    Check(!leftover.HasFiles && !File.Exists(journalPath), "RemoveOrphanedJournal");
+    leftover.Close();
 
     // Both rankings put 40 longer matches ahead of the only 64-token match.
     using (var db = new KnowledgeDatabase(":memory:", create: true))
@@ -137,4 +189,27 @@ internal sealed class CountingEmbedding : IEmbedding
 public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
 {
     public bool HasNotes { get; init; }
+}
+
+internal static class FileSystem
+{
+    public static string AppDataDirectory { get; } = Directory.CreateTempSubdirectory("transcrai-knowledge-").FullName;
+}
+
+internal sealed class RecordingCaptureViewModel
+{
+    public bool IsRecordingOrFinishing => false;
+}
+
+internal static class MainThread
+{
+    public static void BeginInvokeOnMainThread(Action action) => action();
+}
+
+internal sealed class Application
+{
+    public static Application Current { get; } = new();
+    public Application[] Windows => [this];
+    public Application Page => this;
+    public Task<bool> DisplayAlertAsync(string title, string message, string accept, string cancel) => Task.FromResult(true);
 }

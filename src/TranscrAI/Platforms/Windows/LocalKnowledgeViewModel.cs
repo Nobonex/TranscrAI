@@ -24,13 +24,25 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         Index = new(store, _cache.Rent);
         _files = files;
         _capture = capture;
-        Enabled = Index.Enabled;
+        RefreshStorage();
         if (Enabled) Status = "Ingeschakeld";
+        else if (HasFiles) Status = "Uit · bestanden aanwezig";
+    }
+
+    private void RefreshStorage()
+    {
+        // A failed cleanup can leave just the tokenizer or a SQLite journal.
+        // Keep removal available without re-enabling indexing or MCP search.
+        Enabled = Index.Enabled;
+        HasFiles = Index.HasFiles || _files.InstalledBytes(new[] { E5Embedding.Model }) is not null;
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActionLabel))]
     public partial bool Enabled { get; private set; }
+
+    [ObservableProperty]
+    public partial bool HasFiles { get; private set; }
 
     [ObservableProperty]
     public partial string Status { get; private set; } = "Uit";
@@ -159,7 +171,7 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         {
             _running = null;
             Busy = false;
-            Enabled = Index.Enabled;
+            RefreshStorage();
             if (Enabled && _watcher is null) Start(refresh: false);
             if (_dirty) Schedule();
         }
@@ -179,15 +191,18 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         try
         {
             Index.Remove();
-            StopWatching();
             _files.Remove(new[] { E5Embedding.Model });
             Status = "Uit";
         }
         catch (Exception ex) when (KnowledgeBase.IsUnavailable(ex))
         {
-            Status = "Verwijderen niet voltooid. Sluit actieve zoekopdrachten en probeer opnieuw.";
+            Status = "Verwijderen niet voltooid. Wacht tot zoekopdrachten en downloads klaar zijn en probeer opnieuw.";
         }
-        finally { Enabled = Index.Enabled; }
+        finally
+        {
+            RefreshStorage();
+            if (!Enabled) StopWatching();
+        }
     }
 
     private void StopWatching()
