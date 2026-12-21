@@ -40,7 +40,10 @@ public partial class MainPage : ContentPage
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName == nameof(RecordingCaptureViewModel.IsRecordingOrFinishing))
+            {
                 viewModel.RefreshRecordingShortcut();
+                viewModel.Sharing.Knowledge.CaptureChanged();
+            }
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Notes))
                 viewModel.HighlightSession();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.ShowsLive))

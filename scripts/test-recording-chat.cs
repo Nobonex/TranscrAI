@@ -8,6 +8,7 @@
 #:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
 #:include ../src/TranscrAI/Platforms/Windows/NotebookStore.cs
 #:include ../src/TranscrAI/Platforms/Windows/NotebookSources.cs
+#:include ../src/TranscrAI/Platforms/Windows/KnowledgeSources.cs
 #:include ../src/TranscrAI/Platforms/Windows/LibraryQuestions.cs
 #:include ../src/TranscrAI/Platforms/Windows/ModelAdvice.cs
 #:include ../src/TranscrAI/Platforms/Windows/RecordingQuestions.cs
@@ -79,6 +80,11 @@ try
         all.Prompt.Contains("2026-12-12") && !all.Prompt.Contains("Editorstatus") &&
         !all.Prompt.Contains("Verborgen voorstel") && !all.Prompt.Contains("Nog niet afgerond"),
         "Library includes private and loose sources, skips live notes and escapes Markdown");
+    var boosted = new LibraryQuestions("Wie organiseert de huisvesting?", []);
+    boosted.Prefer([new(new(session, false, null), "Overleg", date, 2, meeting[2].Offset, "Microfoon", meeting[2].Text)]);
+    await boosted.SearchAsync(store, new(), store.Folder(active), default);
+    Check(boosted.Prepare(120).Sources.Values.First() is { Passage: 3 } suggestion && suggestion.FolderId == session,
+        "Semantic match keeps the correct recording and one-based chat citation");
     var selected = await AskLibrary(new(), 420);
     var relevant = selected.Sources.Values.Where(s => s.Text.Contains("begroting")).ToArray();
     Check(selected.Partial && relevant.Length == 3 && relevant.Any(s => s.FolderId == second && s.Passage == 127) &&

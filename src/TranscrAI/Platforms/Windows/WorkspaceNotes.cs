@@ -9,7 +9,7 @@ public partial class WorkspaceViewModel
     private string? ActiveFolder => Capture.IsRecordingOrFinishing ? Capture.Folder : null;
     public bool ShowsNotebook => Section == WorkspaceSection.Notebook;
     public NotebookViewModel Book { get; } = new(new NotebookStore(FileSystem.AppDataDirectory));
-    public NotebookSharingViewModel Sharing { get; } = new(new NotebookStore(FileSystem.AppDataDirectory));
+    public NotebookSharingViewModel Sharing { get; } = new(new NotebookStore(FileSystem.AppDataDirectory), files, capture);
 
     [ObservableProperty]
     public partial bool Switching { get; private set; }

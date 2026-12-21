@@ -10,8 +10,18 @@ internal sealed class LibraryQuestions(string question, IReadOnlyList<RecordingA
     private readonly string[] _terms = RecordingQuestions.Terms(question);
     private readonly PriorityQueue<Candidate, (int Score, DateTimeOffset Date, int Order)> _best = new();
     private readonly PriorityQueue<Candidate, (int Score, DateTimeOffset Date, int Order)> _perDocument = new();
+    private readonly Dictionary<(Guid Id, int? Passage, string Text), int> _relevance = new();
     private int _total;
     private bool _skipped;
+
+    internal void Prefer(KnowledgeChunk[] hits)
+    {
+        for (var rank = 0; rank < hits.Length; rank++)
+        {
+            var hit = hits[rank];
+            _relevance[(hit.Source.Id, hit.Passage + 1, hit.Text)] = 1 + 8 / (rank + 1);
+        }
+    }
 
     internal bool HasContent => _total > 0;
 
@@ -66,11 +76,12 @@ internal sealed class LibraryQuestions(string question, IReadOnlyList<RecordingA
         Candidate? best = null;
         void Add(string text, int? passage, TimeSpan offset, string label)
         {
-            foreach (var part in Fragments(text))
+            foreach (var part in KnowledgeChunk.Fragments(text))
             {
                 token.ThrowIfCancellationRequested();
                 var line = $"{heading}{label}: {part}";
                 var score = 2 * _terms.Count(term => line.Contains(term, StringComparison.OrdinalIgnoreCase));
+                score += _relevance.GetValueOrDefault((id, passage, part));
                 var source = new RecordingSourceLink(0, offset, part) { FolderId = id, Title = displayTitle, Passage = passage };
                 if (previous.Any(source.SameFragment))
                     score++;
@@ -87,34 +98,14 @@ internal sealed class LibraryQuestions(string question, IReadOnlyList<RecordingA
             var passage = 0;
             foreach (var segment in segments!)
             {
+                passage++;
                 if (!string.IsNullOrWhiteSpace(segment.Text))
-                    Add(segment.Text, ++passage, segment.Offset,
+                    Add(segment.Text, passage, segment.Offset,
                         $" {segment.Offset:hh\\:mm\\:ss} {RecordingQuestions.Limit(segment.DisplaySource, 80)}");
             }
         }
         if (best is not null)
             Keep(_perDocument, best);
-    }
-
-    private static IEnumerable<string> Fragments(string text)
-    {
-        const int size = 560;
-        for (var start = 0; start < text.Length;)
-        {
-            var length = Math.Min(size, text.Length - start);
-            if (start + length < text.Length)
-            {
-                var boundary = text.AsSpan(start, length).LastIndexOfAny(' ', '\n', '\t');
-                if (boundary > size / 2)
-                    length = boundary + 1;
-                else if (char.IsHighSurrogate(text[start + length - 1]))
-                    length--;
-            }
-            var part = text.Substring(start, length).Trim();
-            if (part.Length > 0)
-                yield return part;
-            start += length;
-        }
     }
 
     private static void Keep(PriorityQueue<Candidate, (int, DateTimeOffset, int)> queue, Candidate item)

@@ -165,7 +165,22 @@ public sealed partial class RecordingChatViewModel : ObservableObject
                 var scope = _scope;
                 try
                 {
-                    await Task.Run(() => input.SearchAsync(library, scope, active, token), token);
+                    await Task.Run(async () =>
+                    {
+                        var knowledge = new KnowledgeBase(library);
+                        if (knowledge.Enabled)
+                        {
+                            try
+                            {
+                                var sources = new KnowledgeScope(scope.ProjectId, scope.Notes, scope.Recordings,
+                                    SharedOnly: false, ActiveFolder: active);
+                                input.Prefer(await knowledge.SearchAsync(question, sources, 32, "hybrid", 0, token));
+                            }
+                            // The optional index must not disable ordinary chat or mark Qwen invalid.
+                            catch (Exception ex) when (KnowledgeBase.IsUnavailable(ex)) { }
+                        }
+                        await input.SearchAsync(library, scope, active, token);
+                    }, token);
                     token.ThrowIfCancellationRequested();
                 }
                 catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))
