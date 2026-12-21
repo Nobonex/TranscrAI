@@ -179,7 +179,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 #endif
     public bool RequiresLeaveCheck => Busy || HasEdits || (ShowsDocuments && (Documents.Editing || Documents.Busy))
 #if WINDOWS
-        || Notes?.IsDirty == true
+        || Notes?.IsDirty == true || Notes?.ReadEditorAsync is not null
 #endif
         ;
     public bool ShowsRecoveryLanguage => !Busy && HasAudio;
@@ -763,23 +763,35 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_session.IsNote)
         {
             title = "Notitie verwijderen?";
-            message = "De notitie wordt definitief verwijderd.";
+            message = "De notitie wordt definitief verwijderd. Subpagina’s blijven bij Losse notities.";
         }
         else
-            message = "De lokale audio, het transcript, je notities en de concepten worden verwijderd. Geëxporteerde bestanden buiten de sessiemap blijven staan.";
+            message = "De lokale audio, het transcript, je notities en de concepten worden verwijderd. Subpagina’s en geëxporteerde bestanden buiten de sessiemap blijven staan.";
 #endif
         if (!await page.DisplayAlertAsync(title, message, "Verwijderen", "Annuleren"))
             return false;
         ClosePlayback();
 #if WINDOWS
-        // Drain a pending autosave before removing the folder, even when the
-        // last write failed. The user has explicitly confirmed deletion.
-        await FlushNotesAsync();
+        if (!await FlushNotesAsync())
+            return false;
         if (_session.IsNote && !Directory.Exists(_session.Folder))
             return true;
 #endif
-        try { recordings.DeleteSession(_session.Folder); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        try
+        {
+#if WINDOWS
+            var store = NotebookStore.ForFolder(_session.Folder);
+            await store.DeleteAsync(NotebookStore.Id(_session.Folder), Notes?.LastSaved, recordings.DeleteSession);
+#else
+            recordings.DeleteSession(_session.Folder);
+#endif
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException
+#if WINDOWS
+                                   or NotebookException
+#endif
+                                  )
         {
             Status = "De sessie kon niet volledig worden verwijderd.";
 #if WINDOWS

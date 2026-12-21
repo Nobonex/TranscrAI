@@ -54,6 +54,17 @@
                        TextColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
             </Grid>
             <Grid>
+            <Button Text="Notities" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Notebook}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsNotebook}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Label Style="{StaticResource NavigationIcon}" Text="&#xE70F;" />
+            </Grid>
+            <Grid>
             <Button Text="Sessies" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Sessions}">
                 <Button.Triggers>
@@ -178,7 +189,9 @@
             </VerticalStackLayout>
         </Grid>
         <views:WindowsSessionList Grid.Row="1" Grid.Column="2" x:Name="SessionList" IsVisible="False" />
+        <views:WindowsNotebookTree Grid.Row="1" Grid.Column="2" x:Name="ProjectList" IsVisible="False" />
         <Grid x:Name="WorkspaceContent" Grid.Row="1" Grid.Column="3" Padding="56,32">
+            <views:WindowsNotebookPage IsVisible="{Binding ShowsNotebook}" MaximumWidthRequest="1104" />
             <Grid IsVisible="{Binding ShowsWizard}">
                 <views:WindowsSetupView BindingContext="{Binding Wizard}" />
             </Grid>
@@ -256,7 +269,7 @@
                 <views:WindowsRecordingView BindingContext="{Binding Capture}" />
             </Grid>
             <Grid IsVisible="{Binding ShowsDetail}" MaximumWidthRequest="1104" RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12" ColumnSpacing="12" IsVisible="{Binding Detail.ShowsTranscript}">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="8" IsVisible="{Binding Detail.ShowsTranscript}">
                     <Grid IsVisible="{Binding Detail.Notes.IsStandalone}">
                         <Grid.Triggers>
                             <DataTrigger TargetType="Grid" Binding="{Binding Switching}" Value="True">
@@ -282,7 +295,11 @@
                         </Entry>
                         <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" />
                     </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                    <Button Grid.Column="1" Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                            Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.InNotebook}"
+                            Command="{Binding OpenInNotebookCommand}" SemanticProperties.Description="Openen in Notities"
+                            ToolTipProperties.Text="Openen in Notities" />
+                    <Button Grid.Column="2" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
                             Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsEnabled="{Binding Detail.CanEdit}"
                             Command="{Binding DeleteSessionCommand}" SemanticProperties.Description="Sessie verwijderen"
                             ToolTipProperties.Text="Sessie verwijderen">
@@ -308,7 +325,11 @@
                 <views:WindowsDictionaryView BindingContext="{Binding Dictionary}" />
             </Grid>
             <ScrollView IsVisible="{Binding ShowsAccounts}">
-                <views:OpenAiSettingsView MaximumWidthRequest="760" BindingContext="{Binding Connections}" />
+                <VerticalStackLayout MaximumWidthRequest="760" Spacing="24">
+                    <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
+                    <BoxView Style="{StaticResource Divider}" />
+                    <views:WindowsMcpView BindingContext="{Binding Sharing}" />
+                </VerticalStackLayout>
             </ScrollView>
             <ScrollView IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="20" MaximumWidthRequest="760">

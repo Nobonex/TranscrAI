@@ -112,7 +112,7 @@ public sealed class LocalRecordings
     }
 #endif
 
-    private static async Task<LocalRecording?> ReadAsync(DirectoryInfo folder)
+    internal static async Task<LocalRecording?> ReadAsync(DirectoryInfo folder)
     {
         try
         {

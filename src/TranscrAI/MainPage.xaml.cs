@@ -21,7 +21,7 @@ public partial class MainPage : ContentPage
         {
             if (args.PropertyName == nameof(WorkspaceViewModel.ShowsDetail) && viewModel.ShowsDetail)
                 DetailView.BindingContext = viewModel.Detail;
-            if (args.PropertyName == nameof(WorkspaceViewModel.Section))
+            if (args.PropertyName is nameof(WorkspaceViewModel.Section) or nameof(WorkspaceViewModel.ProjectsVisible))
                 LayoutWorkspace(Width);
         };
         viewModel.Detail.PropertyChanged += (_, args) =>
@@ -95,7 +95,9 @@ public partial class MainPage : ContentPage
         var splitWidth = ViewModel.ShowsRecording ? Views.WindowsNotebookView.LiveSplitWidth : Views.WindowsNotebookView.SavedSplitWidth;
         var list = editor && width - menuWidth - 1 - columnWidth - 2 * padding >= splitWidth;
         MenuColumn.Width = menuWidth;
-        SessionsColumn.Width = list ? columnWidth : 0;
+        var projects = ViewModel.ShowsNotebook && ViewModel.ProjectsVisible;
+        SessionsColumn.Width = projects ? Math.Clamp(width * .23, 244, 330) : list ? columnWidth : 0;
+        ProjectList.IsVisible = projects;
         SessionList.IsVisible = list;
         WorkspaceContent.Padding = new Thickness(padding, 24);
     }
@@ -124,14 +126,19 @@ public partial class MainPage : ContentPage
         };
         save.Invoked += async (_, args) =>
         {
-            if (ViewModel.Switching || !(ViewModel.ShowsRecording || (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments)))
+            if (ViewModel.Switching || !(ViewModel.ShowsNotebook || ViewModel.ShowsRecording || (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments)))
                 return;
             args.Handled = true;
-            await ViewModel.FlushNotesAsync();
-            if (ViewModel.ShowsDetail && ViewModel.Detail.HasEdits && ViewModel.Detail.SaveCommand.CanExecute(null))
-                await ViewModel.Detail.SaveCommand.ExecuteAsync(null);
+            await SaveCurrentAsync();
         };
         root.KeyboardAccelerators.Add(save);
+    }
+
+    internal async Task SaveCurrentAsync()
+    {
+        await ViewModel.FlushNotesAsync();
+        if (ViewModel.ShowsDetail && ViewModel.Detail.HasEdits && ViewModel.Detail.SaveCommand.CanExecute(null))
+            await ViewModel.Detail.SaveCommand.ExecuteAsync(null);
     }
 
     private void StyleTitle(object? sender, EventArgs e) => Views.WindowsNotebookView.StyleTextBox(sender, e);

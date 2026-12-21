@@ -70,14 +70,17 @@ public partial class App : Application
             {
                 var capture = page.ViewModel.Capture;
                 var checkEdits = page.ViewModel.ShowsDetail && page.ViewModel.Detail.RequiresLeaveCheck;
-                var checkNotes = capture.Notes?.IsDirty == true || capture.Dictating;
+                // Include changes still in the WebView message queue.
+                var checkNotes = capture.Notes?.IsDirty == true || capture.Dictating ||
+                    (page.ViewModel.ShowsRecording && capture.Notes?.ReadEditorAsync is not null) ||
+                    (page.ViewModel.ShowsNotebook && page.ViewModel.Book.Current is not null);
                 var wizard = page.ViewModel.Wizard;
                 var stopSetup = wizard.Busy || wizard.Devices.Levels.IsTesting || capture.Setup.Levels.IsTesting;
                 if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy && !checkEdits && !checkNotes && !stopSetup))
                     return;
 
                 args.Cancel = true;
-                if (confirming || (capture.Busy && !capture.Dictating))
+                if (confirming || page.ViewModel.Switching || (capture.Busy && !capture.Dictating))
                     return;
 
                 confirming = true;

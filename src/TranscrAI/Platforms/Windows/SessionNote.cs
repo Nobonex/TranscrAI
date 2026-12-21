@@ -1,7 +1,9 @@
 namespace TranscrAI.Services;
 
-// Notes live alongside the transcript, outside its revisions, recovery and AI input.
-internal sealed record SessionNote(string Title, string Text, DateTimeOffset CreatedAt)
+// Text stays searchable and compatible with existing sessions. The editor keeps
+// its exact document (including blank paragraphs) and a portable Markdown view.
+internal sealed record SessionNote(string Title, string Text, DateTimeOffset CreatedAt,
+    string? Markdown = null, string? Document = null)
 {
     internal const string FileName = "notities.json";
 

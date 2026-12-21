@@ -27,12 +27,13 @@
                     </Style>
                 </Grid.Resources>
                 <Label Text="Sessies" IsVisible="{Binding ShowsSessions}" />
+                <Label Text="{Binding Book.Breadcrumb}" ToolTipProperties.Text="{Binding Book.Breadcrumb}" IsVisible="{Binding ShowsNotebook}" />
                 <Label Text="{Binding Capture.RecordingBreadcrumb}" IsVisible="{Binding ShowsRecording}" />
                 <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
                 <Label Text="TranscrAI instellen" IsVisible="{Binding ShowsWizard}" />
                 <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
                 <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
-                <Label Text="Koppelingen / OpenAI" IsVisible="{Binding ShowsAccounts}" />
+                <Label Text="Koppelingen" IsVisible="{Binding ShowsAccounts}" />
                 <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
                 <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />
             </Grid>
@@ -47,6 +48,10 @@
                 </Label.Triggers>
             </Label>
             <HorizontalStackLayout x:Name="Actions" Grid.Column="4" Spacing="8" Margin="0,0,8,0" VerticalOptions="Center">
+                <Button Text="{Binding ProjectsIcon}" FontFamily="Segoe Fluent Icons" FontSize="18"
+                        Style="{StaticResource MenuButton}" WidthRequest="40" Padding="0" BorderWidth="0" BorderColor="Transparent"
+                        IsVisible="{Binding ShowsNotebook}" Command="{Binding ToggleProjectsCommand}"
+                        SemanticProperties.Description="{Binding ProjectsLabel}" ToolTipProperties.Text="{Binding ProjectsLabel}" />
                 <Grid IsVisible="{Binding ShowsDetail}">
                     <Button Text="Chat over opname" Style="{StaticResource PrimaryButton}" Padding="12,0"
                             IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"

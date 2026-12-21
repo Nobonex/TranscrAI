@@ -56,12 +56,6 @@ public partial class SessionDetailViewModel
         }
     }
 
-    internal void NewNote()
-    {
-        var session = new LocalRecording("", DateTimeOffset.Now, TimeSpan.Zero, "Notitie", recordings.NewFolder());
-        OpenNote(session, new SessionNotesViewModel(session.Folder, session.CreatedAt, standalone: true, newFolder: true));
-    }
-
     private void OpenNote(LocalRecording session, SessionNotesViewModel editor)
     {
         ClosePlayback();

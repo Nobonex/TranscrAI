@@ -7,7 +7,7 @@ using WinXaml = Microsoft.UI.Xaml;
 
 namespace TranscrAI.Views;
 
-// Keep the same native editor alive across tabs, window resizes and pauses.
+// Keep the same editor alive across tabs, window resizes and pauses.
 public partial class WindowsNotebookView : ContentView
 {
     internal const double LiveSplitWidth = 660;
@@ -18,7 +18,6 @@ public partial class WindowsNotebookView : ContentView
     {
         InitializeComponent();
         SizeChanged += (_, _) => Resize();
-        WritingArea.SizeChanged += (_, _) => FitWritingArea();
     }
 
     public View TranscriptContent
@@ -56,6 +55,7 @@ public partial class WindowsNotebookView : ContentView
         _notes = BindingContext as SessionNotesViewModel;
         if (_notes is not null)
             _notes.PropertyChanged += OnNotesChanged;
+        WritingArea.Bind(_notes);
         Resize();
         LayoutPage();
         if (_notes?.IsNewNote == true)
@@ -70,11 +70,16 @@ public partial class WindowsNotebookView : ContentView
 
     private void OnNotesChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(SessionNotesViewModel.ReadOnly))
+            WritingArea.Configure();
         if (args.PropertyName != nameof(SessionNotesViewModel.Page))
             return;
         LayoutPage();
         if (_notes?.ShowsNotes == true)
+        {
+            WritingArea.Show();
             FocusNotes();
+        }
     }
 
     private void LayoutPage()
@@ -94,9 +99,8 @@ public partial class WindowsNotebookView : ContentView
         var target = _notes;
         DispatcherQueue.GetForCurrentThread().TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (_notes == target && target is { ShowsNotes: true, ReadOnly: false } &&
-                WritingArea.Handler?.PlatformView is Native.TextBox { IsLoaded: true } box)
-                box.Focus(WinXaml.FocusState.Programmatic);
+            if (_notes == target && target is { ShowsNotes: true, ReadOnly: false })
+                WritingArea.FocusText();
         });
     }
 
@@ -113,45 +117,16 @@ public partial class WindowsNotebookView : ContentView
         box.Resources["TextControlBorderThemeThicknessFocused"] = new WinXaml.Thickness(0);
     }
 
-    private void StyleWritingArea(object? sender, EventArgs e)
-    {
-        StyleTextBox(sender, e);
-        if (sender is not Editor { Handler.PlatformView: Native.TextBox box })
-            return;
-        // MAUI aligns the inner ScrollViewer to the top by default. WinUI then
-        // clips new lines to the height of the text at the last resize.
-        Microsoft.Maui.Platform.MauiTextBox.SetVerticalTextAlignment(box, WinXaml.VerticalAlignment.Stretch);
-        Native.ScrollViewer.SetVerticalScrollBarVisibility(box, Native.ScrollBarVisibility.Auto);
-        FitWritingArea();
-    }
-
-    private void FitWritingArea()
-    {
-        // After a resize while hidden, WinUI can still wrap at the previous
-        // width. Constrain the native editor to the slot assigned by MAUI.
-        if (WritingArea is { Width: > 0, Height: > 0, Handler.PlatformView: Native.TextBox box })
-        {
-            box.MaxWidth = WritingArea.Width;
-            box.MaxHeight = WritingArea.Height;
-        }
-    }
-
-    private int Caret => WritingArea.Handler?.PlatformView is Native.TextBox box
-        ? box.SelectionStart + box.SelectionLength : WritingArea.CursorPosition;
-
-    private void MoveCaret(int position)
-    {
-        if (WritingArea.Handler?.PlatformView is Native.TextBox box)
-            box.Select(Math.Min(position, box.Text.Length), 0);
-    }
-
-    private void InsertTime(object? sender, EventArgs e)
+    private async void InsertTime(object? sender, EventArgs e)
     {
         if (Window?.Page is not MainPage page || page.ViewModel.Switching || _notes is null ||
             page.ViewModel.Capture.Notes != _notes)
             return;
-        MoveCaret(_notes.Insert(Caret, $"[{page.ViewModel.Capture.NoteOffset:hh\\:mm\\:ss}]", timestamp: true));
-        WritingArea.Focus();
+        try { await WritingArea.InsertAsync(_notes, $"[{page.ViewModel.Capture.NoteOffset:hh\\:mm\\:ss}]", timestamp: true); }
+        catch (IOException)
+        {
+            await page.DisplayAlertAsync("Tijd niet ingevoegd", "Controleer het schrijfvlak en probeer opnieuw.", "Sluiten");
+        }
     }
 
     private async void ToggleDictation(object? sender, EventArgs e)
@@ -165,10 +140,11 @@ public partial class WindowsNotebookView : ContentView
             if (notes == _notes && !workspace.Switching)
                 FocusNotes();
         }
-        else if (!workspace.Switching && !workspace.Detail.Busy)
+        else if (!workspace.Switching && !workspace.Detail.Busy && await WritingArea.BeginDictationAsync()
+                 && notes == _notes && !workspace.Switching && !workspace.Detail.Busy)
         {
             workspace.Detail.ClosePlayback();
-            await workspace.Capture.DictateAsync(notes, Caret, MoveCaret);
+            await workspace.Capture.DictateAsync(notes, text => WritingArea.InsertAsync(notes, text));
         }
     }
 }

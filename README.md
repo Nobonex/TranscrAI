@@ -1,6 +1,6 @@
 # TranscrAI
 
-Met TranscrAI voor Windows 11 en Android kun je gesprekken lokaal transcriberen en van een transcript een document maken. Op Windows kun je tijdens het gesprek meeschrijven, losse notities maken en tekst dicteren. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
+Met TranscrAI voor Windows 11 en Android kun je gesprekken lokaal transcriberen en van een transcript een document maken. Op Windows kun je meeschrijven, dicteren en notities ordenen in projecten met pagina’s, subpagina’s en Mermaid-diagrammen. Je kunt je AI-harness via [MCP](docs/mcp.md) toegang geven tot gekozen projecten. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
 
 ## Git-controle instellen
 
@@ -71,7 +71,7 @@ De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemV
 
 ## Bouwen op Windows
 
-Vereist .NET 11 SDK en de `maui-windows`-workload. Gebruik voor een geïnstalleerde systeem-SDK:
+Vereist de .NET 11 SDK, de `maui-windows`-workload en Node.js 22 of nieuwer met npm. De Windows-build installeert de vastgelegde pakketten uit `src/NoteEditor` en bundelt de editor, lettertypen, Mermaid en licenties in `NoteEditor` naast de app. Op de gebruikers-pc gebruikt de editor de Microsoft Edge WebView2 Runtime van Windows 11 en werkt hij offline. Gebruik voor een geïnstalleerde systeem-SDK:
 
 ```powershell
 dotnet workload install maui-windows
@@ -124,15 +124,20 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
-### Notities en dictatie (Windows)
+### Notities, projecten en dictatie (Windows)
 
-- Kies **Nieuwe notitie** of druk op `Ctrl+N` om meteen te schrijven. Zonder titel verschijnt de eerste tekstregel in **Sessies**. Een leeg concept blijft buiten de lijst.
-- Kies tijdens een opname **Mijn notities** of, bij voldoende ruimte, **Naast elkaar**. Met **Tijd invoegen** zet je de tijd van de opname bij de cursor. Ook tijdens een pauze kun je doorschrijven.
-- Kies in een losse notitie of na afloop van een opname **Dicteren**. TranscrAI voegt de herkende tekst in bij de cursor en gebruikt daarvoor de gekozen microfoon, taal en het lokale transcriptiemodel. In **Naast elkaar** kun je het transcript blijven lezen. **Dictaat stoppen** verwerkt de laatste woorden en verwijdert de tijdelijke audio.
-- Tijdens een lopende of gepauzeerde opname is de microfoon gereserveerd. Automatische Teams-opname wacht tot het dicteren is afgerond.
-- Notities worden automatisch lokaal opgeslagen. Met `Ctrl+S` bewaar je wijzigingen meteen. In **Sessies** en in de sessiekolom kun je ook zoeken in de tekst van notities en transcripten.
+- **Ordenen.** Open **Notities** en kies **Nieuw project**. Met de plus naast een project maak je een pagina; met de plus naast een pagina maak je een subpagina. De zoekbalk doorzoekt projecten, titels en notitietekst. Je kunt takken inklappen en de projectkolom verbergen via de titelbalk.
+- **Schrijven.** **Nieuwe notitie** of `Ctrl+N` maakt een losse notitie. De eerste tekstregel dient als titel als je die leeg laat. Een leeg concept wordt pas bewaard zodra je iets toevoegt. TranscrAI slaat automatisch op; `Ctrl+S` bewaart meteen.
+- **Opmaak.** Bewerk koppen, tekst, lijsten, taken en links direct in de pagina. Onder **Meer opmaak** staan onder meer tabellen en codeblokken. Gebruik `Ctrl+B` voor vet, `Ctrl+I` voor cursief en `Ctrl+K` voor een link. Open een webadres met `Ctrl`+klik.
+- **Diagrammen.** Kies **Mermaid-diagram invoegen**, typ `` ```mermaid `` op een eigen regel en druk op `Enter`, of plak een [Mermaid-codeblok](docs/mcp.md#diagrammen). Met **Bron bewerken** pas je de bron aan. De weergave verandert mee. Kies **Gereed** of druk op `Ctrl+Enter` om verder te schrijven. Klik op een breed diagram om in of uit te zoomen.
+- **Verplaatsen en verwijderen.** Via **Paginaopties** verplaats je een pagina met al haar subpagina’s. Verwijder je een pagina of project, dan komen de directe kinderen bij **Losse notities** en behouden zij hun eigen subpagina’s. Een opname blijft bestaan als je alleen de notitie verwijdert.
+- **Vergaderen.** Kies tijdens een opname **Mijn notities** of, bij voldoende ruimte, **Naast elkaar**. **Tijd invoegen** zet de tijd van de opname bij de cursor. Ook tijdens een pauze kun je doorschrijven. Ga na afloop via **Openen in Notities** naar de pagina en via **Opname openen** terug naar het gesprek.
+- **Dicteren.** Kies **Dicteren** in een notitie of bij een opgeslagen opname. De gekozen microfoon, taal en het lokale transcriptiemodel leveren tekst bij de cursor. **Dictaat stoppen** verwerkt de laatste woorden en verwijdert de tijdelijke audio. Tijdens een lopende of gepauzeerde opname is de microfoon gereserveerd. Automatische Teams-opname wacht tot het dicteren is afgerond.
+- **AI-harness.** Onder **Koppelingen → MCP** bepaal je per project of een client mag lezen of ook bewerken. Projecten beginnen privé. Zie [MCP instellen, rechten en voorbeelden](docs/mcp.md).
 
-De notities staan in `notities.json` in de sessiemap. Opnieuw transcriberen en audio verwijderen laten ze intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities. Test met `dotnet run --file scripts/test-notes.cs`.
+De pagina-inhoud staat in `notities.json` in de sessiemap; `notitieprojecten.json` in de appgegevens bevat de hiërarchie en MCP-rechten. Bestaande platte notities blijven leesbaar. Bewerkte pagina’s bewaren ook Markdown en de precieze opmaak. Opnieuw transcriberen en audio verwijderen laten notities intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities.
+
+Test met `dotnet run --file scripts/test-notes.cs`, `dotnet run --file scripts/test-notebooks.cs` en `dotnet run --file scripts/test-notebook-mcp.cs`. Voer na de Windows-build `npm test --prefix src/NoteEditor` uit voor de browsercontroles. Die gebruiken Chrome of Edge; met `CHROME_PATH` wijs je zelf een Chromium-browser aan.
 
 ### Opnemen en teruglezen (Windows)
 

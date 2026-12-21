@@ -1,6 +1,7 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
              x:Class="TranscrAI.Views.WindowsNotebookView" x:DataType="vm:SessionNotesViewModel">
     <ContentView.Resources>
         <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource MenuButton}">
@@ -22,8 +23,8 @@
         </Style>
     </ContentView.Resources>
     <Grid RowDefinitions="Auto,*,Auto">
-        <Grid x:Name="Toolbar" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="0,0,0,16" MinimumHeightRequest="44">
-            <BoxView Grid.ColumnSpan="3" Style="{StaticResource Divider}" VerticalOptions="End" />
+        <Grid x:Name="Toolbar" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,16" MinimumHeightRequest="44">
+            <BoxView Grid.ColumnSpan="4" Style="{StaticResource Divider}" VerticalOptions="End" />
             <HorizontalStackLayout IsVisible="{Binding HasTranscriptPage}" Spacing="12">
                 <Grid>
                     <Button Text="Transcript" Style="{StaticResource Tab}" Command="{Binding SelectPageCommand}"
@@ -62,8 +63,17 @@
             </HorizontalStackLayout>
             <Label Text="{Binding Date}" IsVisible="{Binding IsStandalone}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
             <Label Grid.Column="1" Text="{Binding SaveStatus}" IsVisible="{Binding ShowsNotes}" Style="{StaticResource MutedLabel}"
-                   VerticalOptions="Center" HorizontalOptions="End" FontSize="13" LineBreakMode="TailTruncation" />
-            <Grid Grid.Column="2" IsVisible="{Binding ShowsNotes}" Padding="0,0,0,6">
+                   VerticalOptions="Center" HorizontalOptions="End" FontSize="13" LineBreakMode="TailTruncation"
+                   ToolTipProperties.Text="{Binding SaveStatus}" />
+            <Label Grid.Column="2" Text="MCP" Style="{StaticResource MutedLabel}" FontSize="13" VerticalOptions="Center"
+                   IsVisible="{Binding IsShared}" ToolTipProperties.Text="{Binding SharingDescription}" SemanticProperties.Description="{Binding SharingDescription}">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding ShowsNotes}" Value="False">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <Grid Grid.Column="3" IsVisible="{Binding ShowsNotes}" Padding="0,0,0,6">
                 <Grid.Triggers>
                     <DataTrigger TargetType="Grid" Binding="{Binding Unreadable}" Value="True">
                         <Setter Property="IsVisible" Value="False" />
@@ -92,19 +102,14 @@
             <ContentView x:Name="TranscriptHost" Grid.ColumnSpan="2" IsVisible="{Binding ShowsTranscript}" />
             <BoxView IsVisible="{Binding IsSplit}" Grid.ColumnSpan="2" HorizontalOptions="Center" WidthRequest="1"
                      Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
-            <Editor x:Name="WritingArea" Grid.ColumnSpan="2" IsVisible="{Binding ShowsNotes}" Text="{Binding Text}"
-                    Placeholder="Mijn notities" SemanticProperties.Description="Notitietekst"
-                    IsReadOnly="{Binding ReadOnly}" FontFamily="OpenSans" FontSize="16"
-                    BackgroundColor="Transparent" HandlerChanged="StyleWritingArea"
-                    TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
-                    PlaceholderColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}">
-                <Editor.Triggers>
-                    <DataTrigger TargetType="Editor" Value="True"
+            <views:WindowsNoteEditor x:Name="WritingArea" Grid.ColumnSpan="2" IsVisible="{Binding ShowsNotes}">
+                <views:WindowsNoteEditor.Triggers>
+                    <DataTrigger TargetType="views:WindowsNoteEditor" Value="True"
                                  Binding="{Binding Switching, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}">
-                        <Setter Property="IsReadOnly" Value="True" />
+                        <Setter Property="IsEnabled" Value="False" />
                     </DataTrigger>
-                </Editor.Triggers>
-            </Editor>
+                </views:WindowsNoteEditor.Triggers>
+            </views:WindowsNoteEditor>
         </Grid>
         <VerticalStackLayout Grid.Row="2" Spacing="4">
             <Label Text="{Binding DictationStatus}" IsVisible="{Binding HasDictationStatus}" Style="{StaticResource MutedLabel}"
@@ -112,7 +117,8 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasError}" Margin="0,8,0,0">
                 <Label Text="{Binding Error}" VerticalOptions="Center"
                        TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
-                <Button Grid.Column="1" Text="Opnieuw proberen" Style="{StaticResource SecondaryButton}" Command="{Binding RetryCommand}" />
+                <Button Grid.Column="1" Text="Opnieuw proberen" IsVisible="{Binding CanRetry}" Style="{StaticResource SecondaryButton}" Command="{Binding RetryCommand}" />
+                <Button Grid.Column="1" Text="{Binding CopyLabel}" IsVisible="{Binding Conflict}" Style="{StaticResource SecondaryButton}" Command="{Binding SaveCopyCommand}" />
             </Grid>
         </VerticalStackLayout>
     </Grid>

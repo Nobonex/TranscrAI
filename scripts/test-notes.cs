@@ -10,6 +10,7 @@
 #:include ../src/TranscrAI/ViewModels/SessionsViewModel.cs
 #:include ../src/TranscrAI/Platforms/Windows/SessionsViewModel.cs
 #:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookStore.cs
 #:include ../src/TranscrAI/Platforms/Windows/SessionNotesViewModel.cs
 #:include ../src/TranscrAI/Platforms/Windows/NoteDictation.cs
 

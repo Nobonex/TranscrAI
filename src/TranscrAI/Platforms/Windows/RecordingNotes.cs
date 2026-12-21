@@ -26,7 +26,7 @@ public partial class RecordingCaptureViewModel
         return _dictationWork;
     }
 
-    internal Task DictateAsync(SessionNotesViewModel notes, int caret, Action<int> moveCaret)
+    internal Task DictateAsync(SessionNotesViewModel notes, Func<string, Task> insert)
     {
         if (Busy || HasOpenRecording || notes.Unreadable)
             return Task.CompletedTask;
@@ -36,10 +36,10 @@ public partial class RecordingCaptureViewModel
                 ? "Download eerst een transcriptiemodel via Modellen." : Model.Status;
             return Task.CompletedTask;
         }
-        return _dictationWork = RunDictationAsync(notes, caret, moveCaret);
+        return _dictationWork = RunDictationAsync(notes, insert);
     }
 
-    private async Task RunDictationAsync(SessionNotesViewModel notes, int caret, Action<int> moveCaret)
+    private async Task RunDictationAsync(SessionNotesViewModel notes, Func<string, Task> insert)
     {
         notes.Dictating = Dictating = true;
         // The same lock also prevents an automatic Teams start or a model
@@ -75,8 +75,7 @@ public partial class RecordingCaptureViewModel
                         if (phrases.Count > 0)
                         {
                             heardSpeech = true;
-                            caret = notes.Insert(caret, string.Join(" ", phrases));
-                            moveCaret(caret);
+                            await insert(string.Join(" ", phrases));
                         }
                     }
                 });

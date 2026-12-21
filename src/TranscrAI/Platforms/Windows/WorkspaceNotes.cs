@@ -7,9 +7,23 @@ namespace TranscrAI.ViewModels;
 public partial class WorkspaceViewModel
 {
     private SessionNotesViewModel? _selectedNotes;
+    private string? ActiveFolder => Capture.IsRecordingOrFinishing ? Capture.Folder : null;
+    public bool ShowsNotebook => Section == WorkspaceSection.Notebook;
+    public NotebookViewModel Book { get; } = new(new NotebookStore(FileSystem.AppDataDirectory));
+    public NotebookSharingViewModel Sharing { get; } = new(new NotebookStore(FileSystem.AppDataDirectory));
 
     [ObservableProperty]
     public partial bool Switching { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProjectsLabel), nameof(ProjectsIcon))]
+    public partial bool ProjectsVisible { get; private set; } = true;
+
+    public string ProjectsLabel => ProjectsVisible ? "Projecten verbergen" : "Projecten tonen";
+    public string ProjectsIcon => ProjectsVisible ? "\uE89F" : "\uE8A0";
+
+    [RelayCommand]
+    private void ToggleProjects() => ProjectsVisible = !ProjectsVisible;
 
     // The session list stays interactive beside the editor. Serialize commands
     // across buttons so two rapid selections cannot replace a pending edit.
@@ -22,7 +36,14 @@ public partial class WorkspaceViewModel
         {
             if (Capture.Dictating)
                 await Capture.StopDictationAsync();
+            if (ShowsNotebook && Book.Current is { } current && !await current.FlushAsync())
+                return;
+            var leavingNotebook = ShowsNotebook;
             await change();
+            // Keep the side list in a recording up to date, including linked
+            // notes which must remain recording rows after editing in the tree.
+            if (leavingNotebook && !ShowsNotebook && !ShowsSessions)
+                await ReloadSessionsAsync();
         }
         finally { Switching = false; }
     }
@@ -37,7 +58,12 @@ public partial class WorkspaceViewModel
     {
         if (Detail.Busy || Detail.Documents.Busy || (ShowsRecording && !await LeaveRecordingAsync()))
             return false;
-        return !ShowsDetail || await Detail.TryLeaveAsync();
+        if (!ShowsDetail)
+            return true;
+        if (!await Detail.TryLeaveAsync())
+            return false;
+        Detail.ClosePlayback();
+        return true;
     }
 
     [RelayCommand]
@@ -45,9 +71,75 @@ public partial class WorkspaceViewModel
     {
         if (!await CanOpenSessionAsync())
             return;
-        Detail.NewNote();
-        Section = WorkspaceSection.SessionDetail;
-        SelectNotes();
+        if (!ShowsNotebook)
+        {
+            Section = WorkspaceSection.Notebook;
+            if (!await Book.ReloadAsync(ActiveFolder, openPage: false))
+                return;
+        }
+        await Book.NewAsync(Guid.Empty);
+    });
+
+    [RelayCommand]
+    private Task OpenInNotebookAsync() => SwitchAsync(async () =>
+    {
+        if (!ShowsDetail || Detail.Notes is not { } note || !await CanOpenSessionAsync())
+            return;
+        Book.Search = null;
+        Section = WorkspaceSection.Notebook;
+        await Book.ReloadAsync(ActiveFolder, note.Id);
+    });
+
+    [RelayCommand]
+    private Task OpenRecordingAsync() => NotebookActionAsync(async () =>
+    {
+        if (!Book.HasRecording || Book.Current is not { } note)
+            return;
+        var session = await LocalRecordings.ReadAsync(new DirectoryInfo(note.Folder));
+        if (session is null || session.IsNote)
+            throw new NotebookException("De opname bestaat niet meer. Vernieuw de lijst.");
+        await LoadSessionCoreAsync(session);
+    });
+
+    [RelayCommand]
+    private Task RefreshNotebookAsync() => NotebookActionAsync(() => Book.ReloadAsync(ActiveFolder));
+
+    [RelayCommand]
+    private Task OpenPageAsync(NotebookRow row) => NotebookActionAsync(async () =>
+    {
+        if (row.IsProject)
+            Book.Toggle(row.Id);
+        else if (!row.IsCurrent)
+            await Book.OpenAsync(row.Id);
+    });
+
+    [RelayCommand]
+    private Task ToggleBranchAsync(NotebookRow row) => NotebookActionAsync(() =>
+    {
+        Book.Toggle(row.Id);
+        return Task.CompletedTask;
+    });
+
+    [RelayCommand]
+    private Task AddPageAsync(NotebookRow row) => NotebookActionAsync(() => Book.NewAsync(row.Id));
+
+    internal Task DeletePageAsync() => Book.DeleteCurrentAsync(ActiveFolder);
+
+    internal Task NotebookActionAsync(Func<Task> action) => SwitchAsync(async () =>
+    {
+        if (!ShowsNotebook)
+            return;
+        try { await action(); }
+        catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))
+        {
+            var message = ex switch
+            {
+                NoteConflictException => "Deze pagina is elders gewijzigd. Vernieuw de lijst en probeer opnieuw.",
+                NotebookException => ex.Message,
+                _ => "Controleer de notitiebestanden en schrijfrechten en probeer opnieuw."
+            };
+            await Application.Current!.Windows.First().Page!.DisplayAlertAsync("Wijziging niet opgeslagen", message, "Sluiten");
+        }
     });
 
     internal void SelectNotes()
@@ -80,8 +172,10 @@ public partial class WorkspaceViewModel
 
     internal async Task<bool> FlushNotesAsync()
     {
-        if (Capture.Notes is { IsDirty: true } notes && !await notes.FlushAsync())
+        if (Capture.Notes is { } notes && (ShowsRecording || notes.IsDirty) && !await notes.FlushAsync())
             return false;
+        if (ShowsNotebook && Book.Current is { } page)
+            return await page.FlushAsync();
         return !ShowsDetail || await Detail.FlushNotesAsync();
     }
 }

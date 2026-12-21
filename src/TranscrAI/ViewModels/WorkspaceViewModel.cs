@@ -81,6 +81,9 @@ public partial class WorkspaceViewModel(
         OnPropertyChanged(nameof(ShowsModels));
         OnPropertyChanged(nameof(ShowsDictionary));
         OnPropertyChanged(nameof(ShowsAccounts));
+        if (oldValue == WorkspaceSection.Notebook)
+            Book.Close();
+        OnPropertyChanged(nameof(ShowsNotebook));
         OnPropertyChanged(nameof(ShowsWizard));
         OnPropertyChanged(nameof(ShowsNavigation));
         SelectNotes();
@@ -185,6 +188,12 @@ public partial class WorkspaceViewModel(
             Detail.ClosePlayback();
         }
         Section = section;
+#if WINDOWS
+        if (ShowsNotebook)
+            await Book.ReloadAsync(ActiveFolder);
+        if (ShowsAccounts)
+            await Sharing.ReloadAsync();
+#endif
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
         if (section == WorkspaceSection.Accounts || (OperatingSystem.IsAndroid() && section == WorkspaceSection.Settings))
@@ -237,6 +246,12 @@ public partial class WorkspaceViewModel(
         }
         if ((Capture.IsRecordingOrFinishing && Capture.Folder == session.Folder) || !await CanOpenSessionAsync())
             return;
+        if (session.IsNote && await Book.ReloadAsync(ActiveFolder, NotebookStore.Id(session.Folder)))
+        {
+            Book.Search = null;
+            Section = WorkspaceSection.Notebook;
+            return;
+        }
 #else
         if (Detail.Busy || Detail.Documents.Busy)
             return;
@@ -299,5 +314,6 @@ public enum WorkspaceSection
     Accounts,
     Chat,
     Dictionary,
-    Setup
+    Setup,
+    Notebook
 }

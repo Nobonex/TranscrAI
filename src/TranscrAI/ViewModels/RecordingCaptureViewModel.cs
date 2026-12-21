@@ -270,7 +270,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
         if (Busy || HasOpenRecording || !Model.IsReady || sources.Length == 0)
             return;
 
-        if (Notes is { IsDirty: true } notes && !await notes.FlushAsync())
+        // A final WebView edit can precede its change notification.
+        if (Notes is { } notes && !await notes.FlushAsync())
         {
             Message = "Vorige notities niet opgeslagen. Probeer opnieuw bij Mijn notities.";
             return;
