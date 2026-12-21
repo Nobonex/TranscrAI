@@ -50,6 +50,18 @@ button.Offset(1, -1);
 Check(above.Panel(button, 265, 207, true) == new Rectangle(1321, -920, 265, 207),
     "MenuFlipsAtFirstPixelOutsideDisplay");
 
+var primary = new FloatingPlacement(new Rectangle(0, 0, 1920, 1032), 1);
+var grab = new FloatingDrag(new Point(690, 557), primary.Button(new Point(670, 537)));
+Check(Enumerable.Range(1, 5).All(i =>
+    grab.At(new Point(690 + 12 * i, 557 + 4 * i), primary) == new Rectangle(670 + 12 * i, 537 + 4 * i, 40, 40)),
+    "QueuedMovesStayUnderPointer");
+grab = new FloatingDrag(new Point(105, 130), primary.Button(new Point(95, 100)));
+var crossing = grab.At(new Point(-1, 120), display);
+Check(crossing == new Rectangle(-16, 75, 60, 60) &&
+    display.Button(crossing.Location) == new Rectangle(-60, 75, 60, 60) &&
+    grab.At(new Point(105, 130), primary) == new Rectangle(95, 100, 40, 40),
+    "KeepGrabPointAcrossDpiChangesAndConstrainOnDrop");
+
 var limit = TimeSpan.FromSeconds(10);
 var clipboard = DictationClipboard.Instance;
 const string prompt = "Vat dit samen. Behoud de citaten. 🎙️";

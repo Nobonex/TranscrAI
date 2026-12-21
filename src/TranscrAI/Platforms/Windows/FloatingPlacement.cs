@@ -17,12 +17,12 @@ internal readonly record struct FloatingPlacement(Rectangle Work, double Scale)
     }
 
     internal int Pixels(double size) => (int)Math.Round(size * Scale);
+    internal int ButtonSize => Pixels(40);
 
     internal Rectangle Button(Point? saved)
     {
-        var size = Pixels(40);
         var position = saved ?? new Point(Work.Right - Pixels(68), Work.Bottom - Pixels(112));
-        return Fit(position.X, position.Y, size, size);
+        return Fit(position.X, position.Y, ButtonSize, ButtonSize);
     }
 
     internal Rectangle Panel(Rectangle button, int width, int height, bool menu)
@@ -41,5 +41,18 @@ internal readonly record struct FloatingPlacement(Rectangle Work, double Scale)
         height = Math.Min(height, Work.Height);
         return new Rectangle(Math.Clamp(x, Work.Left, Work.Right - width),
             Math.Clamp(y, Work.Top, Work.Bottom - height), width, height);
+    }
+}
+
+// Keep the same spot on the launcher under the pointer, even when crossing
+// onto a differently scaled display. Only fit to the work area on release.
+internal readonly record struct FloatingDrag(Point Start, Rectangle Initial)
+{
+    internal Rectangle At(Point cursor, FloatingPlacement display)
+    {
+        var size = display.ButtonSize;
+        var ratio = (double)size / Initial.Width;
+        return new Rectangle(cursor.X - (int)Math.Round((Start.X - Initial.X) * ratio),
+            cursor.Y - (int)Math.Round((Start.Y - Initial.Y) * ratio), size, size);
     }
 }

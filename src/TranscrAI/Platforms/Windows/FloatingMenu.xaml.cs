@@ -19,6 +19,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private const string LeftKey = "windows.floating-menu.left";
     private const string TopKey = "windows.floating-menu.top";
     private readonly Xaml.Window _owner;
+    private readonly Action _openWorkspace;
     private readonly WorkspaceViewModel _workspace;
     private readonly IPreferences _preferences;
     private readonly FloatingWindow _button;
@@ -33,26 +34,27 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private WorkspaceSection? _recovery;
     private FloatingPlacement _layout;
     private Point? _position;
-    private Point? _press;
-    private Point _origin;
+    private FloatingDrag? _drag;
+    private uint _pointerId;
     private bool _dragged;
     private bool _keyboard;
     private bool _reviewOnly;
     private bool _closing;
     private bool _disposed;
 
-    internal FloatingMenu(Xaml.Window owner, WorkspaceViewModel workspace, IPreferences preferences)
+    internal FloatingMenu(Xaml.Window owner, WorkspaceViewModel workspace, IPreferences preferences, Action openWorkspace)
     {
         InitializeComponent();
         _owner = owner;
+        _openWorkspace = openWorkspace;
         _workspace = workspace;
         _preferences = preferences;
         if (preferences.ContainsKey(LeftKey) && preferences.ContainsKey(TopKey))
             _position = new Point(preferences.Get(LeftKey, 0), preferences.Get(TopKey, 0));
 
         _launcher = (Native.Button)((Xaml.DataTemplate)Resources["Launcher"]).LoadContent();
-        _button = new FloatingWindow("TranscrAI · Zwevend menu", _launcher, Hide);
-        _popup = new FloatingWindow("TranscrAI · Dictaat", this, Dismiss, PopupDeactivated);
+        _button = new FloatingWindow("TranscrAI · Zwevend menu", _launcher, Brush("Surface"), Hide);
+        _popup = new FloatingWindow("TranscrAI · Dictaat", this, Brush("Surface"), Dismiss, PopupDeactivated);
         _leave = DispatcherQueue.CreateTimer();
         _leave.Interval = TimeSpan.FromMilliseconds(300);
         _leave.IsRepeating = false;
@@ -71,6 +73,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         _launcher.AddHandler(PointerPressedEvent, new PointerEventHandler(Pressed), true);
         _launcher.AddHandler(PointerMovedEvent, new PointerEventHandler(Moved), true);
         _launcher.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(Released), true);
+        _launcher.AddHandler(PointerCanceledEvent, new PointerEventHandler(Released), true);
         _launcher.AddHandler(PointerReleasedEvent, new PointerEventHandler(Released), true);
         AddHandler(PointerEnteredEvent, new PointerEventHandler(Enter), true);
         AddHandler(PointerExitedEvent, new PointerEventHandler(Leave), true);
@@ -166,7 +169,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private void Enter(object sender, PointerRoutedEventArgs args)
     {
         _leave.Stop();
-        if (ReferenceEquals(sender, _launcher) && _press is null)
+        if (ReferenceEquals(sender, _launcher) && _drag is null && !_dragged)
             OpenMenu();
     }
 
@@ -224,7 +227,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         _keyboard = false;
         _view = Quick.Active ? View.Compact : View.Closed;
         Refresh();
-        if (returnFocus)
+        if (returnFocus && _owner.AppWindow.IsVisible)
             _owner.Activate();
     }
 
@@ -246,6 +249,8 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
             _reviewOnly = false;
         if (!Enabled && !_reviewOnly)
         {
+            _drag = null;
+            _dragged = false;
             _view = View.Closed;
             _keyboard = false;
             _button.Hide();
@@ -253,6 +258,8 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
             return;
         }
 
+        if (_drag is not null && _dragged && _view == View.Closed)
+            return;
         _layout = FloatingWindow.Placement(_owner, _position);
         var button = _layout.Button(_position);
         _position ??= button.Location;
@@ -448,18 +455,11 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private void OpenWorkspace(WorkspaceSection? section)
     {
         Dismiss();
-        ActivateWorkspace();
+        _openWorkspace();
         if (section is null)
             _workspace.NewNoteCommand.Execute(null);
         else
             _workspace.NavigateCommand.Execute(section);
-    }
-
-    private void ActivateWorkspace()
-    {
-        if (_owner.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
-            presenter.Restore();
-        _owner.Activate();
     }
 
     // These topmost windows otherwise remain interactive in front of the
@@ -467,6 +467,8 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     internal void BeginClose()
     {
         _closing = true;
+        _drag = null;
+        _dragged = false;
         _keyboard = false;
         _leave.Stop();
         if (_view == View.Menu)
@@ -477,7 +479,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
 
     internal async Task<bool> ConfirmDiscardAsync()
     {
-        ActivateWorkspace();
+        _openWorkspace();
         var dialog = new Native.ContentDialog
         {
             XamlRoot = _owner.Content.XamlRoot, RequestedTheme = RequestedTheme,
@@ -544,55 +546,68 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         }
     }
 
-    private Point Pointer(PointerRoutedEventArgs args)
+    private Point LocalToScreen(Windows.Foundation.Point local)
     {
-        var local = args.GetCurrentPoint(_launcher).Position;
         return new Point(_button.Bounds.X + _layout.Pixels(local.X), _button.Bounds.Y + _layout.Pixels(local.Y));
     }
 
     private void Pressed(object sender, PointerRoutedEventArgs args)
     {
-        if (args.GetCurrentPoint(_launcher).Properties.IsLeftButtonPressed)
-            BeginDrag(Pointer(args));
-    }
-
-    private void BeginDrag(Point point)
-    {
-        _press = point;
-        _origin = _button.Bounds.Location;
+        var point = args.GetCurrentPoint(_launcher);
+        if (_drag is not null || !point.Properties.IsLeftButtonPressed)
+            return;
+        // Button captures the pressing pointer before this handled-event listener.
+        _pointerId = point.PointerId;
+        _drag = new FloatingDrag(LocalToScreen(point.Position), _button.Bounds);
         _dragged = false;
     }
 
     private void Moved(object sender, PointerRoutedEventArgs args)
     {
-        if (_press is { } press)
-            Drag(press, Pointer(args));
+        if (_drag is not { } drag || args.Pointer.PointerId != _pointerId)
+            return;
+        var point = args.GetCurrentPoint(_launcher);
+        if (FloatingWindow.ScreenPointer(point) is { } cursor)
+            Drag(drag, cursor);
+        else if (point.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse)
+            Drag(drag, LocalToScreen(point.Position));
     }
 
-    private void Drag(Point press, Point point)
+    private void Drag(FloatingDrag drag, Point cursor)
     {
-        var x = point.X - press.X;
-        var y = point.Y - press.Y;
-        if (!_dragged && Math.Abs(x) + Math.Abs(y) < _layout.Pixels(5))
-            return;
-        _dragged = true;
-        _keyboard = false;
-        _view = View.Closed;
-        _position = new Point(_origin.X + x, _origin.Y + y);
-        Refresh();
+        if (!_dragged)
+        {
+            if (Math.Abs(cursor.X - drag.Start.X) + Math.Abs(cursor.Y - drag.Start.Y) < _layout.Pixels(5))
+                return;
+            _dragged = true;
+            _keyboard = false;
+            _view = View.Closed;
+            _leave.Stop();
+            _popup.Hide();
+        }
+        _layout = FloatingWindow.Placement(_owner, cursor);
+        var button = drag.At(cursor, _layout);
+        _button.Show(button, button.Width / 2);
     }
 
     private void Released(object sender, PointerRoutedEventArgs args)
     {
-        if (_press is not null && _dragged)
+        if (_drag is not { } drag || args.Pointer.PointerId != _pointerId)
+            return;
+        _drag = null;
+        if (_dragged)
         {
-            _position = _button.Bounds.Location;
-            _preferences.Set(LeftKey, _button.Bounds.Left);
-            _preferences.Set(TopKey, _button.Bounds.Top);
+            var point = args.GetCurrentPoint(_launcher);
+            if (!point.Properties.IsLeftButtonPressed && FloatingWindow.ScreenPointer(point) is { } cursor)
+                Drag(drag, cursor);
+            var button = _layout.Button(_button.Bounds.Location);
+            _position = button.Location;
+            _button.Show(button, button.Width / 2);
+            _preferences.Set(LeftKey, button.Left);
+            _preferences.Set(TopKey, button.Top);
             // Suppress a Click raised by this pointer release only.
             DispatcherQueue.TryEnqueue(() => _dragged = false);
         }
-        _press = null;
     }
 
     public void Dispose()

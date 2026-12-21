@@ -48,9 +48,13 @@
             <Setter Property="FontSize" Value="16" />
         </Style>
         <DataTemplate x:Key="Launcher">
-            <Button Background="{StaticResource Surface}" BorderBrush="{StaticResource Divider}" BorderThickness="1"
-                    CornerRadius="20" Padding="0" MinWidth="0" MinHeight="0" HorizontalAlignment="Stretch"
+            <Button Background="{StaticResource Surface}" BorderThickness="0"
+                    CornerRadius="0" Padding="0" MinWidth="0" MinHeight="0" HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch" AllowFocusOnInteraction="False" AutomationProperties.Name="Zwevend menu van TranscrAI">
+                <Button.Resources>
+                    <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="Tint" />
+                    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="Divider" />
+                </Button.Resources>
                 <Path Data="M 1,10 L 1,10.5 M 5,6 L 5,14 M 9,3 L 9,17 M 13,0 L 13,20 M 17,6 L 17,14 M 21,8 L 21,12"
                       Stroke="{StaticResource Accent}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
             </Button>

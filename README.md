@@ -126,6 +126,12 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** de nieuwste opname opent naast de opnamelijst. Zoek op titel, datum, status, project of transcripttekst. Met **Project koppelen** wijs je een opname aan een bestaand of nieuw project toe. Klik op de projectnaam om te wisselen of los te koppelen. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Minimaliseren naar het systeemvak (Windows)
+
+Zet **Instellingen → Bij sluiten minimaliseren naar het systeemvak** aan om met **×** alleen het hoofdvenster te verbergen. Opnames en dictaten lopen door en het zwevende menu blijft beschikbaar als het aanstaat. De optie staat standaard uit.
+
+Klik op het TranscrAI-pictogram in het systeemvak om het venster terug te halen. Het pictogram kan onder **Verborgen pictogrammen weergeven** staan. Klik er met rechts op en kies **Afsluiten** om TranscrAI te sluiten en eventuele gedownloade updates te installeren.
+
 ### Dicteren vanuit het zwevende menu (Windows)
 
 Na de installatiewizard verschijnt een ronde knop boven andere vensters, ook als je TranscrAI minimaliseert. Sleep de knop naar een handige plek. TranscrAI onthoudt die positie. Via **Instellingen → Zwevend menu** zet je de knop uit of weer aan.

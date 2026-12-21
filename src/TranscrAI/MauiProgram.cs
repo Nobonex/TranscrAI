@@ -1,3 +1,4 @@
+using Microsoft.Maui.LifecycleEvents;
 using TranscrAI.Services;
 using TranscrAI.ViewModels;
 
@@ -27,6 +28,10 @@ public static class MauiProgram
         builder.Services.AddSingleton(services => new AndroidUpdateViewModel(
             services.GetRequiredService<HttpClient>(), services.GetRequiredService<RecordingCaptureViewModel>()));
 #else
+        var tray = new WinUI.SystemTray();
+        builder.Services.AddSingleton(tray);
+        builder.ConfigureLifecycleEvents(events => events.AddWindows(windows =>
+            windows.OnPlatformMessage(tray.OnPlatformMessage)));
         builder.Services.AddSingleton(_ => new PersonalDictionary(Path.Combine(FileSystem.AppDataDirectory, "woordenboek.json")));
         builder.Services.AddSingleton<ModelsViewModel>();
         builder.Services.AddSingleton<WindowsAudioDevices>();
