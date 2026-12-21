@@ -26,6 +26,22 @@ public partial class WorkspaceViewModel(
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
     public bool ShowsWizard => Section == WorkspaceSection.Setup;
     public bool ShowsNavigation => !ShowsWizard;
+
+    private const string FloatingMenuKey = "windows.floating-menu.enabled";
+
+    public bool FloatingMenuEnabled
+    {
+        get;
+        set
+        {
+            // Keep the stop control reachable even if a toggle arrives late.
+            if (!value && !Capture.Quick.CanHide)
+                return;
+            if (SetProperty(ref field, value))
+                preferences.Set(FloatingMenuKey, value);
+        }
+    } = preferences.Get(FloatingMenuKey, true);
+
     public SetupWizardViewModel Wizard => field ??= new(Models, Teams, Capture.ManualSetup, setupDraft, files, FinishWizardAsync);
 
     internal void InitializeWizard()
@@ -68,8 +84,7 @@ public partial class WorkspaceViewModel(
             applied ? WorkspaceSection.Recording : WorkspaceSection.Sessions;
         if (Models.HasProfile)
             Teams.Start();
-        if (ShowsSessions)
-            await ReloadSessionsAsync();
+        await ReloadSessionsAsync();
     }
 
     partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
@@ -82,12 +97,18 @@ public partial class WorkspaceViewModel(
         OnPropertyChanged(nameof(ShowsModels));
         OnPropertyChanged(nameof(ShowsDictionary));
         OnPropertyChanged(nameof(ShowsAccounts));
+        if (oldValue == WorkspaceSection.Notebook)
+            Book.Close();
+        OnPropertyChanged(nameof(ShowsNotebook));
         OnPropertyChanged(nameof(ShowsWizard));
         OnPropertyChanged(nameof(ShowsNavigation));
+        SelectNotes();
     }
 
     [RelayCommand]
-    private async Task OpenChatAsync(SavedSessionRow? row)
+    private Task OpenChatAsync(SavedSessionRow? row) => SwitchAsync(() => OpenChatCoreAsync(row));
+
+    private async Task OpenChatCoreAsync(SavedSessionRow? row)
     {
         if (!Models.ChatEnabled || ShowsWizard)
             return;
@@ -159,16 +180,21 @@ public partial class WorkspaceViewModel(
     }
 
     [RelayCommand]
+#if WINDOWS
+    private Task NavigateAsync(WorkspaceSection section) => SwitchAsync(() => NavigateCoreAsync(section));
+
+    private async Task NavigateCoreAsync(WorkspaceSection section)
+#else
     private async Task NavigateAsync(WorkspaceSection section)
+#endif
     {
 #if WINDOWS
-        if (ShowsWizard)
-            return;
         if (ShowsRecording)
         {
             if (section == WorkspaceSection.Recording && !Capture.ShowsNewRecording)
                 return;
-            await Capture.Setup.StopDeviceWorkAsync();
+            if (!await LeaveRecordingAsync())
+                return;
         }
 #endif
         if (ShowsDetail && section != WorkspaceSection.SessionDetail)
@@ -178,6 +204,12 @@ public partial class WorkspaceViewModel(
             Detail.ClosePlayback();
         }
         Section = section;
+#if WINDOWS
+        if (ShowsNotebook)
+            await Book.ReloadAsync(ActiveFolder);
+        if (ShowsAccounts)
+            await Sharing.ReloadAsync();
+#endif
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
         if (section == WorkspaceSection.Accounts || (OperatingSystem.IsAndroid() && section == WorkspaceSection.Settings))
@@ -189,6 +221,10 @@ public partial class WorkspaceViewModel(
         if (Capture.NewRecordingCommand.CanExecute(null))
             Capture.NewRecordingCommand.Execute(null);
 
+#if WINDOWS
+        if (Capture.Dictating)
+            return;
+#endif
         if (Capture.ShowsSetup && Capture.Setup.RefreshDevicesCommand.CanExecute(null))
             await Capture.Setup.RefreshDevicesCommand.ExecuteAsync(null);
 #if ANDROID
@@ -200,6 +236,10 @@ public partial class WorkspaceViewModel(
     public Task ReloadSessionsAsync()
     {
         var activeFolder = Capture.HasOpenRecording || Capture.Busy ? Capture.Folder : null;
+#if WINDOWS
+        if (Capture.Dictating)
+            activeFolder = null;
+#endif
         return Sessions.ReloadCommand.CanExecute(activeFolder)
             ? Sessions.ReloadCommand.ExecuteAsync(activeFolder)
             : Task.CompletedTask;
@@ -209,14 +249,41 @@ public partial class WorkspaceViewModel(
     private Task OpenSessionAsync(SavedSessionRow? row) =>
         row is null ? Task.CompletedTask : LoadSessionAsync(row.Recording);
 
+#if WINDOWS
+    private Task LoadSessionAsync(LocalRecording session) => SwitchAsync(() => LoadSessionCoreAsync(session));
+
+    private async Task LoadSessionCoreAsync(LocalRecording session)
+#else
     private async Task LoadSessionAsync(LocalRecording session)
+#endif
     {
+#if WINDOWS
+        if (ShowsDetail && Detail.Notes is { } current && current.Folder == session.Folder &&
+            current.IsStandalone == session.IsNote)
+        {
+            ShowMatchingNotes();
+            return;
+        }
+        if ((Capture.IsRecordingOrFinishing && Capture.Folder == session.Folder) || !await CanOpenSessionAsync())
+            return;
+        if (session.IsNote && await Book.ReloadAsync(ActiveFolder, NotebookStore.Id(session.Folder)))
+        {
+            Book.Search = null;
+            Section = WorkspaceSection.Notebook;
+            return;
+        }
+#else
         if (Detail.Busy || Detail.Documents.Busy)
             return;
+#endif
         var origin = Section;
         await Detail.LoadAsync(session);
         if (Section == origin)
             Section = WorkspaceSection.SessionDetail;
+#if WINDOWS
+        SelectNotes();
+        ShowMatchingNotes();
+#endif
     }
 
     [RelayCommand]
@@ -225,11 +292,21 @@ public partial class WorkspaceViewModel(
         if (!Capture.TranscriptSaved || Capture.Busy || Capture.Folder is not { } folder ||
             !File.Exists(Path.Combine(folder, "transcript.json")))
             return;
-        await LoadSessionAsync(new LocalRecording(Capture.SessionTitle!, DateTimeOffset.Now, Capture.Duration, "Transcript", folder));
+        var createdAt = DateTimeOffset.Now;
+#if WINDOWS
+        createdAt = Capture.CreatedAt;
+#endif
+        await LoadSessionAsync(new LocalRecording(Capture.SessionTitle!, createdAt, Capture.Duration, "Transcript", folder));
     }
 
     [RelayCommand]
+#if WINDOWS
+    private Task DeleteSessionAsync() => SwitchAsync(DeleteSessionCoreAsync);
+
+    private async Task DeleteSessionCoreAsync()
+#else
     private async Task DeleteSessionAsync()
+#endif
     {
         if (await Detail.DeleteAsync())
         {
@@ -257,5 +334,6 @@ public enum WorkspaceSection
     Accounts,
     Chat,
     Dictionary,
-    Setup
+    Setup,
+    Notebook
 }

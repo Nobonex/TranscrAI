@@ -40,6 +40,7 @@
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Semver" Version="3.0.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Velopack" Version="1.2.161" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+		<PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="NAudio.Wasapi" Version="2.4.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
@@ -67,7 +68,24 @@
 	</ItemGroup>
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<MauiXaml Remove="Platforms\Android\MainPage.xaml" />
+		<EditorSource Include="..\NoteEditor\build.mjs;..\NoteEditor\editor.js;..\NoteEditor\diagrams.js;..\NoteEditor\mermaid-block.js;..\NoteEditor\index.html;..\NoteEditor\editor.css" />
+		<EditorPackages Include="..\NoteEditor\package.json;..\NoteEditor\package-lock.json" />
+		<EditorOutput Include="..\NoteEditor\obj\index.html;..\NoteEditor\obj\editor.css;..\NoteEditor\obj\editor.js;..\NoteEditor\obj\diagrams.js;..\NoteEditor\obj\NOTICES.txt;..\NoteEditor\obj\OpenSans-Regular.ttf;..\NoteEditor\obj\OpenSans-Semibold.ttf;..\NoteEditor\obj\Caladea-Bold.ttf" />
+		<Content Include="@(EditorOutput)" Link="NoteEditor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
+	<Target Name="RestoreNoteEditor" Condition="'@(EditorPackages)' != '' and '$(DesignTimeBuild)' != 'true'"
+	        Inputs="@(EditorPackages)" Outputs="..\NoteEditor\node_modules\.restored">
+		<Exec WorkingDirectory="..\NoteEditor" Command="npm ci --include=dev --ignore-scripts --no-fund --no-audit" />
+		<Touch Files="..\NoteEditor\node_modules\.restored" AlwaysCreate="true" />
+	</Target>
+	<Target Name="BuildNoteEditor" BeforeTargets="PrepareForBuild" DependsOnTargets="RestoreNoteEditor"
+	        Condition="'@(EditorOutput)' != '' and '$(DesignTimeBuild)' != 'true'"
+	        Inputs="@(EditorSource);@(EditorPackages);@(MauiFont)" Outputs="@(EditorOutput)">
+		<Exec WorkingDirectory="..\NoteEditor" Command="node build.mjs &quot;$(MSBuildProjectDirectory)\Resources\Fonts&quot;" />
+		<ItemGroup>
+			<FileWrites Include="@(EditorOutput)" />
+		</ItemGroup>
+	</Target>
 	<Target Name="RequireMauiWorkload" BeforeTargets="CollectPackageReferences;PrepareForBuild"
 	        Condition="'$(TargetFramework)' != '' and '$(MauiVersion)' == '' and '$(DesignTimeBuild)' != 'true'">
 		<Error Text="De .NET 11 MAUI-workload voor dit doel is niet gevonden. Installeer maui-windows of maui-android bij de gekozen SDK. Zie README.md." />

@@ -188,8 +188,15 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
         {
             var sources = await WindowsAudioDevices.CallSourcesAsync();
             discovered = true;
-            if (generation != _generation || _capture.HasOpenRecording || _capture.Busy)
+            if (generation != _generation || _capture.HasOpenRecording)
                 return;
+            if (_capture.Busy)
+            {
+                // Dictation may have claimed the microphone during discovery.
+                // A fresh in-call signal can try again once dictation finishes.
+                _handled = false;
+                return;
+            }
             await _capture.StartTeamsAsync(sources);
         }
         catch (Exception ex) when (!discovered && ex is COMException or InvalidOperationException)

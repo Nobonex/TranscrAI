@@ -36,16 +36,34 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="MenuColumn" Width="224" />
             <ColumnDefinition Width="1" />
+            <ColumnDefinition x:Name="SessionsColumn" Width="0" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <BoxView Grid.RowSpan="2" Color="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
-        <BoxView Grid.Column="2" Style="{StaticResource Divider}" />
+        <BoxView Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource Divider}" />
         <BoxView Grid.Column="1" Grid.RowSpan="2"
                  Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
 
         <Grid Grid.Row="1" Padding="10,12" RowDefinitions="*,Auto" IsVisible="{Binding ShowsNavigation}">
         <ScrollView>
         <VerticalStackLayout Spacing="4">
+            <Grid Margin="0,0,0,8">
+                <Button Text="Nieuwe notitie" Style="{StaticResource PrimaryButton}" Padding="38,0,4,0"
+                        HandlerChanged="AlignMenuText" Command="{Binding NewNoteCommand}" ToolTipProperties.Text="Nieuwe notitie (Ctrl+N)" />
+                <Label Style="{StaticResource NavigationIcon}" Text="&#xE710;"
+                       TextColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
+            </Grid>
+            <Grid>
+            <Button Text="Notities" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Notebook}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding ShowsNotebook}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Label Style="{StaticResource NavigationIcon}" Text="&#xE70F;" />
+            </Grid>
             <Grid>
             <Button Text="Sessies" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Sessions}">
@@ -170,15 +188,22 @@
                        IsVisible="{Binding TeamsPaused}" />
             </VerticalStackLayout>
         </Grid>
-        <Grid x:Name="WorkspaceContent" Grid.Row="1" Grid.Column="2" Padding="56,32">
+        <views:WindowsSessionList Grid.Row="1" Grid.Column="2" x:Name="SessionList" IsVisible="False" />
+        <views:WindowsNotebookTree Grid.Row="1" Grid.Column="2" x:Name="ProjectList" IsVisible="False" />
+        <Grid x:Name="WorkspaceContent" Grid.Row="1" Grid.Column="3" Padding="56,32">
+            <views:WindowsNotebookPage IsVisible="{Binding ShowsNotebook}" MaximumWidthRequest="1104" />
             <Grid IsVisible="{Binding ShowsWizard}">
                 <views:WindowsSetupView BindingContext="{Binding Wizard}" />
             </Grid>
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding ShowsSessions}" MaximumWidthRequest="1080">
-                <Label Text="Mijn opnames" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="Notities en opnames" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <SearchBar Text="{Binding Sessions.Search}" Placeholder="Titel, datum of status"
-                               SemanticProperties.Description="Zoek op titel, datum of status" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <SearchBar Text="{Binding Sessions.Search}" Placeholder="Zoek in notities en transcripten"
+                                   SemanticProperties.Description="Zoek op titel, datum, status of tekst" />
+                        <ActivityIndicator Grid.Column="1" WidthRequest="18" HeightRequest="18" IsRunning="{Binding Sessions.Searching}"
+                                           IsVisible="{Binding Sessions.Searching}" SemanticProperties.Description="Zoeken in tekst" />
+                    </Grid>
                     <Button Grid.Column="1" Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}"
                             Command="{Binding NavigateCommand}"
                             CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
@@ -190,12 +215,12 @@
                            Margin="0,0,0,12" />
                     <Grid Grid.Row="1" ColumnDefinitions="3*,2*,1.2*,2*,108" ColumnSpacing="12"
                           Padding="8,4" IsVisible="{Binding HasResults}">
-                        <Label Text="Opname" Style="{StaticResource MutedLabel}" FontSize="14" />
+                        <Label Text="Titel" Style="{StaticResource MutedLabel}" FontSize="14" />
                         <Label Grid.Column="1" Text="Datum" Style="{StaticResource MutedLabel}" FontSize="14" />
                         <Label Grid.Column="2" Text="Duur" Style="{StaticResource MutedLabel}" FontSize="14" />
                         <Label Grid.Column="3" Text="Status" Style="{StaticResource MutedLabel}" FontSize="14" />
                     </Grid>
-                    <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleSessions}"
+                    <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleSessions}" ItemsUpdatingScrollMode="KeepScrollOffset"
                                     ItemSizingStrategy="MeasureFirstItem" EmptyView="{Binding EmptyText}">
                         <CollectionView.EmptyViewTemplate>
                             <DataTemplate x:DataType="x:String">
@@ -230,7 +255,7 @@
                                         </Button>
                                         <Button Grid.Column="1" Text="&#xE8B7;" Style="{StaticResource MenuButton}"
                                                 FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0" ToolTipProperties.Text="Map openen"
-                                                SemanticProperties.Description="{Binding Title, StringFormat='Open opnamemap: {0}'}"
+                                                SemanticProperties.Description="{Binding Title, StringFormat='Open sessiemap: {0}'}"
                                                 Command="{Binding OpenFolderCommand, Source={RelativeSource AncestorType={x:Type vm:SessionsViewModel}}, x:DataType=vm:SessionsViewModel}"
                                                 CommandParameter="{Binding .}" />
                                     </Grid>
@@ -243,8 +268,54 @@
             <Grid IsVisible="{Binding ShowsRecording}">
                 <views:WindowsRecordingView BindingContext="{Binding Capture}" />
             </Grid>
-            <Grid IsVisible="{Binding ShowsDetail}">
-                <views:SessionDetailView x:Name="DetailView" BindingContext="{x:Null}" />
+            <Grid IsVisible="{Binding ShowsDetail}" MaximumWidthRequest="1104" RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="8" IsVisible="{Binding Detail.ShowsTranscript}">
+                    <Grid IsVisible="{Binding Detail.Notes.IsStandalone}">
+                        <Grid.Triggers>
+                            <DataTrigger TargetType="Grid" Binding="{Binding Switching}" Value="True">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
+                        </Grid.Triggers>
+                        <Entry Text="{Binding Detail.Notes.Title}" Placeholder="Naamloze notitie" SemanticProperties.Description="Notitietitel"
+                               IsReadOnly="{Binding Detail.Notes.Unreadable}" HandlerChanged="StyleTitle" Completed="NoteTitleCompleted" FontSize="32"
+                               FontFamily="CaladeaBold" BackgroundColor="Transparent"
+                               TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
+                               PlaceholderColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="4" IsVisible="{Binding Detail.Notes.HasTranscriptPage}">
+                        <Entry Text="{Binding Detail.Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Sessietitel"
+                               IsReadOnly="{Binding Detail.TranscriptReadOnly}" HandlerChanged="StyleTitle" FontSize="32"
+                               FontFamily="CaladeaBold" BackgroundColor="Transparent"
+                               TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}">
+                            <Entry.Triggers>
+                                <DataTrigger TargetType="Entry" Binding="{Binding Detail.HasTranscript}" Value="False">
+                                    <Setter Property="IsReadOnly" Value="True" />
+                                </DataTrigger>
+                            </Entry.Triggers>
+                        </Entry>
+                        <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                            Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.InNotebook}"
+                            Command="{Binding OpenInNotebookCommand}" SemanticProperties.Description="Openen in Notities"
+                            ToolTipProperties.Text="Openen in Notities" />
+                    <Button Grid.Column="2" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                            Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsEnabled="{Binding Detail.CanEdit}"
+                            Command="{Binding DeleteSessionCommand}" SemanticProperties.Description="Sessie verwijderen"
+                            ToolTipProperties.Text="Sessie verwijderen">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding Detail.Notes.IsStandalone}" Value="True">
+                                <Setter Property="SemanticProperties.Description" Value="Notitie verwijderen" />
+                                <Setter Property="ToolTipProperties.Text" Value="Notitie verwijderen" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                </Grid>
+                <views:WindowsNotebookView Grid.Row="1" x:Name="DetailBook" BindingContext="{Binding Detail.Notes}">
+                    <views:WindowsNotebookView.TranscriptContent>
+                        <views:SessionDetailView x:Name="DetailView" BindingContext="{x:Null}" />
+                    </views:WindowsNotebookView.TranscriptContent>
+                </views:WindowsNotebookView>
             </Grid>
             <Grid IsVisible="{Binding ShowsChat}">
                 <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding Chat}" />
@@ -254,7 +325,11 @@
                 <views:WindowsDictionaryView BindingContext="{Binding Dictionary}" />
             </Grid>
             <ScrollView IsVisible="{Binding ShowsAccounts}">
-                <views:OpenAiSettingsView MaximumWidthRequest="760" BindingContext="{Binding Connections}" />
+                <VerticalStackLayout MaximumWidthRequest="760" Spacing="24">
+                    <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
+                    <BoxView Style="{StaticResource Divider}" />
+                    <views:WindowsMcpView BindingContext="{Binding Sharing}" />
+                </VerticalStackLayout>
             </ScrollView>
             <ScrollView IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="20" MaximumWidthRequest="760">
@@ -280,6 +355,15 @@
                         <Picker ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
                                 SemanticProperties.Description="Thema" />
                     </VerticalStackLayout>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                        <Label Text="Zwevend menu" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Menu openen" Style="{StaticResource SecondaryButton}"
+                                Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
+                                ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
+                        <Switch Grid.Column="2" IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
+                                IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
+                    </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

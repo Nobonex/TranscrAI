@@ -1,0 +1,76 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.WindowsNotebookTree" x:DataType="vm:WorkspaceViewModel">
+    <ContentView.Resources>
+        <Style x:Key="TreeButton" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="32" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="BorderColor" Value="Transparent" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+        </Style>
+    </ContentView.Resources>
+    <Grid ColumnDefinitions="*,1" BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}">
+        <BoxView Grid.Column="1" Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
+        <Grid Padding="10,12,10,12" RowDefinitions="Auto,Auto,Auto,*">
+            <Grid ColumnDefinitions="*,34,34" Margin="6,0,0,8">
+                <Label Text="Projecten" Style="{StaticResource GroupTitle}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                <Button Grid.Column="1" Text="&#xE72C;" Style="{StaticResource TreeButton}" FontSize="16"
+                        ToolTipProperties.Text="Vernieuwen" SemanticProperties.Description="Vernieuwen" Command="{Binding RefreshNotebookCommand}" />
+                <Button Grid.Column="2" Text="&#xE8F4;" Style="{StaticResource TreeButton}" FontSize="16"
+                        ToolTipProperties.Text="Nieuw project" SemanticProperties.Description="Nieuw project" Clicked="NewProject" />
+            </Grid>
+            <SearchBar Grid.Row="1" Text="{Binding Book.Search}" Placeholder="Zoeken"
+                       SemanticProperties.Description="Zoeken in projecten en pagina’s" Margin="2,0" />
+            <Label Grid.Row="2" Text="{Binding Book.Error}" IsVisible="{Binding Book.HasError}" Margin="6,10,6,0"
+                   TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Label Grid.Row="3" Text="Geen resultaten" Style="{StaticResource MutedLabel}" VerticalOptions="Start"
+                   IsVisible="{Binding Book.NoResults}" Margin="6,14,6,0" />
+            <CollectionView Grid.Row="3" x:Name="Outline" Margin="0,10,0,0" ItemsSource="{Binding Book.Rows}"
+                            ItemSizingStrategy="MeasureFirstItem" ItemsUpdatingScrollMode="KeepScrollOffset" SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NotebookRow">
+                        <Grid ColumnDefinitions="Auto,22,*,30,Auto" HeightRequest="38" Padding="0,1">
+                            <Border Grid.ColumnSpan="5" StrokeThickness="0" StrokeShape="RoundRectangle 4" InputTransparent="True"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}"
+                                    IsVisible="{Binding IsCurrent}" />
+                            <BoxView WidthRequest="{Binding Indent}" Color="Transparent" InputTransparent="True" />
+                            <Button Grid.Column="1" Text="{Binding Chevron}" FontSize="11" Style="{StaticResource TreeButton}"
+                                    IsVisible="{Binding HasChildren}" SemanticProperties.Description="{Binding ToggleLabel}"
+                                    Command="{Binding ToggleBranchCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                    CommandParameter="{Binding .}" />
+                            <Button Grid.Column="2" Style="{StaticResource TreeButton}" SemanticProperties.Description="{Binding Title}"
+                                    ToolTipProperties.Text="{Binding Path}"
+                                    Command="{Binding OpenPageCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                    CommandParameter="{Binding .}" />
+                            <Grid Grid.Column="2" InputTransparent="True" ColumnDefinitions="18,*" ColumnSpacing="6" VerticalOptions="Center">
+                                <Label Text="{Binding Icon}" FontFamily="Segoe Fluent Icons" FontSize="15" VerticalOptions="Center" HorizontalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Title}" LineBreakMode="TailTruncation" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsProject}" Value="True">
+                                            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Grid>
+                            <Button Grid.Column="3" Text="&#xE710;" Style="{StaticResource TreeButton}" ToolTipProperties.Text="{Binding AddLabel}"
+                                    SemanticProperties.Description="{Binding AddLabel}"
+                                    Command="{Binding AddPageCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                    CommandParameter="{Binding .}" />
+                            <Button Grid.Column="4" Text="&#xE712;" WidthRequest="30" Style="{StaticResource TreeButton}"
+                                    IsVisible="{Binding CanManage}" ToolTipProperties.Text="Projectopties" Clicked="ProjectOptions"
+                                    SemanticProperties.Description="{Binding Title, StringFormat='Projectopties: {0}'}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
+    </Grid>
+</ContentView>

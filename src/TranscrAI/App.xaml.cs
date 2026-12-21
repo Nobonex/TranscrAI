@@ -46,10 +46,12 @@ public partial class App : Application
         };
         window.Destroying += (_, _) =>
         {
+            page.FloatingMenu?.Dispose();
             page.ViewModel.Teams.Stop();
             page.ViewModel.Chat.Reset();
             page.ViewModel.Updates.OnClosing();
         };
+        window.Deactivated += async (_, _) => await page.ViewModel.FlushNotesAsync();
         window.Stopped += async (_, _) =>
         {
             await page.ViewModel.Capture.Setup.Levels.StopAsync();
@@ -58,28 +60,45 @@ public partial class App : Application
         // AppWindow lets us defer closing until the active WAV headers are finalized.
         window.Created += (_, _) =>
         {
+            _ = Task.Run(() => NoteDictation.RemoveAbandoned(FileSystem.CacheDirectory));
             _ = page.ViewModel.Updates.CheckCommand.ExecuteAsync(null);
             if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native)
                 return;
 
+            page.FloatingMenu = new WinUI.FloatingMenu(native, page.ViewModel, _services.GetRequiredService<IPreferences>());
             var closingConfirmed = false;
             var confirming = false;
             native.AppWindow.Closing += async (_, args) =>
             {
                 var capture = page.ViewModel.Capture;
                 var checkEdits = page.ViewModel.ShowsDetail && page.ViewModel.Detail.RequiresLeaveCheck;
+                // Include changes still in the WebView message queue.
+                var checkNotes = capture.Notes?.IsDirty == true || capture.Dictating || capture.Quick.Uncopied ||
+                    (page.ViewModel.ShowsRecording && capture.Notes?.ReadEditorAsync is not null) ||
+                    (page.ViewModel.ShowsNotebook && page.ViewModel.Book.Current is not null);
                 var wizard = page.ViewModel.Wizard;
                 var stopSetup = wizard.Busy || wizard.Devices.Levels.IsTesting || capture.Setup.Levels.IsTesting;
-                if (closingConfirmed || (!capture.HasOpenRecording && !capture.Busy && !checkEdits && !stopSetup))
+                if (closingConfirmed || (!confirming && !capture.HasOpenRecording && !capture.Busy && capture.Quick.CanHide &&
+                    !checkEdits && !checkNotes && !stopSetup))
                     return;
 
                 args.Cancel = true;
-                if (confirming || capture.Busy)
+                if (confirming || page.ViewModel.Switching || (capture.Busy && !capture.Dictating))
                     return;
 
                 confirming = true;
+                var review = false;
+                page.FloatingMenu.BeginClose();
                 try
                 {
+                    if (capture.Dictating)
+                        await capture.StopDictationAsync();
+                    await capture.Quick.PendingCopy;
+                    if (capture.Quick.Uncopied && !await page.FloatingMenu.ConfirmDiscardAsync())
+                    {
+                        review = true;
+                        return;
+                    }
                     if (stopSetup)
                     {
                         await wizard.StopAsync();
@@ -94,13 +113,17 @@ public partial class App : Application
                         return;
                     if (activeFolder is not null && capture.HasOpenRecording && capture.Folder == activeFolder)
                         await capture.StopForCloseAsync();
-                    closingConfirmed = !capture.HasOpenRecording && !capture.Busy;
+                    // Final transcription can take a while. Include notes typed
+                    // while waiting for it and keep the editor open on write errors.
+                    closingConfirmed = await page.ViewModel.FlushNotesAsync() && !capture.HasOpenRecording && !capture.Busy;
                     if (closingConfirmed)
                         native.Close();
                 }
                 finally
                 {
                     confirming = false;
+                    if (!closingConfirmed)
+                        page.FloatingMenu.CancelClose(review);
                 }
             };
         };

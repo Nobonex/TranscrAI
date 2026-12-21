@@ -1,0 +1,31 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.WindowsMcpView" x:DataType="vm:NotebookSharingViewModel">
+    <VerticalStackLayout Spacing="12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <Label Text="MCP" Style="{StaticResource Heading}" FontSize="24" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level2" />
+            <Button Grid.Column="1" Text="&#xE72C;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                    Style="{StaticResource MenuButton}" ToolTipProperties.Text="Projecten vernieuwen"
+                    SemanticProperties.Description="Projecten vernieuwen" Command="{Binding ReloadCommand}" />
+            <Button Grid.Column="2" Text="MCP-configuratie kopiëren" Style="{StaticResource SecondaryButton}"
+                    Command="{Binding CopyConfigurationCommand}" />
+        </Grid>
+        <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />
+        <Label Text="Nog geen notitieprojecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" />
+        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Projects}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:SharedProjectRow">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" VerticalOptions="Center"
+                               LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding Title}" />
+                        <Button Grid.Column="1" Text="{Binding Access}" SemanticProperties.Description="{Binding Label}"
+                                Command="{Binding ChooseAccessCommand, Source={RelativeSource AncestorType={x:Type vm:NotebookSharingViewModel}}, x:DataType=vm:NotebookSharingViewModel}"
+                                CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" WidthRequest="184" />
+                    </Grid>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

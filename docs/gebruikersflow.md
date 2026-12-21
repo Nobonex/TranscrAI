@@ -13,13 +13,22 @@ De overige interacties hieronder zijn de uitwerking van de afgesproken MVP. Visu
 
 ## 1. Eerste gebruik en sessieoverzicht
 
-De gebruiker kan een nieuwe opname starten of een bestaande sessie openen. Een sessie bevat titel, opnametijd, bronnen, transcript en documentversies. Het overzicht onderscheidt een lopende opname, een af te ronden transcript, een beschikbaar transcript en een documentconcept.
+De gebruiker kan een opname starten, een bestaande sessie openen of op Windows een losse notitie maken. Bij een opname horen de titel, opnametijd, bronnen, het transcript en eventuele notities en documentversies. Het overzicht toont het type en de status van elke sessie.
 
-- Zonder sessies is de primaire actie **Nieuwe opname**.
-- Het lokale transcriptiemodel moet eerst beschikbaar zijn. Toon bij de eerste download modelnaam, downloadgrootte en doelmap; downloaden begint pas na een bewuste actie.
+- Op Windows opent **Nieuwe notitie** (`Ctrl+N`) een leeg schrijfvlak. **Nieuwe opname** opent de keuze van audiobronnen. Op Android blijft **Nieuwe opname** de primaire actie.
+- Voor opname en dictatie moet het lokale transcriptiemodel beschikbaar zijn. Typen kan ook zonder model. Toon bij de eerste download modelnaam, downloadgrootte en doelmap; downloaden begint pas na een bewuste actie.
 - De app onderscheidt downloaden, controleren, laden, gereed, mislukt en onvoldoende schijfruimte. Een niet-gecontroleerd of onvolledig model wordt niet gebruikt.
 - Opnemen vereist geen OpenAI-login. Internet is alleen nodig voor modeldownload en later voor AI-documentgeneratie.
-- Verwijderen van een sessie vraagt bevestiging en benoemt welke lokale audio, transcripties en documentversies worden verwijderd. Zelf geëxporteerde bestanden buiten de app worden niet stilzwijgend verwijderd.
+- Verwijderen van een sessie vraagt bevestiging en benoemt welke lokale audio, transcripties, notities en documentversies worden verwijderd. Zelf geëxporteerde bestanden buiten de app worden niet stilzwijgend verwijderd.
+
+### Notities op Windows
+
+De sessielijst doorzoekt ook de tekst van notities en transcripten. Op brede vensters blijft de lijst naast het werkblad staan. Een losse notitie krijgt de opgegeven titel of verschijnt onder de eerste tekstregel. Lege nieuwe notities worden overgeslagen.
+
+- Tijdens een handmatige opname of Teams-gesprek kan de gebruiker wisselen tussen **Transcript**, **Mijn notities** en, bij voldoende ruimte, **Naast elkaar**. Bij verkleinen vanuit de gedeelde weergave blijft het schrijfvlak open. **Tijd invoegen** gebruikt de tijdlijn van het transcript.
+- In een losse notitie of na de opname zet **Dicteren** lokaal herkende microfoonspraak bij de cursor. In **Naast elkaar** blijft het opgeslagen transcript doorzoekbaar. De tijdelijke dictaatopname wordt na verwerking verwijderd. Opname en dictatie gebruiken de microfoon nooit tegelijk.
+- Bewaar notities automatisch, bij `Ctrl+S` en voor het verlaten van de sessie. Bij een schrijffout blijft de tekst beschikbaar met **Opnieuw proberen**. Een onleesbare notitie is beveiligd tegen overschrijven.
+- Opnieuw transcriberen en audio verwijderen behouden de notities. Als er geen transcript is en de gebruiker het laatste audiofragment verwijdert, blijven de notities als losse notitie beschikbaar. Notities blijven buiten transcriptrevisies, opnamechat en documentgeneratie.
 
 ## 2. Opname voorbereiden
 
@@ -27,21 +36,21 @@ De gebruiker kiest microfoon, systeemgeluid of beide. Bij microfoon en systeemge
 
 - Minstens één bron moet geselecteerd en beschikbaar zijn.
 - Kies Nederlands of Engels voor de transcriptie. Een automatische taalkeuze of betrouwbare herkenning van taalwisselingen binnen één opname is nog geen toezegging.
-- De schakelaar **Audio lokaal bewaren** staat standaard uit en geldt alleen voor deze opname. De app onthoudt niet ongemerkt een afwijkende keuze voor volgende sessies.
+- De schakelaar **Audio bewaren** staat standaard uit en geldt alleen voor deze opname.
 - Leg uit: systeemgeluid omvat de mix op het gekozen uitvoerapparaat, niet alleen Teams. Adviseer een hoofdtelefoon om dubbele opname van luidsprekergeluid via de microfoon te beperken; beloof geen automatische echo-onderdrukking.
 - Maak duidelijk dat de gebruiker verantwoordelijk is voor toestemming om het gesprek op te nemen.
 - **Opname starten** wordt pas beschikbaar als bronnen, model en lokale opslag gereed zijn. Ontbrekende toegang geeft een herstelactie in plaats van alleen een uitgeschakelde knop.
 
 ## 3. Opnemen en lokaal transcriberen
 
-Tijdens opname blijven duur, bronapparaten, afzonderlijke niveaus, lokale verwerking en de bewaarinstelling zichtbaar.
+Tijdens de opname staan op Windows de bronapparaten, niveaumeters en opnameknoppen onder het werkblad. De duur, het transcriptiemodel en de bewaarinstelling staan bij de titel.
 
 - **Pauzeren** stopt het vastleggen van nieuwe audio voor alle bronnen; eerder opgenomen audio mag nog worden verwerkt. **Hervatten** gaat expliciet verder.
-- **Stoppen en transcript afronden** stopt de audio-opname en laat resterende transcriptieverwerking afronden.
-- Voorlopige tekst is visueel herkenbaar en kan nog veranderen. Afgeronde passages worden behouden; tekst bewerken gebeurt pas na het afronden of herstellen van het transcript.
+- **Stoppen** beëindigt de audio-opname en rondt het transcript af. Op Windows blijven de notities intussen bewerkbaar.
+- Voorlopige tekst is visueel herkenbaar en kan nog veranderen. Transcriptpassages zijn bewerkbaar na het afronden of herstellen van het transcript.
 - Live tekst blijft leesbaar wanneer de gebruiker terugscrollt. Een actie **Naar nieuwste tekst** brengt de gebruiker terug; geen gedwongen scroll tijdens nalezen.
 - Toon oplopende transcriptievertraging eerlijk. Een bewegende niveau-indicatie alleen betekent niet dat transcriptie bij is.
-- Navigeren binnen de app beëindigt een opname niet ongemerkt. Sluiten tijdens opname biedt **Doorgaan met opnemen** of **Stoppen en opslaan**. Een geforceerde beëindiging of slaapstand kan opname onderbreken; beloof geen opname tijdens slaapstand.
+- Tijdens het navigeren blijft de opname lopen. Op Windows opent **Naar opname** het werkblad weer. Bij het sluiten van het venster kan de gebruiker kiezen tussen **Doorgaan** en **Stoppen en sluiten**. Een geforceerde beëindiging of slaapstand kan de opname onderbreken.
 
 ### Onderbrekingen
 
@@ -52,7 +61,7 @@ Tijdens opname blijven duur, bronapparaten, afzonderlijke niveaus, lokale verwer
 
 ## 4. Transcript controleren en sessie bewaren
 
-Na stoppen toont de app eerst **Transcript afronden** en daarna het bewerkbare transcript.
+Na het stoppen toont de app eerst **Transcript afronden**. Na het opslaan opent **Transcript openen** het bewerkbare transcript met de bijbehorende notities op Windows.
 
 - De gebruiker kan tekst en sessietitel corrigeren. Toon of wijzigingen opgeslagen zijn; bij een opslagfout blijft de tekst in beeld en is opnieuw opslaan mogelijk.
 - Segmenteer transcripttekst met tijdmarkeringen. Gebruik bronlabels waar betrouwbaar beschikbaar; **Microfoon** en **Systeemgeluid** zijn geen persoonsnamen.

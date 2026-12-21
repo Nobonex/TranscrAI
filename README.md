@@ -1,6 +1,6 @@
 # TranscrAI
 
-App voor Windows 11 en Android voor lokale live transcriptie en het maken van documenten uit een transcript. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
+Met TranscrAI voor Windows 11 en Android kun je gesprekken lokaal transcriberen en van een transcript een document maken. Op Windows kun je meeschrijven, dicteren en notities ordenen in projecten met pagina’s, subpagina’s en Mermaid-diagrammen. Je kunt je AI-harness via [MCP](docs/mcp.md) toegang geven tot gekozen projecten. Zie de [MVP-scope](docs/mvp.md) en de goedgekeurde Leesblad-ontwerpen voor [Windows](design/transcrai-leesblad.figcraft) en [Android](design/ANDROID.md).
 
 ## Git-controle instellen
 
@@ -71,7 +71,7 @@ De versietag bepaalt het zichtbare versienummer en de volgorde van updates (SemV
 
 ## Bouwen op Windows
 
-Vereist .NET 11 SDK en de `maui-windows`-workload. Gebruik voor een geïnstalleerde systeem-SDK:
+Vereist de .NET 11 SDK, de `maui-windows`-workload en Node.js 22 of nieuwer met npm. De Windows-build installeert de vastgelegde pakketten uit `src/NoteEditor` en bundelt de editor, lettertypen, Mermaid en licenties in `NoteEditor` naast de app. Op de gebruikers-pc gebruikt de editor de Microsoft Edge WebView2 Runtime van Windows 11 en werkt hij offline. Gebruik voor een geïnstalleerde systeem-SDK:
 
 ```powershell
 dotnet workload install maui-windows
@@ -124,11 +124,40 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Dicteren vanuit het zwevende menu (Windows)
+
+Na de installatiewizard verschijnt een ronde knop boven andere vensters, ook als je TranscrAI minimaliseert. Sleep de knop naar een handige plek. TranscrAI onthoudt die positie. Via **Instellingen → Zwevend menu** zet je de knop uit of weer aan.
+
+1. Zet de cursor in een tekstveld, bijvoorbeeld bij je AI-agent. Beweeg de muis over de knop of klik erop. Binnen TranscrAI kun je ook `Ctrl+Shift+D` gebruiken.
+2. Kies **Luisteren** en spreek je tekst in. Pas dan gaat de microfoon aan. TranscrAI gebruikt de microfoon van **Nieuwe opname** en de taal en het lokale model uit **Modellen**. Systeemgeluid blijft buiten het dictaat.
+3. Kies **Stoppen** om de laatste woorden te laten verwerken en de tekst te controleren. Kies daarna **Kopiëren**, of gebruik tijdens het luisteren meteen **Stoppen en kopiëren**. Plak de tekst met `Ctrl+V`.
+
+Inklappen laat het luisteren doorgaan. **Dictaat annuleren** verwerpt de tekst. Na het stoppen kun je de tekst terugvinden via **Laatste dictaat**. Kopieer of wis de tekst voordat je opnieuw begint. Mislukt het kopiëren, dan blijft de tekst beschikbaar om het nogmaals te proberen.
+
+Met het toetsenbord: open het menu binnen TranscrAI met `Ctrl+Shift+D`, kies met de pijltjestoetsen en bevestig met `Enter`. Na het stoppen kopieer je het dictaat met `Ctrl+C` als het dictaatvenster de focus heeft. `Esc` klapt het venster in. Met `Home`, `End`, `Page Up` en `Page Down` lees je een langer dictaat terug.
+
+Een los dictaat maakt geen sessie of notitie aan. De app verwijdert de tijdelijke audio na afloop en houdt de tekst in het geheugen tot je het dictaat wist, opnieuw begint of de app sluit. Wissen in TranscrAI laat het Windows-klembord ongemoeid. Tijdens een lopende of gepauzeerde opname en tijdens dicteren in een notitie is **Luisteren** niet beschikbaar.
+
+### Notities, projecten en dictatie (Windows)
+
+- **Ordenen.** Open **Notities** en kies **Nieuw project**. Met de plus naast een project maak je een pagina; met de plus naast een pagina maak je een subpagina. De zoekbalk doorzoekt projecten, titels en notitietekst. Je kunt takken inklappen en de projectkolom verbergen via de titelbalk.
+- **Schrijven.** **Nieuwe notitie** of `Ctrl+N` maakt een losse notitie. De eerste tekstregel dient als titel als je die leeg laat. Een leeg concept wordt pas bewaard zodra je iets toevoegt. TranscrAI slaat automatisch op; `Ctrl+S` bewaart meteen.
+- **Opmaak.** Bewerk koppen, tekst, lijsten, taken en links direct in de pagina. Onder **Meer opmaak** staan onder meer tabellen en codeblokken. Gebruik `Ctrl+B` voor vet, `Ctrl+I` voor cursief en `Ctrl+K` voor een link. Open een webadres met `Ctrl`+klik.
+- **Diagrammen.** Kies **Mermaid-diagram invoegen**, typ `` ```mermaid `` op een eigen regel en druk op `Enter`, of plak een [Mermaid-codeblok](docs/mcp.md#diagrammen). Met **Bron bewerken** pas je de bron aan. De weergave verandert mee. Kies **Gereed** of druk op `Ctrl+Enter` om verder te schrijven. Klik op een breed diagram om in of uit te zoomen.
+- **Verplaatsen en verwijderen.** Via **Paginaopties** verplaats je een pagina met al haar subpagina’s. Verwijder je een pagina of project, dan komen de directe kinderen bij **Losse notities** en behouden zij hun eigen subpagina’s. Een opname blijft bestaan als je alleen de notitie verwijdert.
+- **Vergaderen.** Kies tijdens een opname **Mijn notities** of, bij voldoende ruimte, **Naast elkaar**. **Tijd invoegen** zet de tijd van de opname bij de cursor. Ook tijdens een pauze kun je doorschrijven. Ga na afloop via **Openen in Notities** naar de pagina en via **Opname openen** terug naar het gesprek.
+- **Dicteren.** Kies **Dicteren** in een notitie of bij een opgeslagen opname. De gekozen microfoon, taal en het lokale transcriptiemodel leveren tekst bij de cursor. **Dictaat stoppen** verwerkt de laatste woorden en verwijdert de tijdelijke audio. Tijdens een lopende of gepauzeerde opname is de microfoon gereserveerd. Automatische Teams-opname wacht tot het dicteren is afgerond.
+- **AI-harness.** Onder **Koppelingen → MCP** bepaal je per project of een client mag lezen of ook bewerken. Projecten beginnen privé. Zie [MCP instellen, rechten en voorbeelden](docs/mcp.md).
+
+De pagina-inhoud staat in `notities.json` in de sessiemap; `notitieprojecten.json` in de appgegevens bevat de hiërarchie en MCP-rechten. Bestaande platte notities blijven leesbaar. Bewerkte pagina’s bewaren ook Markdown en de precieze opmaak. Opnieuw transcriberen en audio verwijderen laten notities intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities.
+
+Test met `dotnet run --file scripts/test-quick-dictation.cs`, `dotnet run --file scripts/test-notes.cs`, `dotnet run --file scripts/test-notebooks.cs` en `dotnet run --file scripts/test-notebook-mcp.cs`. Voer na de Windows-build `npm test --prefix src/NoteEditor` uit voor de browsercontroles. Die gebruiken Chrome of Edge; met `CHROME_PATH` wijs je zelf een Chromium-browser aan.
+
 ### Opnemen en teruglezen (Windows)
 
 Bij **Nieuwe opname** staan titel, taal en audiobronnen bij elkaar. Met **Geluid testen** controleer je de niveaus van de gekozen apparaten. De test stopt vanzelf bij het starten van de opname. Onderaan kun je via de modelnaam een ander model kiezen of een ontbrekend model downloaden.
 
-Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters staan naast de tekst of, in een smal venster, erboven. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
+Het voorlopige transcript toont per passage de tijd en de bron. De niveaumeters en opnameknoppen staan onder het werkblad. De nieuwste tekst blijft in beeld totdat je terugscrollt. Met **Naar nieuwste tekst** volg je het gesprek weer.
 
 Via **Pauzeren → Bronnen kiezen** kun je tijdens een gesprek van apparaat wisselen. Bij een automatische Teams-opname staan hier de bronnen van het gesprek. Je keuzes voor handmatige opnames blijven bewaard. Ook vanuit andere schermen kun je de opname pauzeren of stoppen via de zijbalk.
 

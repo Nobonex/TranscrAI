@@ -1,0 +1,267 @@
+#!/usr/bin/env dotnet
+#:property PublishAot=false
+#:package ModelContextProtocol.Core@2.5.0
+#:include ../src/TranscrAI/Services/LocalJson.cs
+#:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookStore.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookMcp.cs
+
+using System.Text.Json;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using TranscrAI.Services;
+
+if (args is ["--serve-test", var directory])
+{
+    await NotebookMcp.RunAsync(new NotebookStore(directory));
+    return;
+}
+
+var passed = 0;
+void Check(bool ok, string name)
+{
+    if (!ok) throw new InvalidOperationException(name);
+    Console.WriteLine($"OK: {name}");
+    passed++;
+}
+
+var root = Directory.CreateTempSubdirectory("transcrai-test-mcp-").FullName;
+try
+{
+    var executable = Path.Combine(root, "Lokale installatie", "TranscrAI.exe");
+    var generic = JsonSerializer.Deserialize<JsonElement>(NotebookMcp.Configuration(executable, openCode: false))
+        .GetProperty("mcpServers").GetProperty("transcrai");
+    var settings = JsonSerializer.Deserialize<JsonElement>(NotebookMcp.Configuration(executable, openCode: true));
+    var local = settings.GetProperty("mcp").GetProperty("servers").GetProperty("transcrai");
+    Check(generic.GetProperty("command").GetString() == executable &&
+        generic.GetProperty("args").EnumerateArray().Select(e => e.GetString()).SequenceEqual(["--mcp"]) &&
+        local.GetProperty("type").GetString() == "local" &&
+        local.GetProperty("command").EnumerateArray().Select(e => e.GetString()).SequenceEqual([executable, "--mcp"]),
+        "ClientConfigurationPreservesPathsAndArguments");
+    var store = new NotebookStore(root);
+    var secret = await store.SaveProjectAsync(null, "Privéoverleg");
+    var shared = await store.SaveProjectAsync(null, "Werk", NotebookAccess.Read);
+    var second = await store.SaveProjectAsync(null, "Tweede", NotebookAccess.Write);
+    var loose = Guid.NewGuid();
+    var privateId = Guid.NewGuid();
+    var meeting = Guid.NewGuid();
+    var original = new SessionNote("Werkoverleg", "Beknopt verslag", DateTimeOffset.UtcNow);
+    await store.SaveAsync(loose, original with { Text = "Losse inhoud" }, null, true, Guid.Empty);
+    await store.SaveAsync(privateId, original with { Text = "Vertrouwelijk" }, null, true, secret.Id);
+    await store.SaveAsync(meeting, original, null, true, shared.Id, shared);
+    await File.WriteAllTextAsync(Path.Combine(store.Folder(meeting), "transcript.json"), "nooit delen");
+    await File.WriteAllTextAsync(Path.Combine(store.Folder(meeting), "opname.json"), "geen audio");
+
+    var runtime = new DirectoryInfo(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory());
+    var dotnet = runtime.Parent!.Parent!.Parent!.FullName;
+    StdioClientTransport Transport() => new(new()
+    {
+        Command = "dotnet",
+        Arguments = [typeof(NotebookMcp).Assembly.Location, "--serve-test", root],
+        EnvironmentVariables = new Dictionary<string, string?>
+        {
+            ["PATH"] = dotnet + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH")
+        }
+    });
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    await using var client = await McpClient.CreateAsync(Transport(), cancellationToken: timeout.Token);
+
+    async Task<JsonElement> Call(string tool, object? input = null, string? error = null)
+    {
+        var result = await client.CallToolAsync(tool,
+            JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(input ?? new { })),
+            cancellationToken: timeout.Token);
+        var text = string.Join("", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        if (error is not null)
+        {
+            if (result.IsError != true || !text.Contains(error, StringComparison.OrdinalIgnoreCase) ||
+                text.Contains(root) || text.Contains("Vertrouwelijk"))
+                throw new InvalidOperationException($"{tool}: expected error {error}, received {text}");
+            return default;
+        }
+        if (result.IsError == true) throw new InvalidOperationException($"{tool}: {text}");
+        return JsonSerializer.Deserialize<JsonElement>(text);
+    }
+
+    var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
+    Check(client.ServerInfo?.Name == "transcrai" && tools.Select(t => t.Name).Order().SequenceEqual(
+        ["create_page", "get_page", "list_pages", "list_projects", "move_page", "search_pages", "update_page"]),
+        "StdioHandshakeAndDiscovery");
+    var projects = await Call("list_projects");
+    Check(projects.EnumerateArray().Select(p => (p.GetProperty("projectId").GetGuid(),
+            p.GetProperty("title").GetString(), p.GetProperty("canWrite").GetBoolean()))
+        .SequenceEqual([(shared.Id, "Werk", false), (second.Id, "Tweede", true)]),
+        "OnlyExplicitlySharedProjects");
+    foreach (var id in new[] { loose, privateId, secret.Id, Guid.NewGuid(), Guid.Empty })
+    {
+        await Call("get_page", new { pageId = id }, "not shared");
+        await Call("update_page", new { pageId = id, revision = "oud", markdown = "Ongewenst" }, "not shared");
+        await Call("move_page", new { pageId = id, revision = "oud", parentId = second.Id }, "not shared");
+    }
+    await Call("create_page", new { projectId = secret.Id, title = "Ongewenst" }, "not shared");
+    await Call("list_pages", new { projectId = secret.Id }, "not shared");
+    var hits = await Call("search_pages", new { query = "Vertrouwelijk" });
+    Check(hits.GetProperty("pages").GetArrayLength() == 0 && !projects.ToString().Contains("Privéoverleg") &&
+        (await SessionNote.ReadAsync(store.Folder(privateId)))?.Text == "Vertrouwelijk" &&
+        (await SessionNote.ReadAsync(store.Folder(loose)))?.Text == "Losse inhoud",
+        "PrivateNotesStayHidden");
+    var page = await Call("get_page", new { pageId = meeting });
+    var current = page.GetProperty("revision").GetString();
+    Check(page.GetProperty("format").GetString() == "text" && page.GetProperty("content").GetString() == "Beknopt verslag" &&
+        !page.ToString().Contains("nooit delen") && !page.ToString().Contains("geen audio") &&
+        !page.ToString().Contains("Opnames"), "MeetingSharesOnlyNote");
+    await Call("create_page", new { projectId = shared.Id, title = "Ongewenst" }, "read-only");
+    await Call("update_page", new { pageId = meeting, revision = current, markdown = "Ongewenst" }, "read-only");
+    await Call("move_page", new { pageId = meeting, revision = current, parentId = shared.Id }, "read-only");
+    Check((await SessionNote.ReadAsync(store.Folder(meeting))) == original && store.PageIds().Count() == 3,
+        "ReadOnlyBlocksWrites");
+    shared = await store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Write);
+    const string diagram = "# Stappen\n\n**Agenda**\n\n```mermaid\nflowchart LR\n  A --> B\n```";
+    var child = await Call("create_page", new { projectId = shared.Id, parentId = meeting, title = "Plan", markdown = diagram });
+    var childId = child.GetProperty("pageId").GetGuid();
+    var stored = await Call("get_page", new { pageId = childId });
+    Check(stored.GetProperty("parentId").GetGuid() == meeting && stored.GetProperty("content").GetString() == diagram &&
+        stored.GetProperty("format").GetString() == "markdown" && (await SessionNote.ReadAsync(store.Folder(childId)))?.Markdown == diagram,
+        "CreateAndReadNestedMarkdown");
+    var search = await Call("search_pages", new { query = "aGENda", projectId = shared.Id });
+    Check(search.GetProperty("pages").GetArrayLength() == 1 && search.GetProperty("pages")[0].GetProperty("pageId").GetGuid() == childId,
+        "SearchByMarkdownBody");
+    var rootPage = await Call("create_page", new { projectId = shared.Id, title = "Projectnotities" });
+    var rootId = rootPage.GetProperty("pageId").GetGuid();
+    Check(rootPage.GetProperty("parentId").GetGuid() == shared.Id, "OmittedParentUsesProjectRoot");
+    await Call("create_page", new { projectId = shared.Id, parentId = privateId, title = "Verborgen" }, "same project");
+    await Call("create_page", new { projectId = shared.Id, title = "  " }, "title");
+    await Call("create_page", new { projectId = shared.Id, title = "Eerste\nTweede" }, "title");
+    await Call("create_page", new { projectId = shared.Id, title = new string('x', 241) }, "title");
+    await Call("create_page", new { projectId = shared.Id, title = "Nul", markdown = "A\0B" }, "null bytes");
+    await Call("search_pages", new { query = " " }, "search term");
+    await Call("search_pages", new { query = "Beknopt", projectId = secret.Id }, "not shared");
+    await Call("list_pages", new { projectId = shared.Id, offset = -1 }, "offset");
+    Check(store.PageIds().Count() == 5, "InvalidInputDoesNotCreatePages");
+
+    var revision = stored.GetProperty("revision").GetString();
+    await Call("move_page", new { pageId = meeting, revision = current, parentId = childId }, "lus");
+    await Call("move_page", new { pageId = childId, revision, parentId = second.Id }, "same project");
+    var moved = await Call("move_page", new { pageId = childId, revision, parentId = rootId });
+    Check(moved.GetProperty("parentId").GetGuid() == rootId && moved.GetProperty("revision").GetString() != revision &&
+        (await store.ReadIndexAsync()).Parent(childId) == rootId, "MoveWithinSharedProject");
+    await Call("update_page", new { pageId = childId, revision, markdown = "Oud" }, "conflict");
+    revision = moved.GetProperty("revision").GetString();
+    var renamed = await Call("update_page", new { pageId = childId, revision, title = "Planning" });
+    Check(renamed.GetProperty("title").GetString() == "Planning" &&
+        (await SessionNote.ReadAsync(store.Folder(childId)))?.Markdown == diagram, "RenamePreservesDiagram");
+    await Call("update_page", new { pageId = childId, revision, markdown = "" }, "conflict");
+    Check((await SessionNote.ReadAsync(store.Folder(childId)))?.Text == diagram, "UpdateRejectsStaleRevision");
+    revision = renamed.GetProperty("revision").GetString();
+    await Call("update_page", new { pageId = childId, revision }, "title or");
+    var emptied = await Call("update_page", new { pageId = childId, revision, markdown = "" });
+    Check((await SessionNote.ReadAsync(store.Folder(childId))) is { Markdown: "", Title: "Planning", Text: "" },
+        "ExplicitEmptyBodyClearsText");
+    var expectedIds = new HashSet<Guid> { meeting, childId, rootId };
+    for (var i = 0; i < 49; i++)
+    {
+        var id = Guid.NewGuid();
+        await store.SaveAsync(id, original, null, true, shared.Id, shared);
+        expectedIds.Add(id);
+    }
+    var first = await Call("list_pages", new { projectId = shared.Id });
+    var last = await Call("list_pages", new { projectId = shared.Id, offset = first.GetProperty("nextOffset").GetInt32() });
+    var ids = first.GetProperty("pages").EnumerateArray().Concat(last.GetProperty("pages").EnumerateArray())
+        .Select(p => p.GetProperty("pageId").GetGuid()).ToHashSet();
+    Check(first.GetProperty("pages").GetArrayLength() == 50 && last.GetProperty("pages").GetArrayLength() == 2 &&
+        first.GetProperty("nextOffset").GetInt32() == 50 && ids.SetEquals(expectedIds) &&
+        (!last.TryGetProperty("nextOffset", out var next) || next.ValueKind == JsonValueKind.Null), "PaginationIsStableAndScoped");
+    var parent = Path.Combine(store.Folder(rootId), SessionNote.FileName);
+    File.Move(parent, parent + ".saved");
+    revision = emptied.GetProperty("revision").GetString();
+    await Call("get_page", new { pageId = childId }, "not shared");
+    await Call("update_page", new { pageId = childId, revision, title = "Verborgen" }, "not shared");
+    await Call("move_page", new { pageId = childId, revision, parentId = shared.Id }, "not shared");
+    await Call("create_page", new { projectId = shared.Id, parentId = childId, title = "Onzichtbare pagina" }, "same project");
+    var withoutParent = await Call("list_pages", new { projectId = shared.Id });
+    Check((await Call("search_pages", new { query = "Planning" })).GetProperty("pages").GetArrayLength() == 0 &&
+        withoutParent.GetProperty("pages").GetArrayLength() == 50 &&
+        withoutParent.GetProperty("pages").EnumerateArray().All(p => p.GetProperty("pageId").GetGuid() != childId) &&
+        (await SessionNote.ReadAsync(store.Folder(childId)))?.Title == "Planning", "MissingParentHidesEntireBranch");
+    File.Move(parent + ".saved", parent);
+    var restored = await Call("get_page", new { pageId = childId });
+    Check(restored.GetProperty("parentId").GetGuid() == rootId && restored.GetProperty("revision").GetString() == revision,
+        "RestoredParentMakesChildReadable");
+
+    // The local user can move the whole branch to another shared project.
+    // The immediate parent and body of this child do not change in that move.
+    await store.MoveAsync(rootId, second.Id, shared.Id, shared, second);
+    var relocated = await Call("get_page", new { pageId = childId });
+    await Call("update_page", new { pageId = childId, revision, markdown = "Voor het vorige project" }, "conflict");
+    Check(relocated.GetProperty("projectId").GetGuid() == second.Id && relocated.GetProperty("parentId").GetGuid() == rootId &&
+        relocated.GetProperty("revision").GetString() != revision && (await SessionNote.ReadAsync(store.Folder(childId)))?.Text == "",
+        "MovedBranchInvalidatesChildRevision");
+    await store.MoveAsync(rootId, shared.Id, second.Id, second, shared);
+    revision = (await Call("get_page", new { pageId = childId })).GetProperty("revision").GetString();
+
+    // Two independent stdio processes edit the same saved revision. Either
+    // may win, but the other must receive a conflict and leave the winner intact.
+    await using (var peer = await McpClient.CreateAsync(Transport(), cancellationToken: timeout.Token))
+    {
+        var baseline = (await Call("get_page", new { pageId = rootId })).GetProperty("revision").GetString();
+        async Task<CallToolResult> Edit(McpClient writer, string body) => await writer.CallToolAsync("update_page",
+            new Dictionary<string, object?> { ["pageId"] = rootId, ["revision"] = baseline, ["markdown"] = body },
+            cancellationToken: timeout.Token);
+        string[] proposals = ["**Eerste versie**", "_Tweede versie_"];
+        var results = await Task.WhenAll(Edit(client, proposals[0]), Edit(peer, proposals[1]));
+        var winner = Array.FindIndex(results, result => result.IsError != true);
+        var storedResult = await Call("get_page", new { pageId = rootId });
+        Check(winner >= 0 && results[1 - winner].IsError == true &&
+            results[1 - winner].Content.OfType<TextContentBlock>().Any(b => b.Text.Contains("conflict", StringComparison.OrdinalIgnoreCase)) &&
+            storedResult.GetProperty("content").GetString() == proposals[winner] &&
+            storedResult.GetProperty("revision").GetString() != baseline &&
+            (await SessionNote.ReadAsync(store.Folder(rootId)))?.Markdown == proposals[winner], "ConcurrentClientsCommitOneRevision");
+    }
+
+    await Call("update_page", new { pageId = childId, revision, title = "Mislukt", markdown = new string('a', 500001) }, "500000");
+    Check((await Call("get_page", new { pageId = childId })).GetProperty("revision").GetString() == revision,
+        "OversizeUpdateIsAtomic");
+    var maxTitle = new string('x', 240);
+    var maxBody = new string('b', 500000);
+    var maximum = await Call("update_page", new { pageId = childId, revision, title = maxTitle, markdown = maxBody });
+    Check(maximum.GetProperty("title").GetString() == maxTitle &&
+        (await Call("get_page", new { pageId = childId })).GetProperty("content").GetString() == maxBody,
+        "MaximumTitleAndContentRoundTrip");
+    var rich = original with { Markdown = "**Beknopt** verslag", Document = """{"type":"doc","content":[]}""" };
+    await store.SaveAsync(meeting, rich, original, false, default, shared);
+    var richPage = await Call("get_page", new { pageId = meeting });
+    Check(richPage.GetProperty("content").GetString() == rich.Markdown && !richPage.TryGetProperty("document", out _) &&
+        richPage.GetProperty("revision").GetString() != current, "RichEditorVersionExportsOnlyMarkdown");
+    await Call("update_page", new { pageId = meeting, revision = current, markdown = "Overschrijven" }, "conflict");
+    var same = await Call("update_page", new { pageId = meeting, revision = richPage.GetProperty("revision"),
+        title = "Jaarplan", markdown = rich.Markdown });
+    Check((await SessionNote.ReadAsync(store.Folder(meeting))) == rich with { Title = "Jaarplan" },
+        "UnchangedMarkdownRetainsEditorDocument");
+    var replaced = await Call("update_page", new { pageId = meeting, revision = same.GetProperty("revision"), markdown = diagram });
+    Check((await SessionNote.ReadAsync(store.Folder(meeting))) == new SessionNote("Jaarplan", diagram, original.CreatedAt, diagram) &&
+        await File.ReadAllTextAsync(Path.Combine(store.Folder(meeting), "transcript.json")) == "nooit delen",
+        "NewMarkdownReplacesOnlyNoteBody");
+    current = replaced.GetProperty("revision").GetString();
+    await store.ChangeAccessAsync(shared, NotebookAccess.Read);
+    await Call("update_page", new { pageId = meeting, revision = current, markdown = "Na beperken" }, "read-only");
+    Check((await Call("get_page", new { pageId = meeting })).GetProperty("content").GetString() == diagram, "DowngradeDuringSession");
+    await store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Private);
+    await Call("get_page", new { pageId = meeting }, "not shared");
+    await Call("update_page", new { pageId = meeting, revision = current, markdown = "Na intrekken" }, "not shared");
+    Check((await Call("list_projects")).GetArrayLength() == 1 &&
+        (await Call("search_pages", new { query = "Jaarplan" })).GetProperty("pages").GetArrayLength() == 0 &&
+        (await SessionNote.ReadAsync(store.Folder(meeting)))?.Markdown == diagram,
+        "RevokeDuringSession");
+    var indexPath = Path.Combine(root, "notitieprojecten.json");
+    await File.WriteAllTextAsync(indexPath, "{");
+    await Call("list_projects", error: "unavailable");
+    await Call("create_page", new { projectId = second.Id, title = "Fout" }, "unavailable");
+    Check(await File.ReadAllTextAsync(indexPath) == "{" && store.PageIds().Count() == 54, "UnreadableIndexFailsClosed");
+}
+finally { Directory.Delete(root, true); }
+Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");
+
+public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
+{
+    public bool HasNotes { get; init; }
+}

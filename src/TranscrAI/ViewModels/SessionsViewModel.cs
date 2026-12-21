@@ -22,21 +22,53 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     public bool HasMessage => Message is not null;
     public bool CanSearch => _sessions.Length > 0 || !string.IsNullOrEmpty(Search);
     public bool HasResults => VisibleSessions.Count > 0;
-    public string EmptyText => HasMessage ? "" : _sessions.Length == 0
-        ? "Nog geen opnames"
-        : "Geen resultaten";
+#if WINDOWS
+    public string EmptyText => HasMessage || Searching ? "" : _sessions.Length == 0
+        ? "Nog geen opgeslagen sessies" : "Geen resultaten";
+#else
+    public string EmptyText => HasMessage ? "" : _sessions.Length == 0 ? "Nog geen opnames" : "Geen resultaten";
+#endif
 
+#if WINDOWS
+    private int _noteRevision;
+    private int _reload;
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+#else
     [RelayCommand]
+#endif
     private async Task ReloadAsync(string? activeFolder)
     {
+#if WINDOWS
+        var request = ++_reload;
+#endif
         Message = null;
         try
         {
-            _sessions = (await recordings.ListAsync(activeFolder)).Select(recording => new SavedSessionRow(recording)).ToArray();
+#if WINDOWS
+            // A background Teams stop can refresh the list while another note
+            // is being created. Never apply a stale scan over the newer row.
+            LocalRecording[] loaded;
+            int revision;
+            do
+            {
+                revision = _noteRevision;
+                loaded = await recordings.ListAsync(activeFolder);
+                if (request != _reload)
+                    return;
+            } while (revision != _noteRevision);
+#else
+            var loaded = await recordings.ListAsync(activeFolder);
+#endif
+            _sessions = loaded.Select(recording => new SavedSessionRow(recording)).ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Message = "De lokale opnames konden niet worden gelezen.";
+#if WINDOWS
+            if (request != _reload)
+                return;
+#endif
+            Message = "De lokale sessies konden niet worden gelezen.";
             _sessions = [];
         }
 
@@ -49,7 +81,7 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
         if (row is not null)
             Message = await recordings.OpenFolderAsync(row.Recording.Folder)
                 ? null
-                : "De opnamemap kon niet worden geopend.";
+                : "De sessiemap kon niet worden geopend.";
     }
 
     partial void OnSearchChanged(string? value) => Filter();
@@ -57,19 +89,24 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     private void Filter()
     {
         var term = Search?.Trim();
+#if WINDOWS
+        SearchContents(term);
+#endif
+        ShowRows(_sessions.Where(row => string.IsNullOrEmpty(term) || row.Matches(term)));
+    }
+
+    private void ShowRows(IEnumerable<SavedSessionRow> rows)
+    {
         VisibleSessions.Clear();
-        foreach (var row in _sessions)
-        {
-            if (string.IsNullOrEmpty(term) || row.Matches(term))
-                VisibleSessions.Add(row);
-        }
+        foreach (var row in rows)
+            VisibleSessions.Add(row);
         OnPropertyChanged(nameof(CanSearch));
         OnPropertyChanged(nameof(HasResults));
         OnPropertyChanged(nameof(EmptyText));
     }
 }
 
-public sealed class SavedSessionRow(LocalRecording recording)
+public sealed partial class SavedSessionRow(LocalRecording recording) : ObservableObject
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
@@ -77,7 +114,10 @@ public sealed class SavedSessionRow(LocalRecording recording)
     public string Title => Recording.Title;
     public string Date { get; } = recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
     public string Duration => Recording.Duration == TimeSpan.Zero ? "—" : Recording.Duration.ToString(@"hh\:mm\:ss");
-    public string Status => Recording.Status;
+    public string Status => Recording.HasNotes && !Recording.IsNote ? $"{Recording.Status} · notities" : Recording.Status;
+    public bool IsNote => Recording.IsNote;
+    public string Icon => IsNote ? "\uE70F" : "\uE720";
+    public string ShortSummary => $"{Recording.CreatedAt.ToLocalTime().ToString("d MMM", Dutch)} · {Status}";
     public string Summary
     {
         get
@@ -89,6 +129,9 @@ public sealed class SavedSessionRow(LocalRecording recording)
         }
     }
     public bool HasTranscript => Recording.Status is "Transcript" or "Concept";
+
+    [ObservableProperty]
+    public partial bool IsCurrent { get; internal set; }
 
     internal bool Matches(string term) =>
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||

@@ -9,7 +9,11 @@ public sealed record RecordingManifest(
     string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals,
     bool KeepAudio = true, string? SpeechModelId = null);
 
-public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder);
+public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
+{
+    public bool HasNotes { get; init; }
+    public bool IsNote => Status == "Notitie";
+}
 
 public sealed class LocalRecordings
 {
@@ -108,14 +112,37 @@ public sealed class LocalRecordings
     }
 #endif
 
-    private static async Task<LocalRecording?> ReadAsync(DirectoryInfo folder)
+    internal static async Task<LocalRecording?> ReadAsync(DirectoryInfo folder)
     {
         try
         {
             var transcriptPath = Path.Combine(folder.FullName, "transcript.json");
             var hasTranscript = File.Exists(transcriptPath);
+            var hasNotes = false;
+#if WINDOWS
+            hasNotes = File.Exists(Path.Combine(folder.FullName, SessionNote.FileName));
+#endif
             if (!hasTranscript && !folder.EnumerateFiles("*.wav").Any(file => file.Length > 0))
+            {
+#if WINDOWS
+                if (hasNotes)
+                {
+                    // This also keeps meeting notes reachable after a failed transcription
+                    // when the user explicitly removes the last recovery fragment.
+                    try
+                    {
+                        if (await SessionNote.ReadAsync(folder.FullName) is { } note)
+                            return note.AsRecording(folder.FullName);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+                    {
+                        return new LocalRecording("Onleesbare notitie", new DateTimeOffset(folder.CreationTimeUtc),
+                            TimeSpan.Zero, "Notitie", folder.FullName) { HasNotes = true };
+                    }
+                }
+#endif
                 return null;
+            }
 
             var path = Path.Combine(folder.FullName, "opname.json");
             try
@@ -134,7 +161,7 @@ public sealed class LocalRecordings
                     var hasDraft = hasTranscript && Directory.Exists(Path.Combine(folder.FullName, "Documenten"));
                     return new LocalRecording(manifest.Title, manifest.CreatedAt, duration,
                         hasDraft ? "Concept" : hasTranscript ? "Transcript" : incomplete ? "Audio controleren" : "Audio bewaard",
-                        folder.FullName);
+                        folder.FullName) { HasNotes = hasNotes };
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -152,7 +179,7 @@ public sealed class LocalRecordings
                 }
             }
             return new LocalRecording(title, new DateTimeOffset(folder.CreationTimeUtc),
-                TimeSpan.Zero, hasTranscript ? "Transcript" : "Audio controleren", folder.FullName);
+                TimeSpan.Zero, hasTranscript ? "Transcript" : "Audio controleren", folder.FullName) { HasNotes = hasNotes };
         }
         catch (DirectoryNotFoundException)
         {

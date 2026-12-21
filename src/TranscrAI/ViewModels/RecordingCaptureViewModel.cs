@@ -105,7 +105,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
 
     [ObservableProperty]
 #if WINDOWS
-    [NotifyPropertyChangedFor(nameof(Setup), nameof(ShowsManualSources))]
+    [NotifyPropertyChangedFor(nameof(Setup), nameof(ShowsManualSources), nameof(CanDictate))]
 #endif
     [NotifyPropertyChangedFor(nameof(ShowsSetup), nameof(ShowsLive), nameof(IsTeamsRecording), nameof(Status), nameof(TransportLabel),
         nameof(ShowsResume), nameof(HasOpenRecording), nameof(ShowsNewRecording), nameof(IsPreparingNew),
@@ -142,6 +142,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public partial TimeSpan Duration { get; private set; }
 
     [ObservableProperty]
+#if WINDOWS
+    [NotifyPropertyChangedFor(nameof(CanDictate))]
+#endif
     [NotifyPropertyChangedFor(nameof(CanEditSetup), nameof(RecordingLabel), nameof(IsRecordingOrFinishing))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(TogglePauseCommand), nameof(StopCommand),
         nameof(ChangeSourcesCommand), nameof(NewRecordingCommand))]
@@ -162,7 +165,11 @@ public partial class RecordingCaptureViewModel : ObservableObject
     public bool IsTeamsRecording => _startedByTeams && HasOpenRecording;
     public bool HasOpenRecording => Phase is RecordingPhase.Capturing or RecordingPhase.Paused or RecordingPhase.SelectingSources;
     // Keep the shortcut available while the user can still skip optional processing.
-    public bool IsRecordingOrFinishing => HasOpenRecording || (Busy && Phase == RecordingPhase.Finished);
+    public bool IsRecordingOrFinishing => HasOpenRecording || (Busy && Phase == RecordingPhase.Finished
+#if WINDOWS
+        && !Dictating
+#endif
+    );
     public string DurationText => Duration.ToString(@"hh\:mm\:ss");
     public string TransportLabel => Phase == RecordingPhase.Capturing ? "Pauzeren" : "Hervatten";
     public string StartLabel => IsSelectingSources ? "Met deze bronnen hervatten" : "Opname starten";
@@ -183,6 +190,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
         {
             if (!ShowsSetup)
                 return null;
+#if WINDOWS
+            if (Busy && Dictating)
+                return "Microfoon in gebruik voor dictatie.";
+#endif
             if (Busy)
                 return "Opname voorbereiden…";
 #if ANDROID
@@ -258,15 +269,23 @@ public partial class RecordingCaptureViewModel : ObservableObject
         }
     }
 
-    internal Task StartTeamsAsync(RecordingSource[] sources)
+    internal async Task StartTeamsAsync(RecordingSource[] sources)
     {
         if (Busy || HasOpenRecording || !Model.IsReady || sources.Length == 0)
-            return Task.CompletedTask;
+            return;
 
+        // A final WebView edit can precede its change notification.
+        if (Notes is { } notes && !await notes.FlushAsync())
+        {
+            Message = "Vorige notities niet opgeslagen. Probeer opnieuw bij Mijn notities.";
+            return;
+        }
+        if (Busy || HasOpenRecording || !Model.IsReady)
+            return;
         if (Phase == RecordingPhase.Finished)
             NewRecording();
         CallSetup.SetCallSources(sources);
-        return StartRecordingAsync(sources, $"Teams-gesprek {DateTime.Now:dd-MM-yyyy HH.mm}");
+        await StartRecordingAsync(sources, $"Teams-gesprek {DateTime.Now:dd-MM-yyyy HH.mm}");
     }
 #endif
 
@@ -341,6 +360,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
         Setup.ShowsRecordingDetails = true;
         Message = null;
         Phase = RecordingPhase.Ready;
+#if WINDOWS
+        Notes = null;
+#endif
     }
 
     private bool CanOpenFolder() => _canOpenFolder;
@@ -395,6 +417,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
 
             MicrophoneName = _sources.FirstOrDefault(source => !source.IsSystemAudio)?.Device.Name;
             OutputName = _sources.FirstOrDefault(source => source.IsSystemAudio)?.Device.Name;
+#if WINDOWS
+            if (Phase == RecordingPhase.Ready)
+                Notes = new SessionNotesViewModel(Folder!, _createdAt, title: SessionTitle!);
+#endif
             Phase = RecordingPhase.Capturing;
             await SaveSessionAsync();
             _timer ??= CreateTimer();
@@ -476,6 +502,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
             Phase = next;
             if (next == RecordingPhase.Finished)
                 _capture.EndSession();
+#if WINDOWS
+            if (Notes is { } notes)
+                await notes.FlushAsync();
+#endif
             var manifestSaved = await SaveSessionAsync();
             if (next == RecordingPhase.Finished && Folder is not null)
             {

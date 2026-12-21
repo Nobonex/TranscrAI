@@ -1,0 +1,150 @@
+<UserControl
+    x:Class="TranscrAI.WinUI.FloatingMenu"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontFamily="ms-appx:///OpenSans-Regular.ttf#Open Sans"
+    PreviewKeyDown="OnKey">
+    <UserControl.Resources>
+        <!-- Filled from the same MAUI palette as the workspace. -->
+        <SolidColorBrush x:Key="Surface" />
+        <SolidColorBrush x:Key="Ink" />
+        <SolidColorBrush x:Key="Muted" />
+        <SolidColorBrush x:Key="Accent" />
+        <SolidColorBrush x:Key="OnAccent" />
+        <SolidColorBrush x:Key="Divider" />
+        <SolidColorBrush x:Key="Tint" />
+        <Style x:Key="Action" TargetType="Button">
+            <Setter Property="AllowFocusOnInteraction" Value="False" />
+            <Setter Property="FontFamily" Value="ms-appx:///OpenSans-Semibold.ttf#Open Sans" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="36" />
+        </Style>
+        <Style x:Key="Row" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style x:Key="Round" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="TabIndex" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="CornerRadius" Value="18" />
+        </Style>
+        <Style TargetType="FontIcon">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <DataTemplate x:Key="Launcher">
+            <Button Background="{StaticResource Surface}" BorderBrush="{StaticResource Divider}" BorderThickness="1"
+                    CornerRadius="20" Padding="0" MinWidth="0" MinHeight="0" HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch" AllowFocusOnInteraction="False" AutomationProperties.Name="Zwevend menu van TranscrAI">
+                <Path Data="M 1,10 L 1,10.5 M 5,6 L 5,14 M 9,3 L 9,17 M 13,0 L 13,20 M 17,6 L 17,14 M 21,8 L 21,12"
+                      Stroke="{StaticResource Accent}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border x:Name="Sheet" BorderThickness="1" BorderBrush="{StaticResource Divider}" Background="{StaticResource Surface}">
+        <Grid>
+            <StackPanel x:Name="Actions" MinWidth="210" Padding="5" TabFocusNavigation="Cycle">
+                <Button x:Name="Listen" Style="{StaticResource Row}" Click="StartListening" Foreground="{StaticResource Accent}"
+                        AutomationProperties.Name="Luisteren">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE720;" />
+                        <TextBlock x:Name="ListenLabel" Text="Luisteren" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Review" Style="{StaticResource Row}" Click="OpenResult" AutomationProperties.Name="Laatste dictaat">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE8A5;" />
+                        <TextBlock Text="Laatste dictaat" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="NewNote" Style="{StaticResource Row}" Click="OpenNote" AutomationProperties.Name="Nieuwe notitie">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE70F;" />
+                        <TextBlock Text="Nieuwe notitie" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Recording" Style="{StaticResource Row}" Click="OpenRecording">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xE7C8;" />
+                        <TextBlock x:Name="RecordingLabel" />
+                    </StackPanel>
+                </Button>
+                <Border Background="{StaticResource Divider}" Height="1" Margin="8,4" />
+                <Button Style="{StaticResource Row}" Foreground="{StaticResource Muted}" Click="HideMenu"
+                        AutomationProperties.Name="Menu verbergen">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <FontIcon Glyph="&#xED1A;" />
+                        <TextBlock Text="Menu verbergen" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <StackPanel x:Name="Panel" Visibility="Collapsed" Padding="15,14" Spacing="10" TabFocusNavigation="Cycle">
+                <StackPanel x:Name="Preview" Spacing="6" Margin="4,0">
+                    <ScrollViewer x:Name="Scroll" MinHeight="58" MaxHeight="180" HorizontalScrollMode="Disabled"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False"
+                                  IsVerticalRailEnabled="True" ZoomMode="Disabled">
+                        <TextBlock x:Name="Transcript" TextWrapping="Wrap" Foreground="{StaticResource Ink}" Margin="0,0,10,0"
+                                   FontFamily="ms-appx:///Caladea-Regular.ttf#Caladea" FontSize="20"
+                                   VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    </ScrollViewer>
+                    <TextBlock x:Name="Problem" TextWrapping="Wrap" Foreground="{StaticResource Accent}"
+                               AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+                <Grid x:Name="Controls" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <StackPanel x:Name="Signal" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="4,0,0,0">
+                        <FontIcon Glyph="&#xE720;" Foreground="{StaticResource Accent}" />
+                        <StackPanel x:Name="Levels" Orientation="Horizontal" Spacing="2" Height="22" />
+                        <TextBlock x:Name="Clock" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="Progress" Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="4,0,0,0"
+                               Foreground="{StaticResource Muted}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="Discard" Style="{StaticResource Round}" Click="DiscardDictation" TabIndex="3">
+                            <FontIcon x:Name="DiscardIcon" Glyph="&#xE711;" FontSize="14" />
+                        </Button>
+                        <Button x:Name="Stop" Style="{StaticResource Primary}" Click="StopListening" AutomationProperties.Name="Stoppen">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE71A;" FontSize="13" />
+                                <TextBlock Text="Stoppen" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="CopyNow" Style="{StaticResource Round}" Click="CopyDictation" TabIndex="1"
+                                ToolTipService.ToolTip="Stoppen en kopiëren" AutomationProperties.Name="Stoppen en kopiëren">
+                            <FontIcon Glyph="&#xE8C8;" />
+                        </Button>
+                        <Button x:Name="Retry" Style="{StaticResource Primary}" Click="RetryListening" />
+                        <Button x:Name="Copy" Style="{StaticResource Primary}" Click="CopyDictation" AutomationProperties.Name="Kopiëren">
+                            <Button.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="C" Modifiers="Control" />
+                            </Button.KeyboardAccelerators>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="CopyIcon" Glyph="&#xE8C8;" />
+                                <TextBlock x:Name="CopyLabel" Text="Kopiëren" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="Fold" Style="{StaticResource Round}" Click="TogglePanel" TabIndex="2" Background="{StaticResource Tint}">
+                            <FontIcon x:Name="FoldIcon" Glyph="&#xE70D;" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

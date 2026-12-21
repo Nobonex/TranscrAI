@@ -1,0 +1,125 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.Views.WindowsNotebookView" x:DataType="vm:SessionNotesViewModel">
+    <ContentView.Resources>
+        <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="BorderColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Button" Binding="{Binding Dictating}" Value="True">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Underline" TargetType="BoxView">
+            <Setter Property="VerticalOptions" Value="End" />
+            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="HeightRequest" Value="2" />
+            <Setter Property="InputTransparent" Value="True" />
+        </Style>
+    </ContentView.Resources>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid x:Name="Toolbar" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,16" MinimumHeightRequest="44">
+            <BoxView Grid.ColumnSpan="4" Style="{StaticResource Divider}" VerticalOptions="End" />
+            <HorizontalStackLayout IsVisible="{Binding HasTranscriptPage}" Spacing="12">
+                <Grid>
+                    <Button Text="Transcript" Style="{StaticResource Tab}" Command="{Binding SelectPageCommand}"
+                            CommandParameter="{x:Static vm:NotebookPage.Transcript}">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding TranscriptSelected}" Value="True">
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <BoxView Style="{StaticResource Underline}" IsVisible="{Binding TranscriptSelected}" />
+                </Grid>
+                <Grid>
+                    <Button Text="Mijn notities" Style="{StaticResource Tab}" Command="{Binding SelectPageCommand}"
+                            CommandParameter="{x:Static vm:NotebookPage.Notes}">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding NotesSelected}" Value="True">
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <BoxView Style="{StaticResource Underline}" IsVisible="{Binding NotesSelected}" />
+                </Grid>
+                <Grid IsVisible="{Binding CanSplit}">
+                    <Button Text="Naast elkaar" Style="{StaticResource Tab}"
+                            Command="{Binding SelectPageCommand}" CommandParameter="{x:Static vm:NotebookPage.Both}"
+                            ToolTipProperties.Text="Transcript en notities naast elkaar">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsSplit}" Value="True">
+                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <BoxView Style="{StaticResource Underline}" IsVisible="{Binding IsSplit}" />
+                </Grid>
+            </HorizontalStackLayout>
+            <Label Text="{Binding Date}" IsVisible="{Binding IsStandalone}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+            <Label Grid.Column="1" Text="{Binding SaveStatus}" IsVisible="{Binding ShowsNotes}" Style="{StaticResource MutedLabel}"
+                   VerticalOptions="Center" HorizontalOptions="End" FontSize="13" LineBreakMode="TailTruncation"
+                   ToolTipProperties.Text="{Binding SaveStatus}" />
+            <Label Grid.Column="2" Text="MCP" Style="{StaticResource MutedLabel}" FontSize="13" VerticalOptions="Center"
+                   IsVisible="{Binding IsShared}" ToolTipProperties.Text="{Binding SharingDescription}" SemanticProperties.Description="{Binding SharingDescription}">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding ShowsNotes}" Value="False">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <Grid Grid.Column="3" IsVisible="{Binding ShowsNotes}" Padding="0,0,0,6">
+                <Grid.Triggers>
+                    <DataTrigger TargetType="Grid" Binding="{Binding Unreadable}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Grid.Triggers>
+                <Button x:Name="Timestamp" Text="Tijd invoegen" IsVisible="False" Clicked="InsertTime"
+                        ToolTipProperties.Text="Tijdmarkering van de opname invoegen" Style="{StaticResource SecondaryButton}" />
+                <Button Text="{Binding DictationLabel}" Style="{StaticResource SecondaryButton}" Clicked="ToggleDictation"
+                        ToolTipProperties.Text="Dicteren via de microfoon"
+                        IsVisible="{Binding Capture.CanDictate, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Value="True"
+                                     Binding="{Binding Detail.Busy, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}">
+                            <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Button" Binding="{Binding Dictating}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
+                            <Setter Property="ToolTipProperties.Text" Value="Dictaat afronden" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+            </Grid>
+        </Grid>
+        <Grid Grid.Row="1" x:Name="Sheet" ColumnDefinitions="*,*">
+            <ContentView x:Name="TranscriptHost" Grid.ColumnSpan="2" IsVisible="{Binding ShowsTranscript}" />
+            <BoxView IsVisible="{Binding IsSplit}" Grid.ColumnSpan="2" HorizontalOptions="Center" WidthRequest="1"
+                     Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
+            <views:WindowsNoteEditor x:Name="WritingArea" Grid.ColumnSpan="2" IsVisible="{Binding ShowsNotes}">
+                <views:WindowsNoteEditor.Triggers>
+                    <DataTrigger TargetType="views:WindowsNoteEditor" Value="True"
+                                 Binding="{Binding Switching, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}">
+                        <Setter Property="IsEnabled" Value="False" />
+                    </DataTrigger>
+                </views:WindowsNoteEditor.Triggers>
+            </views:WindowsNoteEditor>
+        </Grid>
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
+            <Label Text="{Binding DictationStatus}" IsVisible="{Binding HasDictationStatus}" Style="{StaticResource MutedLabel}"
+                   ToolTipProperties.Text="{Binding DictationStatus}" Margin="0,8,0,0" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasError}" Margin="0,8,0,0">
+                <Label Text="{Binding Error}" VerticalOptions="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                <Button Grid.Column="1" Text="Opnieuw proberen" IsVisible="{Binding CanRetry}" Style="{StaticResource SecondaryButton}" Command="{Binding RetryCommand}" />
+                <Button Grid.Column="1" Text="{Binding CopyLabel}" IsVisible="{Binding Conflict}" Style="{StaticResource SecondaryButton}" Command="{Binding SaveCopyCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>
