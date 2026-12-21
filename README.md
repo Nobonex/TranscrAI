@@ -124,6 +124,20 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 - **Sessies:** zoek op titel, datum of status. Zoek binnen een transcript op tekst, tijdstip of spreker. Bij het verlaten van het transcript slaat de app correcties op. Met bewaarde audio kun je de taal en het model opnieuw kiezen en **Opnieuw transcriberen** gebruiken. Bij bevestiging vervangt het nieuwe transcript ook handmatige correcties. Eerdere documenten blijven beschikbaar.
 - **Document maken:** kies een workflow en een betaalroute: ChatGPT-abonnement of eigen OpenAI API-sleutel. Als het gekozen model en de route het ondersteunen, kun je ook het reasoningniveau instellen. Met de standaardkeuze bepaalt OpenAI het niveau. Pas bij **Concept genereren** wordt de getoonde transcripttekst naar OpenAI verstuurd. Controleer het concept en exporteer het als Word, PDF of beide.
 
+### Dicteren vanuit het zwevende menu (Windows)
+
+Na de installatiewizard verschijnt een ronde knop boven andere vensters, ook als je TranscrAI minimaliseert. Sleep de knop naar een handige plek. TranscrAI onthoudt die positie. Via **Instellingen → Zwevend menu** zet je de knop uit of weer aan.
+
+1. Zet de cursor in een tekstveld, bijvoorbeeld bij je AI-agent. Beweeg de muis over de knop of klik erop. Binnen TranscrAI kun je ook `Ctrl+Shift+D` gebruiken.
+2. Kies **Luisteren** en spreek je tekst in. Pas dan gaat de microfoon aan. TranscrAI gebruikt de microfoon van **Nieuwe opname** en de taal en het lokale model uit **Modellen**. Systeemgeluid blijft buiten het dictaat.
+3. Kies **Stoppen** om de laatste woorden te laten verwerken en de tekst te controleren. Kies daarna **Kopiëren**, of gebruik tijdens het luisteren meteen **Stoppen en kopiëren**. Plak de tekst met `Ctrl+V`.
+
+Inklappen laat het luisteren doorgaan. **Dictaat annuleren** verwerpt de tekst. Na het stoppen kun je de tekst terugvinden via **Laatste dictaat**. Kopieer of wis de tekst voordat je opnieuw begint. Mislukt het kopiëren, dan blijft de tekst beschikbaar om het nogmaals te proberen.
+
+Met het toetsenbord: open het menu binnen TranscrAI met `Ctrl+Shift+D`, kies met de pijltjestoetsen en bevestig met `Enter`. Na het stoppen kopieer je het dictaat met `Ctrl+C` als het dictaatvenster de focus heeft. `Esc` klapt het venster in. Met `Home`, `End`, `Page Up` en `Page Down` lees je een langer dictaat terug.
+
+Een los dictaat maakt geen sessie of notitie aan. De app verwijdert de tijdelijke audio na afloop en houdt de tekst in het geheugen tot je het dictaat wist, opnieuw begint of de app sluit. Wissen in TranscrAI laat het Windows-klembord ongemoeid. Tijdens een lopende of gepauzeerde opname en tijdens dicteren in een notitie is **Luisteren** niet beschikbaar.
+
 ### Notities, projecten en dictatie (Windows)
 
 - **Ordenen.** Open **Notities** en kies **Nieuw project**. Met de plus naast een project maak je een pagina; met de plus naast een pagina maak je een subpagina. De zoekbalk doorzoekt projecten, titels en notitietekst. Je kunt takken inklappen en de projectkolom verbergen via de titelbalk.
@@ -137,7 +151,7 @@ Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** 
 
 De pagina-inhoud staat in `notities.json` in de sessiemap; `notitieprojecten.json` in de appgegevens bevat de hiërarchie en MCP-rechten. Bestaande platte notities blijven leesbaar. Bewerkte pagina’s bewaren ook Markdown en de precieze opmaak. Opnieuw transcriberen en audio verwijderen laten notities intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities.
 
-Test met `dotnet run --file scripts/test-notes.cs`, `dotnet run --file scripts/test-notebooks.cs` en `dotnet run --file scripts/test-notebook-mcp.cs`. Voer na de Windows-build `npm test --prefix src/NoteEditor` uit voor de browsercontroles. Die gebruiken Chrome of Edge; met `CHROME_PATH` wijs je zelf een Chromium-browser aan.
+Test met `dotnet run --file scripts/test-quick-dictation.cs`, `dotnet run --file scripts/test-notes.cs`, `dotnet run --file scripts/test-notebooks.cs` en `dotnet run --file scripts/test-notebook-mcp.cs`. Voer na de Windows-build `npm test --prefix src/NoteEditor` uit voor de browsercontroles. Die gebruiken Chrome of Edge; met `CHROME_PATH` wijs je zelf een Chromium-browser aan.
 
 ### Opnemen en teruglezen (Windows)
 

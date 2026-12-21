@@ -356,6 +356,15 @@
                                 SemanticProperties.Description="Thema" />
                     </VerticalStackLayout>
                     <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+                        <Label Text="Zwevend menu" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="Menu openen" Style="{StaticResource SecondaryButton}"
+                                Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
+                                ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
+                        <Switch Grid.Column="2" IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
+                                IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                             <Label Text="Teams-gesprekken automatisch opnemen" FontFamily="OpenSansSemibold"

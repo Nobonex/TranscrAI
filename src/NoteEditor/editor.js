@@ -287,7 +287,14 @@ document.addEventListener('keydown', event => {
         menu(false);
         byId('cancel').click();
     }
-    if (!event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!event.ctrlKey || event.altKey) return;
+    if (event.shiftKey) {
+        if (event.key.toLowerCase() === 'd') {
+            event.preventDefault();
+            if (!event.repeat) post('floatingMenu');
+        }
+        return;
+    }
     switch (event.key.toLowerCase()) {
         case 's': event.preventDefault(); post('save'); break;
         case 'n': event.preventDefault(); post('new'); break;

@@ -178,6 +178,8 @@ public sealed class WindowsNoteEditor : ContentView
             await page.SaveCurrentAsync();
         if (kind == "new" && page.ViewModel.NewNoteCommand.CanExecute(null))
             await page.ViewModel.NewNoteCommand.ExecuteAsync(null);
+        if (kind == "floatingMenu")
+            page.FloatingMenu?.OpenWithKeyboard();
         if (kind == "link" && Uri.TryCreate(data.GetProperty("href").GetString(), UriKind.Absolute, out var uri)
             && uri.Scheme is "http" or "https")
         {

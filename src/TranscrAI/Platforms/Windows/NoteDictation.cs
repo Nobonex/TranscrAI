@@ -2,13 +2,17 @@ using System.Diagnostics;
 
 namespace TranscrAI.Services;
 
-// Use the same WAV writer and incremental recognizer as a meeting. A dictation
-// has just one microphone and no recording manifest or saved transcript.
+// Both the floating menu and the note editor use a single microphone, without
+// a recording manifest or a saved transcript.
 internal sealed class NoteDictation(IAudioCapture audio, string cacheDirectory)
 {
     private const string Prefix = "dictaat-";
     private const string LockFile = "dictaat.lock";
     private readonly TaskCompletionSource _stop = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private ICaptureInterval? _current;
+
+    internal double Level => _current?.GetLevel(0) ?? 0;
+    internal TimeSpan Elapsed => _current?.Elapsed ?? TimeSpan.Zero;
 
     internal sealed class CleanupException(Exception cause) : IOException(
         "Tijdelijke dictaatopname niet verwijderd. Start TranscrAI opnieuw om het nogmaals te proberen.", cause);
@@ -65,6 +69,7 @@ internal sealed class NoteDictation(IAudioCapture audio, string cacheDirectory)
                     return (await finish).Error ?? (_stop.Task.IsCompleted ? null :
                         "De microfoon kon niet starten. Controleer de audiobron.");
                 track = new TranscriptTrack(file, source.Label, interval.Offset, false);
+                _current = interval;
                 if (!_stop.Task.IsCompleted && !finish.IsCompleted)
                     listening();
                 while (!finish.IsCompleted && await Task.WhenAny(finish, Task.Delay(1000)) != finish)
@@ -72,6 +77,7 @@ internal sealed class NoteDictation(IAudioCapture audio, string cacheDirectory)
             }
             finally
             {
+                _current = null;
                 Stop();
                 result = await finish;
             }

@@ -7,6 +7,7 @@ public partial class MainPage : ContentPage
 {
     internal WorkspaceViewModel ViewModel { get; }
     internal Views.WindowsTitleBar WorkspaceTitleBar { get; }
+    internal WinUI.FloatingMenu? FloatingMenu { get; set; }
 
     public MainPage(WorkspaceViewModel viewModel)
     {
@@ -132,7 +133,21 @@ public partial class MainPage : ContentPage
             await SaveCurrentAsync();
         };
         root.KeyboardAccelerators.Add(save);
+        var menu = new Microsoft.UI.Xaml.Input.KeyboardAccelerator
+        {
+            Key = VirtualKey.D, Modifiers = VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift
+        };
+        menu.Invoked += (_, args) =>
+        {
+            if (ViewModel.ShowsWizard || !ViewModel.FloatingMenuEnabled)
+                return;
+            args.Handled = true;
+            FloatingMenu?.OpenWithKeyboard();
+        };
+        root.KeyboardAccelerators.Add(menu);
     }
+
+    private void OpenFloatingMenu(object? sender, EventArgs e) => FloatingMenu?.OpenWithKeyboard();
 
     internal async Task SaveCurrentAsync()
     {

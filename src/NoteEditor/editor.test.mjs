@@ -122,6 +122,27 @@ test('KeyboardAndHistory', async () => {
     assert.equal((await snapshot()).text, 'Andere pagina');
 });
 
+test('FloatingMenuShortcutPreservesNote', async () => {
+    const key = await open({ text: 'Plaats de cursor hier.' });
+    await sheet.click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+Control+ArrowRight');
+    const selection = () => page.evaluate(() => getSelection().toString());
+    const selected = await selection();
+    assert.equal(selected.trim(), 'Plaats');
+    const before = await snapshot();
+    await page.keyboard.down('Control');
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('d');
+    await page.keyboard.down('d');
+    await page.keyboard.up('d');
+    await page.keyboard.up('Shift');
+    await page.keyboard.up('Control');
+    assert.deepEqual(await page.evaluate(() => messages), [{ kind: 'floatingMenu', key }]);
+    assert.equal(await selection(), selected);
+    assert.deepEqual(await snapshot(), before);
+});
+
 test('EmptyMarkdownAndPageSwitch', async () => {
     const key = await open({ markdown: '' });
     await sheet.click();

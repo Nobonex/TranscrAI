@@ -190,6 +190,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
         {
             if (!ShowsSetup)
                 return null;
+#if WINDOWS
+            if (Busy && Dictating)
+                return "Microfoon in gebruik voor dictatie.";
+#endif
             if (Busy)
                 return "Opname voorbereiden…";
 #if ANDROID

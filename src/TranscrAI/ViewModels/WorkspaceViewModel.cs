@@ -26,6 +26,22 @@ public partial class WorkspaceViewModel(
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
     public bool ShowsWizard => Section == WorkspaceSection.Setup;
     public bool ShowsNavigation => !ShowsWizard;
+
+    private const string FloatingMenuKey = "windows.floating-menu.enabled";
+
+    public bool FloatingMenuEnabled
+    {
+        get;
+        set
+        {
+            // Keep the stop control reachable even if a toggle arrives late.
+            if (!value && !Capture.Quick.CanHide)
+                return;
+            if (SetProperty(ref field, value))
+                preferences.Set(FloatingMenuKey, value);
+        }
+    } = preferences.Get(FloatingMenuKey, true);
+
     public SetupWizardViewModel Wizard => field ??= new(Models, Teams, Capture.ManualSetup, setupDraft, files, FinishWizardAsync);
 
     internal void InitializeWizard()
@@ -205,6 +221,10 @@ public partial class WorkspaceViewModel(
         if (Capture.NewRecordingCommand.CanExecute(null))
             Capture.NewRecordingCommand.Execute(null);
 
+#if WINDOWS
+        if (Capture.Dictating)
+            return;
+#endif
         if (Capture.ShowsSetup && Capture.Setup.RefreshDevicesCommand.CanExecute(null))
             await Capture.Setup.RefreshDevicesCommand.ExecuteAsync(null);
 #if ANDROID

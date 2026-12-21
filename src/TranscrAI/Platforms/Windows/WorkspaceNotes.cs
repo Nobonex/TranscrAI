@@ -34,7 +34,7 @@ public partial class WorkspaceViewModel
         Switching = true;
         try
         {
-            if (Capture.Dictating)
+            if (Capture.DictatingNote)
                 await Capture.StopDictationAsync();
             if (ShowsNotebook && Book.Current is { } current && !await current.FlushAsync())
                 return;
