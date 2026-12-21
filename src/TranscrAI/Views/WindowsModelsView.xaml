@@ -78,6 +78,8 @@
                     </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <views:SpeakerSettingsView BindingContext="{Binding Speech.Speakers}" />
+                    <views:InstalledModelsView BindingContext="{Binding InstalledModels}"
+                                               IsVisible="{Binding HasItems, x:DataType=vm:InstalledModelsViewModel}" />
                 </VerticalStackLayout>
             </Border>
         </VerticalStackLayout>

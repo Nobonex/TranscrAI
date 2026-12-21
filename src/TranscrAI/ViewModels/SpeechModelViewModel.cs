@@ -14,6 +14,9 @@ public partial class SpeechModelViewModel : ObservableObject
     private int _whisperLanguage;
     private int _whisperModel;
     public SpeakerSettingsViewModel Speakers { get; }
+#if ANDROID
+    public InstalledModelsViewModel InstalledModels { get; }
+#endif
     public string[] Languages { get; } = ["Nederlands", "Engels", OperatingSystem.IsAndroid() ? "Automatisch (Parakeet)" : "Automatisch"];
     public string Language => LanguageIndex switch { 1 => "en", 2 => "auto", _ => "nl" };
     public int LanguageIndex
@@ -50,6 +53,9 @@ public partial class SpeechModelViewModel : ObservableObject
         var previous = SpeechModelCatalog.Find(preferences.Get("whisper-model", ""));
         _whisperModel = SelectedModel != SpeechModelCatalog.Parakeet ? SelectedIndex :
             SpeechModelCatalog.IndexOf(previous is null || previous == SpeechModelCatalog.Parakeet ? SpeechModelCatalog.Small : previous);
+#if ANDROID
+        InstalledModels = new(this, model);
+#endif
     }
 
     public string Folder => _model.Folder;
@@ -133,6 +139,33 @@ public partial class SpeechModelViewModel : ObservableObject
 
     public bool CanSelectModel => !IsBusy && !SelectionLocked;
     private bool CanDownload() => NeedsDownload && CanSelectModel;
+
+    internal async Task RemoveAsync(SpeechModelOption option)
+    {
+        IsBusy = true;
+        var selected = option == SelectedModel;
+        if (selected)
+        {
+            IsReady = false;
+            Status = "Model verwijderen…";
+        }
+        try
+        {
+            await _transcription.RemoveAsync(option);
+            if (selected)
+            {
+                NeedsDownload = true;
+                Status = "Niet geïnstalleerd";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (selected)
+                await PrepareAsync(option, ProgressUpdates(), CancellationToken.None);
+            throw;
+        }
+        finally { IsBusy = false; }
+    }
 
     public async Task CheckAsync()
     {

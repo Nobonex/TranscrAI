@@ -14,6 +14,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     private const string GrammarKey = "assistant.grammar";
     private int _assistantIndex;
     public SpeechModelViewModel Speech { get; }
+    public InstalledModelsViewModel InstalledModels { get; }
     public string[] LanguageChoices { get; } = ["Automatisch", "Nederlands", "Engels"];
     public string[] AssistantNames { get; } = ModelAdvice.Assistants.Select(item => $"{item.Name} · {item.DownloadSize}").ToArray();
 
@@ -34,6 +35,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         var saved = preferences.Get(AssistantKey, "");
         var assistant = ModelAdvice.Assistants.FirstOrDefault(item => item.Id == saved) ?? ModelAdvice.Compact;
         _assistantIndex = Array.IndexOf(ModelAdvice.Assistants, assistant);
+        InstalledModels = new(speech, files, this);
     }
 
     internal bool HasCompletedSetup { get; }
@@ -183,10 +185,27 @@ public sealed partial class ModelsViewModel : ObservableObject
         Speech.SelectForLanguage(Advice.Speech, LanguageChoice switch { 1 => 0, 2 => 1, _ => 2 });
     }
 
+    internal bool HasLocalAssistant(SpeechModelOption option) =>
+        _files.InstalledBytes(new[] { option }) == option.DownloadBytes;
+
     private void RefreshAssistant()
     {
-        AssistantReady = File.Exists(ModelPath);
+        AssistantReady = ExternalPath(Assistant) is { } path ? File.Exists(path) : HasLocalAssistant(Assistant);
         AssistantStatus = AssistantReady ? "Beschikbaar" : null;
+    }
+
+    internal void RemoveAssistant(SpeechModelOption option, bool unlink)
+    {
+        if (unlink)
+            _preferences.Remove($"assistant.file.{option.Id}");
+        else
+            _files.Remove(new[] { option });
+
+        if (Assistant != option || (!unlink && ExternalPath(option) is not null))
+            return;
+        RefreshAssistant();
+        if (!AssistantReady)
+            ChatEnabled = GrammarEnabled = false;
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeAssistant))]

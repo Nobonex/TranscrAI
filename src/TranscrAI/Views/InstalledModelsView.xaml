@@ -1,0 +1,26 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.InstalledModelsView" x:DataType="vm:InstalledModelsViewModel">
+    <VerticalStackLayout Spacing="8">
+        <BoxView Style="{StaticResource Divider}" />
+        <Label Text="Geïnstalleerde modellen" Style="{StaticResource GroupTitle}" SemanticProperties.HeadingLevel="Level2" />
+        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Items}">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:InstalledModel">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="{Binding Name}" />
+                            <Label Text="{Binding Details}" Style="{StaticResource MutedLabel}" FontSize="13" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="{Binding Action}" Style="{StaticResource SecondaryButton}"
+                                SemanticProperties.Description="{Binding Description}" VerticalOptions="Center"
+                                Command="{Binding RemoveCommand, Source={RelativeSource AncestorType={x:Type vm:InstalledModelsViewModel}}, x:DataType=vm:InstalledModelsViewModel}"
+                                CommandParameter="{Binding .}" />
+                    </Grid>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+        <Label Text="{Binding Error}" IsVisible="{Binding HasError}" />
+    </VerticalStackLayout>
+</ContentView>

@@ -21,28 +21,40 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
     public async Task<bool> PrepareAsync(SpeechModelOption option, IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var installed = await model.CheckAsync(option, cancellationToken);
-        if (installed)
-            progress?.Report("Model laden…");
-
-        await Task.Run(async () =>
+        var installed = await Task.Run(async () =>
         {
             await _processing.WaitAsync(cancellationToken);
             try
             {
-                if (installed)
+                var available = await model.CheckAsync(option, cancellationToken);
+                if (available)
                 {
+                    progress?.Report("Model laden…");
                     _detector ??= await LoadDetectorAsync(cancellationToken);
                     GetEngine(option);
                 }
                 else
                     LocalSpeechEngine.CheckRuntime(option);
+                return available;
             }
             finally { _processing.Release(); }
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return installed;
     }
+
+    internal Task RemoveAsync(SpeechModelOption option) => Task.Run(() =>
+    {
+        if (!_processing.Wait(0))
+            throw new IOException("Het transcriptiemodel is in gebruik.");
+        try
+        {
+            if (_loadedModel == option)
+                UnloadEngine();
+            model.Remove(new[] { option });
+        }
+        finally { _processing.Release(); }
+    });
 
     internal Task ReadAvailableAsync(SpeechModelOption option, string language, IReadOnlyList<TranscriptTrack> tracks,
         Dictionary<string, SpeechCursor?> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
@@ -158,18 +170,23 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             return _engine;
 
         // Never hold the weights of two models in memory at the same time.
-        _engine?.Dispose();
-        _engine = null;
-        _loadedModel = null;
+        UnloadEngine();
         LocalSpeechEngine.CheckRuntime(option);
         _engine = LocalSpeechEngine.Load(option, model.ModelFolder(option));
         _loadedModel = option;
         return _engine;
     }
 
-    public void Dispose()
+    private void UnloadEngine()
     {
         _engine?.Dispose();
+        _engine = null;
+        _loadedModel = null;
+    }
+
+    public void Dispose()
+    {
+        UnloadEngine();
         _detector?.Dispose();
         _processing.Dispose();
     }

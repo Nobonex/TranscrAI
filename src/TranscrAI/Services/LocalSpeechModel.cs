@@ -10,6 +10,46 @@ public sealed class LocalSpeechModel(HttpClient http)
     internal string ModelFolder(SpeechModelOption option) =>
         option.Subfolder is null ? Folder : Path.Combine(Folder, option.Subfolder);
 
+    internal long? InstalledBytes(IReadOnlyList<SpeechModelOption> options)
+    {
+        long? total = null;
+        foreach (var option in options)
+            foreach (var file in option.Files)
+            {
+                var info = new FileInfo(Path.Combine(ModelFolder(option), file.Name));
+                if (info.Exists)
+                    total = (total ?? 0) + info.Length;
+            }
+        return total;
+    }
+
+    internal void Remove(IReadOnlyList<SpeechModelOption> options)
+    {
+        // Never queue a deletion behind a download or delete a directory's other contents.
+        if (!_installation.Wait(0))
+            throw new IOException("De modelmap is in gebruik.");
+        try
+        {
+            foreach (var option in options)
+                RemoveFiles(option);
+        }
+        finally { _installation.Release(); }
+    }
+
+    private void RemoveFiles(SpeechModelOption option)
+    {
+        var folder = ModelFolder(option);
+        if (!Directory.Exists(folder))
+            return;
+        if (File.GetAttributes(Folder).HasFlag(FileAttributes.ReparsePoint) ||
+            (option.Subfolder is not null && File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)))
+            throw new IOException("De modelmap is een koppeling.");
+        foreach (var file in option.Files)
+            File.Delete(Path.Combine(folder, file.Name));
+        if (option.Subfolder is not null && !Directory.EnumerateFileSystemEntries(folder).Any())
+            Directory.Delete(folder);
+    }
+
     internal async Task<bool> CheckAsync(SpeechModelOption option, CancellationToken cancellationToken)
     {
         await _installation.WaitAsync(cancellationToken);
@@ -61,18 +101,14 @@ public sealed class LocalSpeechModel(HttpClient http)
                 throw new InvalidDataException("De download komt niet overeen met het verwachte model.");
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (option.Subfolder is null)
-            {
-                var name = option.Files[0].Name;
-                File.Move(Path.Combine(staging, name), Path.Combine(destination, name), overwrite: true);
-            }
-            else
-            {
-                // Publish the full ONNX set at once. Only an already invalid set may be replaced.
-                if (Directory.Exists(destination))
-                    Directory.Delete(destination, recursive: true);
+            // Publish ONNX sets together unless the folder also holds unrelated files.
+            if (option.Subfolder is not null)
+                RemoveFiles(option);
+            if (!Directory.Exists(destination))
                 Directory.Move(staging, destination);
-            }
+            else
+                foreach (var file in option.Files)
+                    File.Move(Path.Combine(staging, file.Name), Path.Combine(destination, file.Name), overwrite: true);
         }
         finally
         {
