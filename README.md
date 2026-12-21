@@ -149,7 +149,7 @@ Een los dictaat maakt geen sessie of notitie aan. De app verwijdert de tijdelijk
 - **Dicteren.** Kies **Dicteren** in een notitie of bij een opgeslagen opname. De gekozen microfoon, taal en het lokale transcriptiemodel leveren tekst bij de cursor. **Dictaat stoppen** verwerkt de laatste woorden en verwijdert de tijdelijke audio. Tijdens een lopende of gepauzeerde opname is de microfoon gereserveerd. Automatische Teams-opname wacht tot het dicteren is afgerond.
 - **AI-harness.** Onder **Koppelingen → MCP** deel je per project notities en gekoppelde transcripties met een lokaal harness dat bijvoorbeeld een cloudmodel gebruikt. Alleen notities kunnen ook bewerkbaar zijn. Een opname en de bijbehorende notitie koppel je afzonderlijk. Projecten beginnen privé. Zie [MCP instellen, rechten en voorbeelden](docs/mcp.md).
 
-De pagina-inhoud staat in `notities.json` in de sessiemap; `notitieprojecten.json` in de appgegevens bevat de hiërarchie en MCP-rechten. Bestaande platte notities blijven leesbaar. Bewerkte pagina’s bewaren ook Markdown en de precieze opmaak. Opnieuw transcriberen en audio verwijderen laten notities intact. De opnamechat en documentgenerator gebruiken de notities niet. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities.
+De pagina-inhoud staat in `notities.json` in de sessiemap; `notitieprojecten.json` in de appgegevens bevat de hiërarchie, opnamekoppelingen en MCP-rechten. Bestaande platte notities blijven leesbaar. Bewerkte pagina’s bewaren ook Markdown en de precieze opmaak. Opnieuw transcriberen en audio verwijderen laten notities intact. Bij het verwijderen van de hele sessie verdwijnen ook de bijbehorende notities.
 
 Test met `dotnet run --file scripts/test-quick-dictation.cs`, `dotnet run --file scripts/test-notes.cs`, `dotnet run --file scripts/test-notebooks.cs` en `dotnet run --file scripts/test-notebook-mcp.cs`. Voer na de Windows-build `npm test --prefix src/NoteEditor` uit voor de browsercontroles. Die gebruiken Chrome of Edge; met `CHROME_PATH` wijs je zelf een Chromium-browser aan.
 
@@ -177,13 +177,16 @@ Kies **Grammatica** in een transcript, of zet onder **Modellen → Chat en gramm
 
 Het model controleert werkwoordsvormen, hoofdletters en leestekens. De app koppelt elke uitkomst terug aan dezelfde spreker en tijdmarkering. Ze slaat onder meer onduidelijke antwoorden, gewijzigde bedragen, afwijkende woordenboektermen en lange of meerregelige passages over. Dit is geen garantie dat de betekenis gelijk blijft. Controleer de wijzigingen en zet een passage zo nodig via **Origineel** terug. Test met `dotnet run --file scripts/test-grammar.cs`; voeg `-- <pad-naar-GGUF>` toe voor een proef met het lokale model.
 
-### Vragen over een opname (Windows)
+### Vragen over notities en opnames (Windows)
 
-Schakel **Chat over opnames** in via de wizard of onder **Modellen**. Kies **Chat over opname** in het transcript. Vul een vraag in of kies een voorbeeld en klik op **Versturen**. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Controleer de tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
+Schakel **Chat over notities en opnames** in via de wizard of onder **Modellen**. Vul een vraag in of kies een voorbeeld en klik op **Versturen**.
+
+- **Chat** in de zijbalk doorzoekt lokaal de opgeslagen notities en transcripties, ook uit privéprojecten en zonder project. Kies bij **Alle bronnen** eventueel alleen notities, alleen opnames of één project. Een lopende opname en haar notities komen pas na afloop beschikbaar. Klik op een bron om de notitie of transcriptpassage te openen. Ga via **Chat** terug naar je antwoord. Een andere bronkeuze begint een nieuw gesprek.
+- **Chat over opname** in een transcript beperkt de vraag tot dat ene transcript. Met een tijdknop spring je naar de aangehaalde passage. **Chat over opname** brengt je terug bij het antwoord. Na wijziging van het transcript of verlaten van de sessie vervalt deze geschiedenis.
 
 - Kies onder **Modellen** of in de chat eenmalig Qwen 3.5 0.8B (580 MB), 2B (1,4 GB), 4B (3 GB) of 9B (6,17 GB). De kleinere modellen vragen minder geheugen en kunnen meer fouten maken. Met **Bestand kiezen** kun je ook de bijbehorende GGUF-conversie van bartowski gebruiken (`Qwen_Qwen3.5-<grootte>-Q4_K_M.gguf`). Het bestand moet op die plek beschikbaar blijven. TranscrAI controleert de inhoud voor gebruik.
-- De chat gebruikt alleen het geopende transcript en draait lokaal, zonder account. Voor vervolgvragen gaan maximaal de drie laatste vraag-antwoordparen mee. Na wijziging van het transcript, **Chat wissen** of verlaten van de sessie vervalt de geschiedenis. De aparte documentfunctie gebruikt nog steeds OpenAI via **Koppelingen**.
-- Bij lange opnames selecteert de app passages op basis van vraagwoorden, eerdere bronnen en spreiding in de tijd. De chat geeft aan wanneer een selectie is gebruikt. Vraag bij ontbrekende informatie gericht naar een naam of onderwerp.
+- De chat draait lokaal, zonder account. Voor vervolgvragen gaan maximaal de drie laatste vraag-antwoordparen mee. **Chat wissen** verwijdert de geschiedenis van het huidige gesprek. De aparte documentfunctie gebruikt OpenAI via **Koppelingen**.
+- Bij veel tekst selecteert de app passages op basis van vraagwoorden, eerdere bronnen en spreiding over documenten of tijdstippen. De chat geeft aan wanneer een selectie is gebruikt. Controleer de aangehaalde tekst: een bestaande verwijzing garandeert geen juiste interpretatie.
 - Test met `dotnet run --file scripts/test-recording-chat.cs`. Voeg `-- "pad-naar-model.gguf"` toe om ook een echt lokaal model te testen op een fictief gesprek.
 
 ### Nederlands en meerdere sprekers

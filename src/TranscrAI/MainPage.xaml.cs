@@ -36,13 +36,7 @@ public partial class MainPage : ContentPage
         };
         viewModel.Detail.SessionUpdated += async () => await viewModel.ReloadSessionsAsync();
         Loaded += AddShortcuts;
-        RecordingChat.SourceSelected += number =>
-        {
-            if (!ViewModel.ShowsChat || !ViewModel.NavigateCommand.CanExecute(WorkspaceSection.SessionDetail))
-                return;
-            ViewModel.NavigateCommand.Execute(WorkspaceSection.SessionDetail);
-            DetailView.ShowSource(number);
-        };
+        RecordingChat.SourceSelected += async source => await ViewModel.OpenChatSourceAsync(source, DetailView.ShowSource);
         viewModel.Capture.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName == nameof(RecordingCaptureViewModel.IsRecordingOrFinishing))

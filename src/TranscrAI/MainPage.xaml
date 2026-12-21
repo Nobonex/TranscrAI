@@ -75,6 +75,17 @@
             </Button>
             <Label Style="{StaticResource NavigationIcon}" Text="&#xE8F1;" />
             </Grid>
+            <Grid IsVisible="{Binding Models.ChatEnabled}">
+                <Button Text="Chat" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
+                        Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.LibraryChat}">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding ShowsLibraryChat}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <Label Style="{StaticResource NavigationIcon}" Text="&#xE8BD;" />
+            </Grid>
             <Grid>
             <Button Text="{Binding Capture.RecordingLabel}" Style="{StaticResource NavigationButton}" HandlerChanged="AlignMenuText"
                     Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
@@ -260,7 +271,7 @@
                 </views:WindowsNotebookView>
             </Grid>
             <Grid IsVisible="{Binding ShowsChat}">
-                <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding Chat}" />
+                <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding ActiveChat}" />
             </Grid>
             <views:WindowsModelsView IsVisible="{Binding ShowsModels, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" BindingContext="{Binding Models}" />
             <Grid IsVisible="{Binding ShowsDictionary}">

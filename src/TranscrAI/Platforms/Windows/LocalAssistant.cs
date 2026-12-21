@@ -23,8 +23,14 @@ internal static class LocalAssistant
         catch { await input.DisposeAsync(); throw; }
     }
 
-    internal static async Task<RecordingAnswer> AnswerAsync(string path, SpeechModelOption model,
+    internal static Task<RecordingAnswer> AnswerAsync(string path, SpeechModelOption model,
         TranscriptSegment[] transcript, string question, RecordingAnswer[] history,
+        IProgress<string> progress, CancellationToken token) =>
+        AnswerAsync(path, model, question, budget => RecordingQuestions.Prepare(transcript, question, history, budget, token),
+            progress, token);
+
+    internal static async Task<RecordingAnswer> AnswerAsync(string path, SpeechModelOption model,
+        string question, Func<int, RecordingQuestions> prepare,
         IProgress<string> progress, CancellationToken token)
     {
         const int context = 8192, maxOutput = 640;
@@ -35,15 +41,15 @@ internal static class LocalAssistant
         using var weights = await LLamaWeights.LoadFromFileAsync(settings, token);
         // Count real tokens before decoding. Never let the model evict instructions or sources.
         var budget = 16000;
-        var input = RecordingQuestions.Prepare(transcript, question, history, budget, token);
+        var input = prepare(budget);
         while (weights.Tokenize(input.Prompt, true, true, Encoding.UTF8).Length > context - maxOutput - 16)
         {
             if (budget <= 1000)
                 throw new ArgumentException("De vraag is te lang voor het lokale model.");
             budget /= 2;
-            input = RecordingQuestions.Prepare(transcript, question, history, budget, token);
+            input = prepare(budget);
         }
-        progress.Report(input.Partial ? "Geselecteerde passages lezen…" : "Transcript lezen…");
+        progress.Report(input.Partial ? "Geselecteerde passages lezen…" : "Bronnen lezen…");
         var reply = await GenerateAsync(weights, settings, input.Prompt, maxOutput, token,
             () => progress.Report("Antwoord schrijven…"));
         return input.Resolve(question, reply);

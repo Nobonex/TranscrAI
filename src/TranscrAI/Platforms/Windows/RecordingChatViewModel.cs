@@ -8,21 +8,37 @@ namespace TranscrAI.ViewModels;
 public sealed partial class RecordingChatViewModel : ObservableObject
 {
     private TranscriptDocument? _document;
+    private readonly NotebookStore? _library;
+    private readonly Func<string?>? _activeFolder;
+    private LibraryScope _scope = new();
     public ModelsViewModel Models { get; }
     public ObservableCollection<RecordingAnswer> Turns { get; } = [];
 
-    internal RecordingChatViewModel(ModelsViewModel models)
+    internal RecordingChatViewModel(ModelsViewModel models, NotebookStore? library = null, Func<string?>? activeFolder = null)
     {
         Models = models;
+        _library = library;
+        _activeFolder = activeFolder;
+        Title = DefaultTitle;
         models.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(Models.AssistantReady) or nameof(Models.AssistantBusy))
                 AskCommand.NotifyCanExecuteChanged();
+            if (e.PropertyName == nameof(Models.ChatEnabled) && !Models.ChatEnabled)
+                Reset();
         };
     }
 
     [ObservableProperty]
     public partial string Title { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ScopeLabel { get; private set; } = "Alle bronnen";
+
+    public bool IsLibrary => _library is not null;
+    public bool IsRecording => !IsLibrary;
+    public string Placeholder => IsLibrary ? "Stel een vraag…" : "Vraag over de opname…";
+    private string DefaultTitle => IsLibrary ? "Notities en opnames" : "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AskCommand))]
@@ -40,7 +56,43 @@ public sealed partial class RecordingChatViewModel : ObservableObject
     public bool HasAnswers => Turns.Count != 0;
     public bool ShowExamples => !HasAnswers && Idle;
     public bool Idle => !Busy;
-    public bool HasContent => _document?.Segments.Any(segment => !string.IsNullOrWhiteSpace(segment.Text)) == true;
+    public bool HasContent => IsLibrary || _document?.Segments.Any(segment => !string.IsNullOrWhiteSpace(segment.Text)) == true;
+
+    [RelayCommand]
+    private async Task ChooseScopeAsync()
+    {
+        if (_library is null || Busy)
+            return;
+        try
+        {
+            var index = await _library.ReadIndexAsync();
+            var projects = index.Projects.OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ToDictionary(p => $"Project: {p.Title}");
+            var page = Application.Current!.Windows.First().Page!;
+            var choice = await page.DisplayActionSheetAsync("Bronnen", "Annuleren", null,
+                ["Alle bronnen", "Alleen notities", "Alleen opnames", .. projects.Keys]);
+            LibraryScope? scope = choice switch
+            {
+                "Alle bronnen" => new(),
+                "Alleen notities" => new(Recordings: false),
+                "Alleen opnames" => new(Notes: false),
+                not null when projects.TryGetValue(choice, out var project) => new(ProjectId: project.Id),
+                _ => null
+            };
+            if (scope is null || Busy)
+                return;
+            if (_scope != scope)
+                Clear();
+            _scope = scope;
+            ScopeLabel = choice!;
+            Title = scope.ProjectId is not null ? projects[choice!].Title :
+                !scope.Recordings ? "Notities" : !scope.Notes ? "Opnames" : DefaultTitle;
+        }
+        catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))
+        {
+            Status = "Projecten niet geladen. Controleer het projectbestand en probeer opnieuw.";
+        }
+    }
 
     internal void Open(TranscriptDocument document)
     {
@@ -59,7 +111,9 @@ public sealed partial class RecordingChatViewModel : ObservableObject
     {
         Cancel();
         _document = null;
-        Title = "";
+        _scope = new();
+        ScopeLabel = "Alle bronnen";
+        Title = DefaultTitle;
         Clear();
         OnPropertyChanged(nameof(HasContent));
         AskCommand.NotifyCanExecuteChanged();
@@ -86,8 +140,9 @@ public sealed partial class RecordingChatViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAsk))]
     private async Task AskAsync(CancellationToken token)
     {
-        if (!CanAsk() || _document is not { } document)
+        if (!CanAsk())
             return;
+        var document = _document;
         Busy = Models.AssistantBusy = true;
         var question = Question!.Trim();
         var history = Turns.TakeLast(3).ToArray();
@@ -101,8 +156,35 @@ public sealed partial class RecordingChatViewModel : ObservableObject
         });
         try
         {
-            var answer = await Task.Run(() => LocalAssistant.AnswerAsync(path, model, document.Segments,
-                question, history, progress, token), token);
+            RecordingAnswer answer;
+            if (_library is { } library)
+            {
+                Status = "Bronnen zoeken…";
+                var input = new LibraryQuestions(question, history);
+                var active = _activeFolder?.Invoke();
+                var scope = _scope;
+                try
+                {
+                    await Task.Run(() => input.SearchAsync(library, scope, active, token), token);
+                    token.ThrowIfCancellationRequested();
+                }
+                catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))
+                {
+                    if (!token.IsCancellationRequested)
+                        Status = ex is NotebookException ? ex.Message : "Bronnen niet geladen. Controleer de bestanden en probeer opnieuw.";
+                    return;
+                }
+                if (!input.HasContent)
+                {
+                    Status = "Geen leesbare tekst in de gekozen bronnen.";
+                    return;
+                }
+                Status = "Modelbestand controleren…";
+                answer = await Task.Run(() => LocalAssistant.AnswerAsync(path, model, question, input.Prepare, progress, token), token);
+            }
+            else
+                answer = await Task.Run(() => LocalAssistant.AnswerAsync(path, model, document!.Segments,
+                    question, history, progress, token), token);
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(document, _document))
                 return;

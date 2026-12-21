@@ -20,7 +20,10 @@ public partial class WorkspaceViewModel(
     public ModelsViewModel Models => Capture.Models;
     public DictionaryViewModel Dictionary => Detail.Dictionary;
     public RecordingChatViewModel Chat => field ??= new(Models);
-    public bool ShowsChat => Section == WorkspaceSection.Chat;
+    public RecordingChatViewModel LibraryChat => field ??= new(Models, new NotebookStore(FileSystem.AppDataDirectory), () => ActiveFolder);
+    public RecordingChatViewModel ActiveChat => ShowsLibraryChat ? LibraryChat : Chat;
+    public bool ShowsLibraryChat => Section == WorkspaceSection.LibraryChat;
+    public bool ShowsChat => Section is WorkspaceSection.Chat or WorkspaceSection.LibraryChat;
     public bool ShowsModels => Section == WorkspaceSection.Models;
     public bool ShowsDictionary => Section == WorkspaceSection.Dictionary;
     public bool ShowsAccounts => Section == WorkspaceSection.Accounts;
@@ -91,8 +94,12 @@ public partial class WorkspaceViewModel(
     {
         if (oldValue == WorkspaceSection.Chat)
             Chat.Cancel();
+        if (oldValue == WorkspaceSection.LibraryChat)
+            LibraryChat.Cancel();
         if (newValue is not (WorkspaceSection.SessionDetail or WorkspaceSection.Chat))
             Chat.Reset();
+        OnPropertyChanged(nameof(ActiveChat));
+        OnPropertyChanged(nameof(ShowsLibraryChat));
         OnPropertyChanged(nameof(ShowsChat));
         OnPropertyChanged(nameof(ShowsModels));
         OnPropertyChanged(nameof(ShowsDictionary));
@@ -115,6 +122,44 @@ public partial class WorkspaceViewModel(
             return;
         Chat.Open(document);
         Section = WorkspaceSection.Chat;
+    });
+
+    internal Task OpenChatSourceAsync(RecordingSourceLink source, Action<int> showPassage) => SwitchAsync(async () =>
+    {
+        if (!ShowsChat)
+            return;
+        if (!ShowsLibraryChat)
+        {
+            Section = WorkspaceSection.SessionDetail;
+            showPassage(source.Number);
+            return;
+        }
+        if (source.FolderId is not { } id)
+            return;
+        if (source.Passage is not { } number)
+        {
+            Book.Search = null;
+            Section = WorkspaceSection.Notebook;
+            await Book.ReloadAsync(ActiveFolder, id);
+            return;
+        }
+        Sessions.Search = null;
+        await ReloadSessionsAsync();
+        var row = Sessions.VisibleSessions.FirstOrDefault(r => NotebookStore.Id(r.Recording.Folder) == id);
+        if (row is { HasTranscript: true })
+        {
+            await LoadSessionCoreAsync(row.Recording);
+            // A re-transcription or edit since the answer may have changed the order.
+            if (ShowsDetail && Detail.Notes?.Id == id &&
+                Detail.Passages.Where(p => !string.IsNullOrWhiteSpace(p.Text)).ElementAtOrDefault(number - 1) is { } passage &&
+                passage.Offset == source.Offset && passage.Text.Contains(source.Text, StringComparison.Ordinal))
+            {
+                showPassage(number);
+                return;
+            }
+        }
+        await Application.Current!.Windows.First().Page!.DisplayAlertAsync("Passage niet gevonden",
+            "De opname is gewijzigd of verwijderd. Stel de vraag opnieuw.", "Sluiten");
     });
 
     internal Task InitializeSessionsAsync() => ShowsSessions
@@ -183,6 +228,8 @@ public partial class WorkspaceViewModel(
 #endif
     {
 #if WINDOWS
+        if (section == WorkspaceSection.LibraryChat && !Models.ChatEnabled)
+            return;
         if (section == WorkspaceSection.Sessions && ShowsDetail && !Detail.ShowsDocuments && Detail.Notes?.IsStandalone == false)
         {
             Sessions.Search = null;
@@ -336,5 +383,6 @@ public enum WorkspaceSection
     Chat,
     Dictionary,
     Setup,
-    Notebook
+    Notebook,
+    LibraryChat
 }

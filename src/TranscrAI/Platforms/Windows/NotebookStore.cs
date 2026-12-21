@@ -170,17 +170,22 @@ internal sealed partial class NotebookStore(string appData)
         return true;
     }
 
-    internal IEnumerable<Guid> PageIds()
+    internal IEnumerable<Guid> SessionIds()
     {
         if (!Exists(_pages))
             yield break;
         foreach (var folder in new DirectoryInfo(_pages).EnumerateDirectories())
         {
-            if (Guid.TryParseExact(folder.Name, "N", out var id) && id != Guid.Empty && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
-                File.Exists(Path.Combine(folder.FullName, SessionNote.FileName)) && !IsLink(Path.Combine(folder.FullName, SessionNote.FileName)))
+            if (Guid.TryParseExact(folder.Name, "N", out var id) && id != Guid.Empty && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 yield return id;
         }
     }
+
+    internal IEnumerable<Guid> PageIds() => SessionIds().Where(id =>
+    {
+        var path = Path.Combine(Folder(id), SessionNote.FileName);
+        return File.Exists(path) && !IsLink(path);
+    });
 
     internal async Task<NotebookIndex> ReadIndexAsync()
     {

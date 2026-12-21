@@ -13,7 +13,7 @@ De overige interacties hieronder zijn de uitwerking van de afgesproken MVP. Visu
 
 ## 1. Eerste gebruik en sessieoverzicht
 
-De gebruiker kan een opname starten, een bestaande sessie openen of op Windows een losse notitie maken. Bij een opname horen de titel, opnametijd, bronnen, het transcript en eventuele notities en documentversies. Het overzicht toont het type en de status van elke sessie.
+De gebruiker kan een opname starten, een bestaande sessie openen of op Windows een losse notitie maken. Bij een opname horen de titel, opnametijd, bronnen, het transcript en eventuele notities en documentversies. Op Windows opent **Sessies** de nieuwste opname naast de lijst met opnames. De lijst doorzoekt titels, datums, statussen, projecten en transcripttekst.
 
 - Op Windows opent **Nieuwe notitie** (`Ctrl+N`) een leeg schrijfvlak. **Nieuwe opname** opent de keuze van audiobronnen. Op Android blijft **Nieuwe opname** de primaire actie.
 - Voor opname en dictatie moet het lokale transcriptiemodel beschikbaar zijn. Typen kan ook zonder model. Toon bij de eerste download modelnaam, downloadgrootte en doelmap; downloaden begint pas na een bewuste actie.
@@ -23,12 +23,14 @@ De gebruiker kan een opname starten, een bestaande sessie openen of op Windows e
 
 ### Notities op Windows
 
-De sessielijst doorzoekt ook de tekst van notities en transcripten. Op brede vensters blijft de lijst naast het werkblad staan. Een losse notitie krijgt de opgegeven titel of verschijnt onder de eerste tekstregel. Lege nieuwe notities worden overgeslagen.
+**Notities** doorzoekt pagina’s, projecten en notitietekst. Een losse notitie krijgt de opgegeven titel of verschijnt onder de eerste tekstregel. Lege nieuwe notities worden overgeslagen.
 
 - Tijdens een handmatige opname of Teams-gesprek kan de gebruiker wisselen tussen **Transcript**, **Mijn notities** en, bij voldoende ruimte, **Naast elkaar**. Bij verkleinen vanuit de gedeelde weergave blijft het schrijfvlak open. **Tijd invoegen** gebruikt de tijdlijn van het transcript.
 - In een losse notitie of na de opname zet **Dicteren** lokaal herkende microfoonspraak bij de cursor. In **Naast elkaar** blijft het opgeslagen transcript doorzoekbaar. De tijdelijke dictaatopname wordt na verwerking verwijderd. Opname en dictatie gebruiken de microfoon nooit tegelijk.
 - Bewaar notities automatisch, bij `Ctrl+S` en voor het verlaten van de sessie. Bij een schrijffout blijft de tekst beschikbaar met **Opnieuw proberen**. Een onleesbare notitie is beveiligd tegen overschrijven.
 - Opnieuw transcriberen en audio verwijderen behouden de notities. Als er geen transcript is en de gebruiker het laatste audiofragment verwijdert, blijven de notities als losse notitie beschikbaar. Notities blijven buiten transcriptrevisies, opnamechat en documentgeneratie.
+- Via **Project koppelen** kan de gebruiker een opname aan een project toevoegen. Opname en notitie hebben elk een eigen projectkeuze. **Koppelingen → MCP** geeft per project toegang tot de opgeslagen pagina’s en gekoppelde transcripties.
+- **Chat** in de hoofdnavigatie beantwoordt vragen over meerdere opgeslagen opnames en notities. De gebruiker kan de bronnen beperken tot één type of project en vanuit een antwoord de aangehaalde pagina of passage openen.
 
 ## 2. Opname voorbereiden
 

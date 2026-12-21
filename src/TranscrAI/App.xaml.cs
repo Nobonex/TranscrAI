@@ -49,6 +49,7 @@ public partial class App : Application
             page.FloatingMenu?.Dispose();
             page.ViewModel.Teams.Stop();
             page.ViewModel.Chat.Reset();
+            page.ViewModel.LibraryChat.Reset();
             page.ViewModel.Updates.OnClosing();
         };
         window.Deactivated += async (_, _) => await page.ViewModel.FlushNotesAsync();
