@@ -25,6 +25,7 @@ internal sealed class KnowledgeDatabase : IDisposable
             using var setup = _db.CreateCommand();
             setup.CommandText = """
                 PRAGMA secure_delete = ON;
+                PRAGMA temp_store = MEMORY;
                 CREATE TABLE IF NOT EXISTS chunks (
                     id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, tokens INTEGER NOT NULL, embedding BLOB NOT NULL
                 );
@@ -82,16 +83,35 @@ internal sealed class KnowledgeDatabase : IDisposable
         transaction.Commit();
     }
 
+    // Let FTS5 normalize query words with the same tokenizer as the persisted
+    // index. Its built-in bm25() uses global statistics even after a scope join.
+    private void PrepareKeywords(string words)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = """
+            CREATE VIRTUAL TABLE IF NOT EXISTS temp.query_text USING fts5(body);
+            INSERT OR REPLACE INTO query_text(rowid, body) VALUES(1, $words);
+            CREATE VIRTUAL TABLE IF NOT EXISTS temp.keywords USING fts5vocab(temp, query_text, row);
+            CREATE VIRTUAL TABLE IF NOT EXISTS temp.occurrences USING fts5vocab(main, terms, instance);
+            """;
+        cmd.Parameters.AddWithValue("$words", words);
+        cmd.ExecuteNonQuery();
+        _db.CreateFunction("bm25_term", (long tf, long df, long documents, long length, double average) =>
+        {
+            // BM25 with SQLite's k1 and b, using cached E5 token counts for length.
+            var idf = Math.Max(1e-6, Math.Log((documents - df + 0.5) / (df + 0.5)));
+            return idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average));
+        }, isDeterministic: true);
+    }
+
     internal string[] Rank(string query, float[]? vector, bool lexical, int limit, int maxTokens, CancellationToken token)
     {
         var scores = new Dictionary<string, (double Score, int Tokens)>();
-        void Merge(string sql, string? expression = null)
+        void Merge(string sql)
         {
             using var cmd = _db.CreateCommand();
             cmd.CommandText = sql;
             cmd.Parameters.AddWithValue("$limit", Math.Max(40, limit * 3));
-            if (expression is not null)
-                cmd.Parameters.AddWithValue("$words", expression);
             using var reader = cmd.ExecuteReader();
             int rank = 0;
             while (reader.Read())
@@ -122,12 +142,27 @@ internal sealed class KnowledgeDatabase : IDisposable
             var words = Regex.Matches(query.ToLowerInvariant(), @"[\p{L}\d]+")
                 .Select(m => m.Value).Where(t => t is not ("de" or "het" or "en" or "een" or "van" or "is"
                     or "hoe" or "wat" or "waarom" or "wie" or "welke" or "the" or "and" or "what"))
-                .Distinct().Take(32).Select(t => $"\"{t}\"").ToArray();
+                .Distinct().Take(32).ToArray();
             if (words.Length > 0)
+            {
+                PrepareKeywords(string.Join(' ', words));
+                // Group only eligible postings. The window counts matching
+                // documents per term after combining repeats in each document.
                 Merge("""
-                    SELECT chunks.digest, tokens FROM terms JOIN chunks ON chunks.id=terms.rowid JOIN scope USING(digest)
-                    WHERE terms MATCH $words ORDER BY bm25(terms), chunks.digest LIMIT $limit
-                    """, string.Join(" OR ", words));
+                    WITH corpus AS (
+                        SELECT count(*) AS documents, avg(max(1, tokens)) AS average
+                        FROM scope CROSS JOIN chunks USING(digest)
+                    ), hits AS (
+                        SELECT digest, tokens, count(*) AS tf, count(*) OVER (PARTITION BY o.term) AS df
+                        FROM keywords k CROSS JOIN occurrences o ON o.term = k.term
+                        JOIN chunks ON chunks.id = o.doc JOIN scope USING(digest)
+                        GROUP BY o.term, o.doc
+                    )
+                    SELECT digest, tokens FROM hits CROSS JOIN corpus
+                    GROUP BY digest
+                    ORDER BY sum(bm25_term(tf, df, documents, max(1, tokens), average)) DESC, digest LIMIT $limit
+                    """);
+            }
         }
         token.ThrowIfCancellationRequested();
         // Budget before the final permission check, so a warm keyword lookup

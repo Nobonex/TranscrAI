@@ -78,7 +78,7 @@ Controleer een treffer via `get_page(pageId)` of `get_transcript(recordingId, of
 
 ### Werking en tests
 
-De app splitst notities en afzonderlijke transcriptpassages in stukken van maximaal 560 UTF-16-code-eenheden, bij voorkeur op witruimte. Herhaalde identieke fragmenten met dezelfde spreker binnen een bron leveren één treffer op. E5 verwerkt maximaal 512 tokens met de voorvoegsels `query: ` en `passage: `. De database combineert SQLite FTS5 (BM25) en exacte cosinusvergelijking over 768 genormaliseerde waarden per fragment met Reciprocal Rank Fusion. De zoektijd groeit met de omvang van de gekozen bronnen.
+De app splitst notities en afzonderlijke transcriptpassages in stukken van maximaal 560 UTF-16-code-eenheden, bij voorkeur op witruimte. Herhaalde identieke fragmenten met dezelfde spreker binnen een bron leveren één treffer op. E5 verwerkt maximaal 512 tokens met de voorvoegsels `query: ` en `passage: `. De database combineert SQLite FTS5 (BM25) en exacte cosinusvergelijking over 768 genormaliseerde waarden per fragment met Reciprocal Rank Fusion. BM25 gebruikt de woordfrequenties en de gemiddelde fragmentlengte in E5-tokens binnen de toegestane bronselectie. De zoektijd groeit met de omvang van de gekozen bronnen.
 
 Voer vanuit de repomap uit met .NET 11.
 

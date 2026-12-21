@@ -339,12 +339,41 @@ try
         (await Call("search_pages", new { query = "Jaarplan" })).GetProperty("pages").GetArrayLength() == 0 &&
         (await SessionNote.ReadAsync(store.Folder(meeting)))?.Markdown == diagram,
         "RevokeDuringSession");
+
+    // Two equally frequent words. Duplicate whichever one ranks first in a
+    // private note: only a search that includes that note may change order.
+    var travel = Guid.NewGuid();
+    Directory.CreateDirectory(store.Folder(travel));
+    var vehicles = new[] { "auto", "taxi", "bus", "metro", "trein", "fiets" };
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(travel), "transcript.json"), new
+    {
+        Title = "Reis",
+        Segments = vehicles.Select((word, i) => new TranscriptSegment(TimeSpan.FromSeconds(i), "Sam", word))
+    });
+    await store.AssignRecordingAsync(travel, null, second);
+    async Task<string[]> TravelHits(Guid? projectId = null, string[]? sourceTypes = null) =>
+        (await Call("search_knowledge", new { query = "auto taxi", mode = "keyword", projectId, sourceTypes }))
+            .EnumerateArray().Select(hit => hit.GetProperty("text").GetString()!).ToArray();
+
+    var order = await TravelHits();
+    Check(order.Order().SequenceEqual(["auto", "taxi"]), "BothTravelTermsMatch");
+    await store.SaveAsync(Guid.NewGuid(), new("Reis", order[0], original.CreatedAt), null, true, secret.Id);
+    await knowledge.RefreshAsync(false, null, default);
+    Check((await TravelHits()).SequenceEqual(order), "PrivateTermsDoNotChangeSharedRanking");
+    await store.ChangeAccessAsync(secret, NotebookAccess.Read);
+    Check((await TravelHits()).SequenceEqual([order[1], order[0], order[0]]) &&
+        (await TravelHits(second.Id)).SequenceEqual(order) &&
+        (await TravelHits(sourceTypes: ["transcript"])).SequenceEqual(order), "RankingUsesOnlySelectedSources");
+    await store.ChangeAccessAsync(secret with { Access = NotebookAccess.Read }, NotebookAccess.Private);
+    Check((await TravelHits()).SequenceEqual(order), "RevokedTermsStopAffectingRanking");
+
     var indexPath = Path.Combine(root, "notitieprojecten.json");
+    var pageCount = store.PageIds().Count();
     await File.WriteAllTextAsync(indexPath, "{");
     await Call("list_projects", error: "unavailable");
     await Call("search_knowledge", new { query = "begroting" }, "unavailable");
     await Call("create_page", new { projectId = second.Id, title = "Fout" }, "unavailable");
-    Check(await File.ReadAllTextAsync(indexPath) == "{" && store.PageIds().Count() == 54, "UnreadableIndexFailsClosed");
+    Check(await File.ReadAllTextAsync(indexPath) == "{" && store.PageIds().Count() == pageCount, "UnreadableIndexFailsClosed");
 }
 finally { Directory.Delete(root, true); }
 Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");
