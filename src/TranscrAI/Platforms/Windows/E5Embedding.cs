@@ -93,8 +93,8 @@ internal sealed class E5Embedding : IEmbedding
     }
 }
 
-// A stdio server can live for hours. Share one verified CPU session across
-// nearby requests, then release its memory even if the client stays open.
+// Share one verified CPU session per process across
+// nearby requests, then release it even if the client stays open.
 internal sealed class E5Cache(string folder) : IDisposable
 {
     private readonly object _gate = new();

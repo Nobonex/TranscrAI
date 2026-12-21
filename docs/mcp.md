@@ -48,7 +48,7 @@ Een opnamenotitie en het bijbehorende transcript hebben elk een eigen projectkeu
 
 ## Lokale kennisbank
 
-Open **Koppelingen → MCP → Lokale kennisbank** op Windows en kies **Downloaden**. TranscrAI haalt [Multilingual E5 Base](https://huggingface.co/intfloat/multilingual-e5-base/tree/d128750597153bb5987e10b1c3493a34e5a4502a/onnx) en de bijbehorende tokenizer op (samen 1,13 GB, MIT). De app controleert beide bestanden op grootte en SHA-256. Daarna werken indexeren en zoeken offline. Voor MCP is geen Qwen-model nodig. De eerste vraag kan enkele seconden duren. De MCP-server houdt E5 tot twee minuten na de laatste zoekopdracht in het geheugen.
+Open **Koppelingen → MCP → Lokale kennisbank** op Windows en kies **Downloaden**. TranscrAI haalt [Multilingual E5 Base](https://huggingface.co/intfloat/multilingual-e5-base/tree/d128750597153bb5987e10b1c3493a34e5a4502a/onnx) en de bijbehorende tokenizer op (samen 1,13 GB, MIT). De app controleert beide bestanden op grootte en SHA-256. Daarna werken indexeren en zoeken offline. Voor MCP is geen Qwen-model nodig. De eerste vraag kan enkele seconden duren. De app en de MCP-server houden E5 elk tot twee minuten na het laatste gebruik in het geheugen. Voor een woordzoekopdracht in een bijgewerkte index hoeft E5 niet te starten.
 
 **Wat wordt geïndexeerd?** De lokale chat mag ook privéprojecten en losse notities en opnames gebruiken. De kennisbank verwerkt daarom alle opgeslagen notitietekst en definitieve transcriptpassages. De MCP-server beperkt de zoekruimte vóór het rangschikken tot de op dat moment gedeelde bronnen en controleert de gevonden passages opnieuw bij het uitlezen. De koppeling van de opname en die van de notitie blijven onafhankelijk. Een externe AI-dienst kan tekst ontvangen via je MCP-client.
 

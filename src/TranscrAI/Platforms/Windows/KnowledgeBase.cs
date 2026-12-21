@@ -7,7 +7,7 @@ internal sealed record KnowledgeStatus(bool Enabled, int Indexed, int Total, int
 
 // The Windows app creates the cache after an explicit download. A stdio server
 // can only open an existing cache and never needs the UI or a network client.
-internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken, IEmbedding>? load = null)
+internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken, IEmbedding> load)
 {
     private string Database => Path.Combine(store.AppData, "knowledge.db");
     internal bool Enabled => File.Exists(Database);
@@ -16,9 +16,6 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
         NotebookStore.IsStorageError(ex) || ex is SqliteException or OnnxRuntimeException or DllNotFoundException
         or BadImageFormatException or EntryPointNotFoundException or TypeInitializationException or InvalidOperationException
         or NotSupportedException or ArgumentException or OutOfMemoryException;
-
-    private IEmbedding Open(CancellationToken token) => load?.Invoke(token) ??
-        new E5Embedding(Path.Combine(store.AppData, "Models", E5Embedding.Model.Subfolder!), token);
 
     internal void Remove()
     {
@@ -63,7 +60,7 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
                     if (scan.Indexed % 10 == 0)
                         progress?.Report($"Indexeren… {scan.Indexed:N0} fragmenten");
                     var vector = model.Value.Encode(chunk.Body, query: false);
-                    db.Insert(key, chunk.Body, vector);
+                    db.Insert(key, chunk.Body, model.Value.CountTokens(chunk.Text), vector);
                 }
                 scan.Indexed++;
             }
@@ -83,7 +80,7 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
     internal async Task<KnowledgeStatus> RefreshAsync(bool create, IProgress<string>? progress, CancellationToken token)
     {
         using var db = new KnowledgeDatabase(Database, create);
-        var model = new Lazy<IEmbedding>(() => Open(token));
+        var model = new Lazy<IEmbedding>(() => load(token));
         try
         {
             var scan = await ScanAsync(db, new(SharedOnly: false), model, progress, token);
@@ -97,18 +94,18 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
         string mode, int maxTokens, CancellationToken token)
     {
         using var db = new KnowledgeDatabase(Database, create: false);
-        var model = new Lazy<IEmbedding>(() => Open(token));
+        var model = new Lazy<IEmbedding>(() => load(token));
         try
         {
             var scan = await ScanAsync(db, scope, model, null, token);
             if (scan.Eligible.Count == 0)
                 return [];
             var vector = mode == "keyword" ? null : model.Value.Encode(query, query: true);
-            var keys = db.Rank(query, vector, mode != "semantic", limit, token);
+            var keys = db.Rank(query, vector, mode != "semantic", limit, maxTokens, token);
 
             // Never serve cached text. Recheck permissions AND contents after
             // potentially slow inference, under the same lock as MCP edits.
-            var hits = await store.ExclusiveAsync(async () =>
+            return await store.ExclusiveAsync(async () =>
             {
                 var current = await store.ReadIndexAsync();
                 var allowed = scope.Sources(store, current).ToHashSet();
@@ -125,19 +122,6 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
                 }
                 return keys.Where(live.ContainsKey).Select(key => live[key]).ToArray();
             });
-            if (maxTokens <= 0)
-                return hits;
-            var selected = new List<KnowledgeChunk>();
-            foreach (var hit in hits)
-            {
-                var cost = model.Value.CountTokens(hit.Text);
-                if (cost <= maxTokens)
-                {
-                    selected.Add(hit);
-                    maxTokens -= cost;
-                }
-            }
-            return selected.ToArray();
         }
         finally { if (model.IsValueCreated) model.Value.Dispose(); }
     }

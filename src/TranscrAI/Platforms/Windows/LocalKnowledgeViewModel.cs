@@ -7,7 +7,8 @@ namespace TranscrAI.ViewModels;
 public sealed partial class LocalKnowledgeViewModel : ObservableObject
 {
     private readonly LocalSpeechModel _files;
-    private readonly KnowledgeBase _knowledge;
+    private readonly E5Cache _cache;
+    internal KnowledgeBase Index { get; }
     private readonly RecordingCaptureViewModel _capture;
     private readonly string _root;
     private FileSystemWatcher? _watcher;
@@ -19,10 +20,11 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
     internal LocalKnowledgeViewModel(NotebookStore store, LocalSpeechModel files, RecordingCaptureViewModel capture)
     {
         _root = store.AppData;
-        _knowledge = new(store);
+        _cache = new(files.ModelFolder(E5Embedding.Model));
+        Index = new(store, _cache.Rent);
         _files = files;
         _capture = capture;
-        Enabled = _knowledge.Enabled;
+        Enabled = Index.Enabled;
         if (Enabled) Status = "Ingeschakeld";
     }
 
@@ -140,7 +142,7 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
             }
             token.ThrowIfCancellationRequested();
             Status = "Index bijwerken…";
-            var index = await Task.Run(() => _knowledge.RefreshAsync(install, progress, token), token);
+            var index = await Task.Run(() => Index.RefreshAsync(install, progress, token), token);
             Status = $"{index.Indexed:N0} fragmenten" + (index.Skipped > 0 ? $" · {index.Skipped} bronnen overgeslagen" : "");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { Status = "Gestopt"; }
@@ -157,7 +159,7 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         {
             _running = null;
             Busy = false;
-            Enabled = _knowledge.Enabled;
+            Enabled = Index.Enabled;
             if (Enabled && _watcher is null) Start(refresh: false);
             if (_dirty) Schedule();
         }
@@ -176,7 +178,7 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         if (Busy) return;
         try
         {
-            _knowledge.Remove();
+            Index.Remove();
             StopWatching();
             _files.Remove(new[] { E5Embedding.Model });
             Status = "Uit";
@@ -185,7 +187,7 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         {
             Status = "Verwijderen niet voltooid. Sluit actieve zoekopdrachten en probeer opnieuw.";
         }
-        finally { Enabled = _knowledge.Enabled; }
+        finally { Enabled = Index.Enabled; }
     }
 
     private void StopWatching()
@@ -200,5 +202,6 @@ public sealed partial class LocalKnowledgeViewModel : ObservableObject
         _closed = true;
         StopWatching();
         _running?.Cancel();
+        _cache.Dispose();
     }
 }

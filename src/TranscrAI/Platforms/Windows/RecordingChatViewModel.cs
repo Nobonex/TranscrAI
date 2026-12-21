@@ -9,15 +9,18 @@ public sealed partial class RecordingChatViewModel : ObservableObject
 {
     private TranscriptDocument? _document;
     private readonly NotebookStore? _library;
+    private readonly KnowledgeBase? _knowledge;
     private readonly Func<string?>? _activeFolder;
     private LibraryScope _scope = new();
     public ModelsViewModel Models { get; }
     public ObservableCollection<RecordingAnswer> Turns { get; } = [];
 
-    internal RecordingChatViewModel(ModelsViewModel models, NotebookStore? library = null, Func<string?>? activeFolder = null)
+    internal RecordingChatViewModel(ModelsViewModel models, NotebookStore? library = null, Func<string?>? activeFolder = null,
+        KnowledgeBase? knowledge = null)
     {
         Models = models;
         _library = library;
+        _knowledge = knowledge;
         _activeFolder = activeFolder;
         Title = DefaultTitle;
         models.PropertyChanged += (_, e) =>
@@ -167,8 +170,7 @@ public sealed partial class RecordingChatViewModel : ObservableObject
                 {
                     await Task.Run(async () =>
                     {
-                        var knowledge = new KnowledgeBase(library);
-                        if (knowledge.Enabled)
+                        if (_knowledge is { Enabled: true } knowledge)
                         {
                             try
                             {

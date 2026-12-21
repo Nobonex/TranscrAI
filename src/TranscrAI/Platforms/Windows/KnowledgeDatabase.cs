@@ -26,7 +26,7 @@ internal sealed class KnowledgeDatabase : IDisposable
             setup.CommandText = """
                 PRAGMA secure_delete = ON;
                 CREATE TABLE IF NOT EXISTS chunks (
-                    id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, embedding BLOB NOT NULL
+                    id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, tokens INTEGER NOT NULL, embedding BLOB NOT NULL
                 );
                 CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(body, content='', contentless_delete=1);
                 INSERT INTO terms(terms, rank) VALUES('secure-delete', 1);
@@ -49,17 +49,18 @@ internal sealed class KnowledgeDatabase : IDisposable
         return (long)_allow.ExecuteScalar()! != 0;
     }
 
-    internal void Insert(string digest, string body, float[] vector)
+    internal void Insert(string digest, string body, int tokens, float[] vector)
     {
         // Only the two short writes take the database write lock, never inference.
         using var transaction = _db.BeginTransaction();
         using var cmd = _db.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = """
-            INSERT OR IGNORE INTO chunks(digest, embedding) VALUES ($digest, $embedding);
+            INSERT OR IGNORE INTO chunks(digest, tokens, embedding) VALUES ($digest, $tokens, $embedding);
             INSERT INTO terms(rowid, body) SELECT last_insert_rowid(), $body WHERE changes() = 1;
             """;
         cmd.Parameters.AddWithValue("$digest", digest);
+        cmd.Parameters.AddWithValue("$tokens", tokens);
         cmd.Parameters.AddWithValue("$embedding", MemoryMarshal.AsBytes(vector.AsSpan()).ToArray());
         cmd.Parameters.AddWithValue("$body", body);
         cmd.ExecuteNonQuery();
@@ -81,9 +82,9 @@ internal sealed class KnowledgeDatabase : IDisposable
         transaction.Commit();
     }
 
-    internal string[] Rank(string query, float[]? vector, bool lexical, int limit, CancellationToken token)
+    internal string[] Rank(string query, float[]? vector, bool lexical, int limit, int maxTokens, CancellationToken token)
     {
-        var scores = new Dictionary<string, double>();
+        var scores = new Dictionary<string, (double Score, int Tokens)>();
         void Merge(string sql, string? expression = null)
         {
             using var cmd = _db.CreateCommand();
@@ -97,7 +98,7 @@ internal sealed class KnowledgeDatabase : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 var key = reader.GetString(0);
-                scores[key] = scores.GetValueOrDefault(key) + 1d / (60 + ++rank);
+                scores[key] = (scores.GetValueOrDefault(key).Score + 1d / (60 + ++rank), reader.GetInt32(1));
             }
         }
 
@@ -112,7 +113,7 @@ internal sealed class KnowledgeDatabase : IDisposable
                 return TensorPrimitives.Dot(vector, MemoryMarshal.Cast<byte, float>(bytes));
             });
             Merge("""
-                SELECT digest FROM scope CROSS JOIN chunks USING(digest)
+                SELECT digest, tokens FROM scope CROSS JOIN chunks USING(digest)
                 ORDER BY similarity(embedding) DESC, digest LIMIT $limit
                 """);
         }
@@ -124,12 +125,25 @@ internal sealed class KnowledgeDatabase : IDisposable
                 .Distinct().Take(32).Select(t => $"\"{t}\"").ToArray();
             if (words.Length > 0)
                 Merge("""
-                    SELECT chunks.digest FROM terms JOIN chunks ON chunks.id=terms.rowid JOIN scope USING(digest)
+                    SELECT chunks.digest, tokens FROM terms JOIN chunks ON chunks.id=terms.rowid JOIN scope USING(digest)
                     WHERE terms MATCH $words ORDER BY bm25(terms), chunks.digest LIMIT $limit
                     """, string.Join(" OR ", words));
         }
         token.ThrowIfCancellationRequested();
-        return scores.OrderByDescending(s => s.Value).Take(limit).Select(s => s.Key).ToArray();
+        // Budget before the final permission check, so a warm keyword lookup
+        // never has to start E5 merely to count the returned text.
+        var remaining = maxTokens > 0 ? maxTokens : int.MaxValue;
+        var selected = new List<string>();
+        foreach (var (digest, result) in scores.OrderByDescending(s => s.Value.Score))
+        {
+            if (result.Tokens > remaining)
+                continue;
+            remaining -= result.Tokens;
+            selected.Add(digest);
+            if (selected.Count == limit)
+                break;
+        }
+        return selected.ToArray();
     }
 
     public void Dispose()

@@ -20,7 +20,8 @@ public partial class WorkspaceViewModel(
     public ModelsViewModel Models => Capture.Models;
     public DictionaryViewModel Dictionary => Detail.Dictionary;
     public RecordingChatViewModel Chat => field ??= new(Models);
-    public RecordingChatViewModel LibraryChat => field ??= new(Models, new NotebookStore(FileSystem.AppDataDirectory), () => ActiveFolder);
+    public RecordingChatViewModel LibraryChat => field ??= new(Models, new NotebookStore(FileSystem.AppDataDirectory),
+        () => ActiveFolder, Sharing.Knowledge.Index);
     public RecordingChatViewModel ActiveChat => ShowsLibraryChat ? LibraryChat : Chat;
     public bool ShowsLibraryChat => Section == WorkspaceSection.LibraryChat;
     public bool ShowsChat => Section is WorkspaceSection.Chat or WorkspaceSection.LibraryChat;

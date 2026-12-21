@@ -44,6 +44,9 @@ try
     await store.SaveAsync(page, changed, note, false, default, project);
     await knowledge.RefreshAsync(false, null, default);
     Check(encoder.Calls == 3, "Only changed fragment embedded");
+    var lexical = new KnowledgeBase(store, _ => throw new InvalidOperationException("Unexpected model load"));
+    var small = await lexical.SearchAsync("logistiek", new(), 1, "keyword", 64, default);
+    Check(small is [{ Text: "🚅" }], "Keyword budget skips oversized matches without loading E5");
     await store.DeletePageAsync(page, changed);
     await knowledge.RefreshAsync(false, null, default);
     using (var db = new SqliteConnection(new SqliteConnectionStringBuilder
