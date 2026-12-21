@@ -98,6 +98,7 @@ internal sealed class NotebookIndex
 
 internal sealed partial class NotebookStore(string appData)
 {
+    internal string AppData => appData;
     private readonly string _indexPath = Path.Combine(appData, "notitieprojecten.json");
     private readonly string _pages = Path.Combine(appData, "Opnames");
     internal string Folder(Guid page) => Path.Combine(_pages, page.ToString("N"));

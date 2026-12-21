@@ -23,7 +23,13 @@ public sealed partial class NotebookSharingViewModel : ObservableObject
 {
     private readonly NotebookStore _store;
 
-    internal NotebookSharingViewModel(NotebookStore store) => _store = store;
+    internal NotebookSharingViewModel(NotebookStore store, LocalSpeechModel files, RecordingCaptureViewModel capture)
+    {
+        _store = store;
+        Knowledge = new(store, files, capture);
+    }
+
+    public LocalKnowledgeViewModel Knowledge { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Empty))]

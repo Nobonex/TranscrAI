@@ -9,15 +9,18 @@ public sealed partial class RecordingChatViewModel : ObservableObject
 {
     private TranscriptDocument? _document;
     private readonly NotebookStore? _library;
+    private readonly KnowledgeBase? _knowledge;
     private readonly Func<string?>? _activeFolder;
     private LibraryScope _scope = new();
     public ModelsViewModel Models { get; }
     public ObservableCollection<RecordingAnswer> Turns { get; } = [];
 
-    internal RecordingChatViewModel(ModelsViewModel models, NotebookStore? library = null, Func<string?>? activeFolder = null)
+    internal RecordingChatViewModel(ModelsViewModel models, NotebookStore? library = null, Func<string?>? activeFolder = null,
+        KnowledgeBase? knowledge = null)
     {
         Models = models;
         _library = library;
+        _knowledge = knowledge;
         _activeFolder = activeFolder;
         Title = DefaultTitle;
         models.PropertyChanged += (_, e) =>
@@ -165,7 +168,21 @@ public sealed partial class RecordingChatViewModel : ObservableObject
                 var scope = _scope;
                 try
                 {
-                    await Task.Run(() => input.SearchAsync(library, scope, active, token), token);
+                    await Task.Run(async () =>
+                    {
+                        if (_knowledge is { Enabled: true } knowledge)
+                        {
+                            try
+                            {
+                                var sources = new KnowledgeScope(scope.ProjectId, scope.Notes, scope.Recordings,
+                                    SharedOnly: false, ActiveFolder: active);
+                                input.Prefer(await knowledge.SearchAsync(question, sources, 32, "hybrid", 0, token));
+                            }
+                            // The optional index must not disable ordinary chat or mark Qwen invalid.
+                            catch (Exception ex) when (KnowledgeBase.IsUnavailable(ex)) { }
+                        }
+                        await input.SearchAsync(library, scope, active, token);
+                    }, token);
                     token.ThrowIfCancellationRequested();
                 }
                 catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))

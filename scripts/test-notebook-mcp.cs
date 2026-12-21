@@ -1,6 +1,13 @@
 #!/usr/bin/env dotnet
 #:property PublishAot=false
 #:package ModelContextProtocol.Core@2.5.0
+#:package Microsoft.Data.Sqlite@11.0.1
+#:package org.k2fsa.sherpa.onnx@2.0.4
+#:package Microsoft.ML.OnnxRuntime.Managed@1.24.4
+#:package Tokenizers.HuggingFace@3.23.1
+#:include ../src/TranscrAI/Services/SpeechModelCatalog.cs
+#:include ../src/TranscrAI/Platforms/Windows/E5Embedding.cs
+#:include ../src/TranscrAI/Platforms/Windows/Knowledge*.cs
 #:include ../src/TranscrAI/Services/LocalJson.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
 #:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
@@ -15,7 +22,8 @@ using TranscrAI.Services;
 
 if (args is ["--serve-test", var directory])
 {
-    await NotebookMcp.RunAsync(new NotebookStore(directory));
+    var host = new NotebookStore(directory);
+    await NotebookMcp.RunAsync(host, knowledge: new KnowledgeBase(host, _ => new TestEmbedding()));
     return;
 }
 
@@ -87,8 +95,8 @@ try
 
     var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
     Check(client.ServerInfo?.Name == "transcrai" && tools.Select(t => t.Name).Order().SequenceEqual(
-        ["create_page", "get_page", "get_transcript", "list_pages", "list_projects", "list_transcripts", "move_page",
-         "search_pages", "search_transcripts", "update_page"]),
+        ["create_page", "get_context", "get_index_status", "get_page", "get_transcript", "list_pages", "list_projects", "list_transcripts", "move_page",
+         "search_knowledge", "search_pages", "search_transcripts", "update_page"]),
         "StdioHandshakeAndDiscovery");
     var projects = await Call("list_projects");
     Check(projects.EnumerateArray().Select(p => (p.GetProperty("projectId").GetGuid(),
@@ -108,6 +116,23 @@ try
         (await SessionNote.ReadAsync(store.Folder(privateId)))?.Text == "Vertrouwelijk" &&
         (await SessionNote.ReadAsync(store.Folder(loose)))?.Text == "Losse inhoud",
         "PrivateNotesStayHidden");
+    var knowledge = new KnowledgeBase(store, _ => new TestEmbedding());
+    Check(!(await Call("get_index_status")).GetProperty("enabled").GetBoolean(), "IndexIsOptIn");
+    await Call("search_knowledge", new { query = "overleg" }, "disabled");
+    var built = await knowledge.RefreshAsync(true, null, default);
+    Check(built.Indexed == 3 && (await Call("get_index_status")).GetProperty("indexed").GetInt32() == 1,
+        "IndexStatusHidesPrivateAndLooseSources");
+    await Call("get_index_status", new { projectId = secret.Id }, "not shared");
+    await Call("search_knowledge", new { query = "overleg", projectId = secret.Id }, "not shared");
+    await Call("get_context", new { query = " " }, "search term");
+    await Call("search_knowledge", new { query = "test", topK = 900 }, "topK");
+    await Call("search_knowledge", new { query = "test", sourceTypes = new[] { "audio" } }, "note");
+    var semantic = await Call("search_knowledge", new { query = "Vertrouwelijk", mode = "semantic", topK = 1 });
+    Check(semantic.GetArrayLength() == 1 && semantic[0].GetProperty("pageId").GetGuid() == meeting &&
+        !semantic.ToString().Contains("Vertrouwelijk"), "PrivateNearestNeighboursExcludedBeforeTopK");
+    Check((await Call("search_knowledge", new { query = "Vertrouwelijk", mode = "keyword" })).GetArrayLength() == 0 &&
+        (await Call("search_knowledge", new { query = "verslag", mode = "keyword" }))[0].GetProperty("text").GetString() == original.Text,
+        "KeywordMatchesOnlySharedContent");
     var page = await Call("get_page", new { pageId = meeting });
     var current = page.GetProperty("revision").GetString();
     Check(page.GetProperty("format").GetString() == "text" && page.GetProperty("content").GetString() == "Beknopt verslag" &&
@@ -164,7 +189,7 @@ try
     for (var i = 0; i < 49; i++)
     {
         var id = Guid.NewGuid();
-        await store.SaveAsync(id, original, null, true, shared.Id, shared);
+        await store.SaveAsync(id, original with { Text = "Extra pagina" }, null, true, shared.Id, shared);
         expectedIds.Add(id);
     }
     var first = await Call("list_pages", new { projectId = shared.Id });
@@ -283,7 +308,29 @@ try
         passage.GetProperty("text").GetString() == demo[50].Text && !end.ToString().Contains("Oud bedrag") &&
         !end.ToString().Contains("Onbevestigde") && !end.ToString().Contains("audiopad") && !end.ToString().Contains(root),
         "TranscriptPagesOnlyExposeSavedTextAndCitationMetadata");
-    await store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Private);
+    var context = await Call("get_context", new { query = "begroting", projectId = shared.Id, maxTokens = 64 });
+    var top = context[0];
+    Check(top.GetProperty("recordingId").GetGuid() == recording && top.GetProperty("matchOffset").GetInt32() == 50 &&
+        top.GetProperty("timestamp").Deserialize<TimeSpan>().TotalSeconds == 50 &&
+        context.EnumerateArray().Sum(hit => hit.GetProperty("text").GetString()!.Length) <= 64 &&
+        !context.ToString().Contains("Verborgen") && !context.ToString().Contains("Oud bedrag") &&
+        !context.ToString().Contains("Onbevestigde") && !context.ToString().Contains("audiopad"),
+        "HybridContextCitesApprovedTextWithinBudget");
+    var onlyNotes = await Call("search_knowledge", new { query = "begroting", sourceTypes = new[] { "note" } });
+    Check(onlyNotes.EnumerateArray().All(hit => hit.GetProperty("sourceType").GetString() == "note") &&
+        (await Call("search_knowledge", new { query = "Beknopt", mode = "keyword" })).GetArrayLength() == 0,
+        "ChangedPagesAndIndependentTypeFilter");
+    var revoke = new KnowledgeBase(store, _ => new TestEmbedding(() =>
+        store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Private).GetAwaiter().GetResult()));
+    try
+    {
+        await revoke.SearchAsync("begroting", new(shared.Id), 3, "hybrid", 0, default);
+        throw new InvalidOperationException("Revoked project remained visible");
+    }
+    catch (NotebookException) { Check(true, "RightsRecheckedAfterInference"); }
+    Check((await Call("search_knowledge", new { query = "begroting", mode = "keyword" })).GetArrayLength() == 0,
+        "RevokedVectorsIneligible");
+    await Call("get_context", new { query = "begroting", projectId = shared.Id }, "not shared");
     await Call("get_transcript", new { recordingId = recording }, "not shared");
     Check((await Call("list_transcripts")).GetProperty("transcripts").GetArrayLength() == 0, "TranscriptRevocationIsImmediate");
     await Call("get_page", new { pageId = meeting }, "not shared");
@@ -292,11 +339,46 @@ try
         (await Call("search_pages", new { query = "Jaarplan" })).GetProperty("pages").GetArrayLength() == 0 &&
         (await SessionNote.ReadAsync(store.Folder(meeting)))?.Markdown == diagram,
         "RevokeDuringSession");
+
+    // Two equally frequent words. Duplicate whichever one ranks first in a
+    // private note: only a search that includes that note may change order.
+    var travel = Guid.NewGuid();
+    Directory.CreateDirectory(store.Folder(travel));
+    var vehicles = new[] { "", " \t ", "auto", "taxi", "bus", "metro", "trein", "fiets" };
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(travel), "transcript.json"), new
+    {
+        Title = "Reis",
+        Segments = vehicles.Select((word, i) => new TranscriptSegment(TimeSpan.FromSeconds(i), "Sam", word))
+    });
+    await store.AssignRecordingAsync(travel, null, second);
+    async Task<string[]> TravelHits(Guid? projectId = null, string[]? sourceTypes = null) =>
+        (await Call("search_knowledge", new { query = "auto taxi", mode = "keyword", projectId, sourceTypes }))
+            .EnumerateArray().Select(hit => hit.GetProperty("text").GetString()!).ToArray();
+
+    var order = await TravelHits();
+    Check(order.Order().SequenceEqual(["auto", "taxi"]), "BothTravelTermsMatch");
+    var car = (await Call("search_knowledge", new { query = "auto", mode = "keyword" }))[0];
+    var offset = car.GetProperty("matchOffset").GetInt32();
+    Check(car.GetProperty("recordingId").GetGuid() == travel && offset == 2 &&
+        (await Call("get_transcript", new { recordingId = travel, offset }))
+        .GetProperty("passages")[0].GetProperty("text").GetString() == "auto", "McpOffsetIncludesBlankPassages");
+    await store.SaveAsync(Guid.NewGuid(), new("Reis", order[0], original.CreatedAt), null, true, secret.Id);
+    await knowledge.RefreshAsync(false, null, default);
+    Check((await TravelHits()).SequenceEqual(order), "PrivateTermsDoNotChangeSharedRanking");
+    await store.ChangeAccessAsync(secret, NotebookAccess.Read);
+    Check((await TravelHits()).SequenceEqual([order[1], order[0], order[0]]) &&
+        (await TravelHits(second.Id)).SequenceEqual(order) &&
+        (await TravelHits(sourceTypes: ["transcript"])).SequenceEqual(order), "RankingUsesOnlySelectedSources");
+    await store.ChangeAccessAsync(secret with { Access = NotebookAccess.Read }, NotebookAccess.Private);
+    Check((await TravelHits()).SequenceEqual(order), "RevokedTermsStopAffectingRanking");
+
     var indexPath = Path.Combine(root, "notitieprojecten.json");
+    var pageCount = store.PageIds().Count();
     await File.WriteAllTextAsync(indexPath, "{");
     await Call("list_projects", error: "unavailable");
+    await Call("search_knowledge", new { query = "begroting" }, "unavailable");
     await Call("create_page", new { projectId = second.Id, title = "Fout" }, "unavailable");
-    Check(await File.ReadAllTextAsync(indexPath) == "{" && store.PageIds().Count() == 54, "UnreadableIndexFailsClosed");
+    Check(await File.ReadAllTextAsync(indexPath) == "{" && store.PageIds().Count() == pageCount, "UnreadableIndexFailsClosed");
 }
 finally { Directory.Delete(root, true); }
 Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");
@@ -304,4 +386,17 @@ Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");
 public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
 {
     public bool HasNotes { get; init; }
+}
+
+// Deterministic two-dimensional fixtures for the stdio process. A literal
+// private match outranks every shared vector if filtering happens too late.
+internal sealed class TestEmbedding(Action? beforeQuery = null) : IEmbedding
+{
+    public float[] Encode(string text, bool query)
+    {
+        if (query) beforeQuery?.Invoke();
+        return text.Contains("Vertrouwelijk") || text.Contains("begroting") ? [1, 0] : [0, 1];
+    }
+    public int CountTokens(string text) => text.Length;
+    public void Dispose() { }
 }

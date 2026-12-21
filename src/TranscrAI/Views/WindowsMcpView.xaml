@@ -12,6 +12,19 @@
             <Button Grid.Column="2" Text="MCP-configuratie kopiëren" Style="{StaticResource SecondaryButton}"
                     Command="{Binding CopyConfigurationCommand}" />
         </Grid>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="2">
+            <Label Text="Lokale kennisbank · Multilingual E5 Base" FontFamily="OpenSansSemibold" />
+            <Label Grid.Row="1" Text="{Binding Knowledge.Status}" Style="{StaticResource MutedLabel}" />
+            <Button Grid.Column="1" Grid.RowSpan="2" Text="{Binding Knowledge.ActionLabel}"
+                    Style="{StaticResource SecondaryButton}" Command="{Binding Knowledge.RefreshCommand}"
+                    IsVisible="{Binding Knowledge.Idle}" />
+            <Button Grid.Column="1" Grid.RowSpan="2" Text="Stoppen" Style="{StaticResource SecondaryButton}"
+                    Command="{Binding Knowledge.CancelCommand}" IsVisible="{Binding Knowledge.Busy}" />
+            <Button Grid.Column="2" Grid.RowSpan="2" Text="Verwijderen" Style="{StaticResource SecondaryButton}"
+                    SemanticProperties.Description="Lokale kennisbank verwijderen"
+                    Command="{Binding Knowledge.RemoveCommand}" IsVisible="{Binding Knowledge.HasFiles}"
+                    IsEnabled="{Binding Knowledge.Idle}" />
+        </Grid>
         <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />
         <Label Text="Nog geen projecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" />
         <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Projects}">

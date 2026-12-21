@@ -50,6 +50,7 @@ public partial class App : Application
             tray.RemoveIcon();
             page.FloatingMenu?.Dispose();
             page.ViewModel.Teams.Stop();
+            page.ViewModel.Sharing.Knowledge.Close();
             page.ViewModel.Chat.Reset();
             page.ViewModel.LibraryChat.Reset();
             page.ViewModel.Updates.OnClosing();
@@ -64,6 +65,7 @@ public partial class App : Application
         window.Created += (_, _) =>
         {
             _ = Task.Run(() => NoteDictation.RemoveAbandoned(FileSystem.CacheDirectory));
+            page.ViewModel.Sharing.Knowledge.Start();
             _ = page.ViewModel.Updates.CheckCommand.ExecuteAsync(null);
             if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native)
                 return;
