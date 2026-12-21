@@ -23,8 +23,9 @@ De gebruiker kan een opname starten, een bestaande sessie openen of op Windows e
 
 ### Notities op Windows
 
-**Notities** doorzoekt pagina’s, projecten en notitietekst. Een losse notitie krijgt de opgegeven titel of verschijnt onder de eerste tekstregel. Lege nieuwe notities worden overgeslagen.
+**Notities** doorzoekt pagina’s, projecten en notitietekst. Een losse notitie krijgt de opgegeven titel of verschijnt onder de eerste tekstregel. Een leeg concept met een subpagina of een handmatig gekozen plek in de volgorde wordt bewaard als **Naamloze notitie**.
 
+- In de projectboom verplaatst de gebruiker een pagina met haar subpagina’s door de titel te verslepen. Een kader markeert de nieuwe bovenliggende pagina of map. Een lijn markeert de plaats in de volgorde op hetzelfde niveau als de doelpagina. De volgorde blijft bewaard na herstart.
 - Tijdens een handmatige opname of Teams-gesprek kan de gebruiker wisselen tussen **Transcript**, **Mijn notities** en, bij voldoende ruimte, **Naast elkaar**. Bij verkleinen vanuit de gedeelde weergave blijft het schrijfvlak open. **Tijd invoegen** gebruikt de tijdlijn van het transcript.
 - In een losse notitie of na de opname zet **Dicteren** lokaal herkende microfoonspraak bij de cursor. In **Naast elkaar** blijft het opgeslagen transcript doorzoekbaar. De tijdelijke dictaatopname wordt na verwerking verwijderd. Opname en dictatie gebruiken de microfoon nooit tegelijk.
 - Bewaar notities automatisch, bij `Ctrl+S` en voor het verlaten van de sessie. Bij een schrijffout blijft de tekst beschikbaar met **Opnieuw proberen**. Een onleesbare notitie is beveiligd tegen overschrijven.

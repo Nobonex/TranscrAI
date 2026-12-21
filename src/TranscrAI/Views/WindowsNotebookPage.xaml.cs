@@ -1,4 +1,3 @@
-using TranscrAI.Services;
 using TranscrAI.ViewModels;
 using Native = Microsoft.UI.Xaml.Controls;
 using WinXaml = Microsoft.UI.Xaml;
@@ -91,15 +90,6 @@ public partial class WindowsNotebookPage : ContentView
         Filter();
         if (await dialog.ShowAsync() != Native.ContentDialogResult.Primary || list.SelectedItem is not NotebookRow target)
             return;
-        var parent = target.Id;
-        var project = book.ProjectOf(parent);
-        if (project is { Access: not NotebookAccess.Private } && project.Id != book.ProjectOf(id)?.Id)
-        {
-            var rights = project.Access == NotebookAccess.Write ? "lezen en bewerken" : "lezen";
-            if (!await page.DisplayAlertAsync($"Verplaatsen naar ‘{project.Title}’?",
-                $"MCP-clients kunnen deze pagina en de subpagina’s dan {rights}.", "Verplaatsen", "Annuleren"))
-                return;
-        }
-        await book.MoveAsync(id, parent);
+        await page.ViewModel.MovePageAsync(id, new NotebookDrop(target.Id));
     }
 }

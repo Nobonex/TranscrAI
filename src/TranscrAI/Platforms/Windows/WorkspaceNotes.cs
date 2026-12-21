@@ -123,6 +123,19 @@ public partial class WorkspaceViewModel
 
     internal Task DeletePageAsync() => Book.DeleteCurrentAsync(ActiveFolder);
 
+    internal async Task MovePageAsync(Guid id, NotebookDrop drop)
+    {
+        var project = Book.ProjectOf(drop.Parent);
+        if (project is { Access: not NotebookAccess.Private } && project.Id != Book.ProjectOf(id)?.Id)
+        {
+            var rights = project.Access == NotebookAccess.Write ? "lezen en bewerken" : "lezen";
+            if (!await Application.Current!.Windows.First().Page!.DisplayAlertAsync($"Verplaatsen naar ‘{project.Title}’?",
+                $"MCP-clients kunnen deze pagina en de subpagina’s dan {rights}.", "Verplaatsen", "Annuleren"))
+                return;
+        }
+        await Book.MoveAsync(id, drop);
+    }
+
     internal Task NotebookActionAsync(Func<Task> action) => SwitchAsync(async () =>
     {
         if (!ShowsNotebook)

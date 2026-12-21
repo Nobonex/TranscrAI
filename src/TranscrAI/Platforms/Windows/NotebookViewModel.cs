@@ -3,6 +3,25 @@ using TranscrAI.Services;
 
 namespace TranscrAI.ViewModels;
 
+internal sealed record NotebookDrop(Guid Parent, Guid? Sibling = null, bool After = false);
+
+internal sealed class NotebookBranch(Guid id, Guid parent, int height, HashSet<Guid> pages)
+{
+    internal Guid Id => id;
+
+    internal NotebookDrop? DropTarget(NotebookRow target, double relativeY = .5)
+    {
+        if (pages.Contains(target.Id) || relativeY is < 0 or > 1)
+            return null;
+        // The middle nests the branch; the edges insert it at the target's level.
+        var beside = !target.IsProject && relativeY is < .25 or > .75;
+        var parentLevel = beside ? target.Level - 1 : target.Level;
+        if (parentLevel + height > NotebookIndex.MaxDepth || (!beside && target.Id == parent))
+            return null;
+        return beside ? new(target.Parent, target.Id, relativeY > .75) : new(target.Id);
+    }
+}
+
 public sealed record NotebookRow(Guid Id, Guid Parent, string Title, string Path, int Level, bool IsProject,
     bool IsCurrent, bool Expanded, bool HasChildren, bool HasRecording, bool Shared)
 {
@@ -52,9 +71,10 @@ public sealed partial class NotebookViewModel : ObservableObject
     internal Guid CurrentParent => Current is { } note ? ParentOf(note.Id) : Guid.Empty;
     internal IEnumerable<NotebookRow> Destinations(Guid page)
     {
-        var parent = ParentOf(page);
+        if (BranchForMove(page) is not { } branch)
+            yield break;
         var choices = BuildRows(null, expandAll: true)
-            .Where(row => row.Id != parent && !IsBelow(row.Id, page))
+            .Where(row => branch.DropTarget(row) is not null)
             .OrderByDescending(row => row.IsProject).ToArray();
         // Distinguish identically named siblings in outline order, only in
         // the picker. Reserve existing names before numbering any duplicates.
@@ -122,10 +142,13 @@ public sealed partial class NotebookViewModel : ObservableObject
 
     private void RefreshRows() => Rows = BuildRows(Search?.Trim(), expandAll: false).ToArray();
 
+    private IEnumerable<PageSummary> OrderedPages() => _pages.Values
+        .OrderBy(p => _index.Rank(p.Id)).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id);
+
     private IEnumerable<NotebookRow> BuildRows(string? query, bool expandAll)
     {
         var filter = !string.IsNullOrEmpty(query);
-        var children = _pages.Values.OrderByDescending(p => p.CreatedAt).ToLookup(p => ParentOf(p.Id));
+        var children = OrderedPages().ToLookup(p => ParentOf(p.Id));
         var hits = new HashSet<Guid>();
         bool Match(string value) => value.Contains(query!, StringComparison.CurrentCultureIgnoreCase);
         if (filter)
@@ -352,8 +375,35 @@ public sealed partial class NotebookViewModel : ObservableObject
         Reveal(Current?.Id ?? Guid.Empty);
     }
 
-    internal async Task MoveAsync(Guid id, Guid parent)
+    internal NotebookBranch? BranchForMove(Guid id)
     {
+        if (!_pages.ContainsKey(id))
+            return null;
+        // Include hidden descendants once at drag start, not on each pointer move.
+        var children = _pages.Keys.ToLookup(ParentOf);
+        var pages = new HashSet<Guid>();
+        int Height(Guid page)
+        {
+            pages.Add(page);
+            return 1 + children[page].Select(Height).DefaultIfEmpty().Max();
+        }
+        return new(id, ParentOf(id), Height(id), pages);
+    }
+
+    internal Task MoveAsync(Guid id, Guid parent) => MoveAsync(id, new NotebookDrop(parent));
+
+    internal async Task MoveAsync(Guid id, NotebookDrop drop)
+    {
+        var parent = drop.Parent;
+        // A blank, unsaved page needs an identity on disk before it can have
+        // children or take a persistent position among siblings.
+        if (Current is { IsNewNote: true } blank && (blank.Id == parent || blank.Id == drop.Sibling ||
+            (blank.Id == id && drop.Sibling.HasValue)))
+        {
+            blank.Title = blank.Snapshot.DisplayTitle();
+            if (!await blank.FlushAsync())
+                return;
+        }
         if (Current is { IsNewNote: true } draft && draft.Id == id)
         {
             _index.CheckParent(id, parent);
@@ -361,7 +411,19 @@ public sealed partial class NotebookViewModel : ObservableObject
         }
         else
         {
-            await _store.MoveAsync(id, parent, _index.Parent(id), ProjectOf(id), ProjectOf(parent));
+            (Guid Id, int PreviousRank)[]? order = null;
+            if (drop.Sibling is { } sibling)
+            {
+                // Include filtered and collapsed siblings, not just the visible rows.
+                var ids = OrderedPages().Where(p => p.Id != id && ParentOf(p.Id) == parent &&
+                    !(Current is { IsNewNote: true } pending && p.Id == pending.Id)).Select(p => p.Id).ToList();
+                var position = ids.IndexOf(sibling);
+                if (position < 0)
+                    throw new NotebookException("De bestemming is gewijzigd. Vernieuw de lijst en probeer opnieuw.");
+                ids.Insert(position + (drop.After ? 1 : 0), id);
+                order = ids.Select(page => (page, _index.Rank(page))).ToArray();
+            }
+            await _store.MoveAsync(id, parent, _index.Parent(id), ProjectOf(id), ProjectOf(parent), order);
             _index = await _store.ReadIndexAsync();
         }
         if (Current is { } current && IsBelow(current.Id, id))
