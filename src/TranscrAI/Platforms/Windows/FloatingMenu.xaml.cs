@@ -19,6 +19,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private const string LeftKey = "windows.floating-menu.left";
     private const string TopKey = "windows.floating-menu.top";
     private readonly Xaml.Window _owner;
+    private readonly Action _openWorkspace;
     private readonly WorkspaceViewModel _workspace;
     private readonly IPreferences _preferences;
     private readonly FloatingWindow _button;
@@ -41,10 +42,11 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private bool _closing;
     private bool _disposed;
 
-    internal FloatingMenu(Xaml.Window owner, WorkspaceViewModel workspace, IPreferences preferences)
+    internal FloatingMenu(Xaml.Window owner, WorkspaceViewModel workspace, IPreferences preferences, Action openWorkspace)
     {
         InitializeComponent();
         _owner = owner;
+        _openWorkspace = openWorkspace;
         _workspace = workspace;
         _preferences = preferences;
         if (preferences.ContainsKey(LeftKey) && preferences.ContainsKey(TopKey))
@@ -225,7 +227,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         _keyboard = false;
         _view = Quick.Active ? View.Compact : View.Closed;
         Refresh();
-        if (returnFocus)
+        if (returnFocus && _owner.AppWindow.IsVisible)
             _owner.Activate();
     }
 
@@ -453,18 +455,11 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     private void OpenWorkspace(WorkspaceSection? section)
     {
         Dismiss();
-        ActivateWorkspace();
+        _openWorkspace();
         if (section is null)
             _workspace.NewNoteCommand.Execute(null);
         else
             _workspace.NavigateCommand.Execute(section);
-    }
-
-    private void ActivateWorkspace()
-    {
-        if (_owner.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
-            presenter.Restore();
-        _owner.Activate();
     }
 
     // These topmost windows otherwise remain interactive in front of the
@@ -484,7 +479,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
 
     internal async Task<bool> ConfirmDiscardAsync()
     {
-        ActivateWorkspace();
+        _openWorkspace();
         var dialog = new Native.ContentDialog
         {
             XamlRoot = _owner.Content.XamlRoot, RequestedTheme = RequestedTheme,

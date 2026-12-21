@@ -31,6 +31,17 @@ public partial class WorkspaceViewModel(
     public bool ShowsNavigation => !ShowsWizard;
 
     private const string FloatingMenuKey = "windows.floating-menu.enabled";
+    private const string MinimizeToTrayKey = "windows.minimize-to-tray";
+
+    public bool MinimizeToTray
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+                preferences.Set(MinimizeToTrayKey, value);
+        }
+    } = preferences.Get(MinimizeToTrayKey, false);
 
     public bool FloatingMenuEnabled
     {

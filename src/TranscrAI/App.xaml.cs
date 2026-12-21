@@ -35,6 +35,7 @@ public partial class App : Application
         window.Stopped += (_, _) => page.ViewModel.Detail.ClosePlayback();
         window.Destroying += (_, _) => page.Detach();
 #else
+        var tray = _services.GetRequiredService<WinUI.SystemTray>();
         var window = new Window(page)
         {
             Title = "TranscrAI",
@@ -46,6 +47,7 @@ public partial class App : Application
         };
         window.Destroying += (_, _) =>
         {
+            tray.RemoveIcon();
             page.FloatingMenu?.Dispose();
             page.ViewModel.Teams.Stop();
             page.ViewModel.Chat.Reset();
@@ -66,11 +68,19 @@ public partial class App : Application
             if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native)
                 return;
 
-            page.FloatingMenu = new WinUI.FloatingMenu(native, page.ViewModel, _services.GetRequiredService<IPreferences>());
+            page.FloatingMenu = new WinUI.FloatingMenu(native, page.ViewModel,
+                _services.GetRequiredService<IPreferences>(), () => tray.Open(native));
             var closingConfirmed = false;
             var confirming = false;
             native.AppWindow.Closing += async (_, args) =>
             {
+                if (!closingConfirmed && !confirming && !tray.Exiting && page.ViewModel.MinimizeToTray)
+                {
+                    args.Cancel = true;
+                    tray.Hide(native);
+                    return;
+                }
+
                 var capture = page.ViewModel.Capture;
                 var checkEdits = page.ViewModel.ShowsDetail && page.ViewModel.Detail.RequiresLeaveCheck;
                 // Include changes still in the WebView message queue.

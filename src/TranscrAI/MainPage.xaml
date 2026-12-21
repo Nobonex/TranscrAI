@@ -317,6 +317,12 @@
                         <Switch Grid.Column="2" IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
                                 IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
                     </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <Label Text="Bij sluiten minimaliseren naar het systeemvak" FontFamily="OpenSansSemibold"
+                               VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding MinimizeToTray, Mode=TwoWay}"
+                                SemanticProperties.Description="Bij sluiten minimaliseren naar het systeemvak" />
+                    </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
