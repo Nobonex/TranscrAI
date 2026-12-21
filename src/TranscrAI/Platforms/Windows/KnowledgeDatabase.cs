@@ -104,24 +104,41 @@ internal sealed class KnowledgeDatabase : IDisposable
         }, isDeterministic: true);
     }
 
+    // The window counts matching documents per term after grouping occurrences
+    // in the allowed scope. Only then exclude hits larger than the total budget.
+    private const string KeywordScores = """
+        WITH corpus AS (
+            SELECT count(*) AS documents, avg(max(1, tokens)) AS average
+            FROM scope CROSS JOIN chunks USING(digest)
+        ), hits AS (
+            SELECT digest, tokens, count(*) AS tf, count(*) OVER (PARTITION BY o.term) AS df
+            FROM keywords k CROSS JOIN occurrences o ON o.term = k.term
+            JOIN chunks ON chunks.id = o.doc JOIN scope USING(digest)
+            GROUP BY o.term, o.doc
+        )
+        SELECT digest, tokens, sum(bm25_term(tf, df, documents, max(1, tokens), average)) AS score
+        FROM hits CROSS JOIN corpus WHERE tokens <= $budget GROUP BY digest
+        """;
+
+    private const string SemanticScores = """
+        SELECT digest, tokens, similarity(embedding) AS score
+        FROM scope CROSS JOIN chunks USING(digest) WHERE tokens <= $budget
+        """;
+
+    // Fuse complete rankings in SQLite. A fixed shortlist can run out of
+    // candidates while a later match still fits the remaining text budget.
+    private const string HybridScores = $"""
+        WITH semantic AS ({SemanticScores}), lexical AS ({KeywordScores}), ranks AS (
+            SELECT digest, tokens, row_number() OVER (ORDER BY score DESC, digest) AS position FROM semantic
+            UNION ALL
+            SELECT digest, tokens, row_number() OVER (ORDER BY score DESC, digest) AS position FROM lexical
+        )
+        SELECT digest, tokens, sum(1.0 / (60 + position)) AS score FROM ranks GROUP BY digest
+        """;
+
     internal string[] Rank(string query, float[]? vector, bool lexical, int limit, int maxTokens, CancellationToken token)
     {
-        var scores = new Dictionary<string, (double Score, int Tokens)>();
-        void Merge(string sql)
-        {
-            using var cmd = _db.CreateCommand();
-            cmd.CommandText = sql;
-            cmd.Parameters.AddWithValue("$limit", Math.Max(40, limit * 3));
-            using var reader = cmd.ExecuteReader();
-            int rank = 0;
-            while (reader.Read())
-            {
-                token.ThrowIfCancellationRequested();
-                var key = reader.GetString(0);
-                scores[key] = (scores.GetValueOrDefault(key).Score + 1d / (60 + ++rank), reader.GetInt32(1));
-            }
-        }
-
+        token.ThrowIfCancellationRequested();
         if (vector is not null)
         {
             // Unit vectors, so a SIMD dot product is exact cosine similarity.
@@ -132,10 +149,6 @@ internal sealed class KnowledgeDatabase : IDisposable
                     throw new InvalidDataException();
                 return TensorPrimitives.Dot(vector, MemoryMarshal.Cast<byte, float>(bytes));
             });
-            Merge("""
-                SELECT digest, tokens FROM scope CROSS JOIN chunks USING(digest)
-                ORDER BY similarity(embedding) DESC, digest LIMIT $limit
-                """);
         }
         if (lexical)
         {
@@ -143,41 +156,34 @@ internal sealed class KnowledgeDatabase : IDisposable
                 .Select(m => m.Value).Where(t => t is not ("de" or "het" or "en" or "een" or "van" or "is"
                     or "hoe" or "wat" or "waarom" or "wie" or "welke" or "the" or "and" or "what"))
                 .Distinct().Take(32).ToArray();
-            if (words.Length > 0)
-            {
+            lexical = words.Length > 0;
+            if (lexical)
                 PrepareKeywords(string.Join(' ', words));
-                // Group only eligible postings. The window counts matching
-                // documents per term after combining repeats in each document.
-                Merge("""
-                    WITH corpus AS (
-                        SELECT count(*) AS documents, avg(max(1, tokens)) AS average
-                        FROM scope CROSS JOIN chunks USING(digest)
-                    ), hits AS (
-                        SELECT digest, tokens, count(*) AS tf, count(*) OVER (PARTITION BY o.term) AS df
-                        FROM keywords k CROSS JOIN occurrences o ON o.term = k.term
-                        JOIN chunks ON chunks.id = o.doc JOIN scope USING(digest)
-                        GROUP BY o.term, o.doc
-                    )
-                    SELECT digest, tokens FROM hits CROSS JOIN corpus
-                    GROUP BY digest
-                    ORDER BY sum(bm25_term(tf, df, documents, max(1, tokens), average)) DESC, digest LIMIT $limit
-                    """);
-            }
         }
-        token.ThrowIfCancellationRequested();
+        if (!lexical && vector is null)
+            return [];
+
         // Budget before the final permission check, so a warm keyword lookup
         // never has to start E5 merely to count the returned text.
         var remaining = maxTokens > 0 ? maxTokens : int.MaxValue;
+        using var cmd = _db.CreateCommand();
+        var scores = vector is null ? KeywordScores : lexical ? HybridScores : SemanticScores;
+        cmd.CommandText = scores + " ORDER BY score DESC, digest";
+        cmd.Parameters.AddWithValue("$budget", remaining);
+        using var reader = cmd.ExecuteReader();
         var selected = new List<string>();
-        foreach (var (digest, result) in scores.OrderByDescending(s => s.Value.Score))
+        while (reader.Read())
         {
-            if (result.Tokens > remaining)
+            token.ThrowIfCancellationRequested();
+            var tokens = reader.GetInt32(1);
+            if (tokens > remaining)
                 continue;
-            remaining -= result.Tokens;
-            selected.Add(digest);
-            if (selected.Count == limit)
+            remaining -= tokens;
+            selected.Add(reader.GetString(0));
+            if (selected.Count == limit || remaining == 0)
                 break;
         }
+        token.ThrowIfCancellationRequested();
         return selected.ToArray();
     }
 

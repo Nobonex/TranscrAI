@@ -61,6 +61,47 @@ try
     Check(!knowledge.Enabled && (await store.ReadIndexAsync()).Project(project.Id) == project,
         "Remove cache without removing projects");
 
+    // Both rankings put 40 longer matches ahead of the only 64-token match.
+    using (var db = new KnowledgeDatabase(":memory:", create: true))
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var key = $"long-{i:D2}";
+            db.Include(key);
+            db.Insert(key, "metro metro metro", 65, [1, 0]);
+        }
+        db.Include("short");
+        db.Insert("short", "metro", 64, [0, 1]);
+        foreach (var mode in new[] { "keyword", "semantic", "hybrid" })
+        {
+            string[] Search(int topK, int budget) => db.Rank("metro", mode == "keyword" ? null : [1, 0],
+                mode != "semantic", topK, budget, default);
+            Check(Search(1, 64) is ["short"], $"SkipOversizedCandidates_{mode}");
+            Check(Search(2, 129) is ["long-00", "short"], $"FillRemainingBudget_{mode}");
+            Check(Search(2, 128) is ["long-00"] && Search(1, 130) is ["long-00"] &&
+                Search(2, 0) is ["long-00", "long-01"], $"RespectBudgetAndTopK_{mode}");
+        }
+    }
+
+    using (var db = new KnowledgeDatabase(":memory:", create: true))
+    {
+        // Opposite rankings: the second semantic hit is also second by term frequency.
+        void Add(string key, string body, float[] vector)
+        {
+            db.Include(key);
+            db.Insert(key, body, 32, vector);
+        }
+        Add("a", "café", [1, 0]);
+        Add("b", "café café café", [0.8f, 0.6f]);
+        Add("c", "café café", [0.6f, 0.8f]);
+        Add("d", "café café café café", [0, 1]);
+        Check(db.Rank("cafe", null, true, 1, 64, default) is ["d"] &&
+            db.Rank("cafe", [1, 0], false, 1, 64, default) is ["a"] &&
+            db.Rank("cafe", [1, 0], true, 1, 64, default) is ["b"], "FuseBothRankingsBeforeTopK");
+        Check(db.Rank("de", null, true, 1, 64, default) is [] &&
+            db.Rank("de", [1, 0], true, 1, 64, default) is ["a"], "StopWordsKeepOnlySemanticMatches");
+    }
+
     if (args is [var folder])
     {
         var answer = Guid.NewGuid();
