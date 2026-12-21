@@ -344,7 +344,7 @@ try
     // private note: only a search that includes that note may change order.
     var travel = Guid.NewGuid();
     Directory.CreateDirectory(store.Folder(travel));
-    var vehicles = new[] { "auto", "taxi", "bus", "metro", "trein", "fiets" };
+    var vehicles = new[] { "", " \t ", "auto", "taxi", "bus", "metro", "trein", "fiets" };
     await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(travel), "transcript.json"), new
     {
         Title = "Reis",
@@ -357,6 +357,11 @@ try
 
     var order = await TravelHits();
     Check(order.Order().SequenceEqual(["auto", "taxi"]), "BothTravelTermsMatch");
+    var car = (await Call("search_knowledge", new { query = "auto", mode = "keyword" }))[0];
+    var offset = car.GetProperty("matchOffset").GetInt32();
+    Check(car.GetProperty("recordingId").GetGuid() == travel && offset == 2 &&
+        (await Call("get_transcript", new { recordingId = travel, offset }))
+        .GetProperty("passages")[0].GetProperty("text").GetString() == "auto", "McpOffsetIncludesBlankPassages");
     await store.SaveAsync(Guid.NewGuid(), new("Reis", order[0], original.CreatedAt), null, true, secret.Id);
     await knowledge.RefreshAsync(false, null, default);
     Check((await TravelHits()).SequenceEqual(order), "PrivateTermsDoNotChangeSharedRanking");

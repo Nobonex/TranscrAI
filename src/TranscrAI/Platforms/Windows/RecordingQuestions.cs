@@ -32,24 +32,35 @@ internal sealed record RecordingQuestions(string Prompt, Dictionary<int, Recordi
     internal static string Limit(string text, int length) => text.Length <= length ? text :
         text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)] + "…";
 
-    private sealed record Fragment(int Index, int Number, string Line);
+    // The index identifies the saved segment for knowledge search and MCP.
+    // Chat navigation counts only non-empty passages, starting at one.
+    internal static IEnumerable<(TranscriptSegment Segment, int Index, int Number)> VisiblePassages(
+        TranscriptSegment[] transcript, CancellationToken token)
+    {
+        var number = 0;
+        for (var index = 0; index < transcript.Length; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var segment = transcript[index];
+            if (!string.IsNullOrWhiteSpace(segment.Text))
+                yield return (segment, index, ++number);
+        }
+    }
+
+    private sealed record Fragment(int Index, int Number, TranscriptSegment Segment, string Line);
 
     internal static RecordingQuestions Prepare(TranscriptSegment[] transcript, string question,
         IReadOnlyList<RecordingAnswer> history, int budget, CancellationToken token)
     {
         var fragments = new List<Fragment>();
-        for (var index = 0; index < transcript.Length; index++)
+        foreach (var (segment, _, number) in VisiblePassages(transcript, token))
         {
-            token.ThrowIfCancellationRequested();
-            var segment = transcript[index];
-            if (string.IsNullOrWhiteSpace(segment.Text))
-                continue;
-            var label = $"[{index + 1}] {segment.Offset:hh\\:mm\\:ss} {Limit(segment.DisplaySource, 80)}: ";
+            var label = $"[{number}] {segment.Offset:hh\\:mm\\:ss} {Limit(segment.DisplaySource, 80)}: ";
             // A manually edited passage can be longer than the entire context.
             for (var start = 0; start < segment.Text.Length; start += 700)
             {
                 var part = segment.Text.Substring(start, Math.Min(700, segment.Text.Length - start));
-                fragments.Add(new(fragments.Count, index + 1, label + part));
+                fragments.Add(new(fragments.Count, number, segment, label + part));
             }
         }
 
@@ -68,7 +79,7 @@ internal sealed record RecordingQuestions(string Prompt, Dictionary<int, Recordi
         }
         return Build(question, history, selected.OrderBy(f => f.Index).Select(fragment =>
         {
-            var segment = transcript[fragment.Number - 1];
+            var segment = fragment.Segment;
             return (new RecordingSourceLink(fragment.Number, segment.Offset, segment.Text), fragment.Line);
         }), selected.Count < fragments.Count, library: false);
     }

@@ -85,6 +85,30 @@ try
     await boosted.SearchAsync(store, new(), store.Folder(active), default);
     Check(boosted.Prepare(120).Sources.Values.First() is { Passage: 3 } suggestion && suggestion.FolderId == session,
         "Semantic match keeps the correct recording and one-based chat citation");
+
+    TranscriptSegment[] withGaps =
+    [
+        new(TimeSpan.Zero, "Microfoon", ""), meeting[0],
+        new(TimeSpan.FromSeconds(20), "Microfoon", " \t "), meeting[1], meeting[2]
+    ];
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(session), "transcript.json"),
+        new { Title = "Overleg", Segments = withGaps });
+    var recording = new KnowledgeSource(session, false, null);
+    var chunks = await recording.ReadAsync(store, await store.ReadIndexAsync());
+    var location = chunks.Single(chunk => chunk.Text == meeting[2].Text);
+    Check(location.Passage == 4, "KnowledgeKeepsOriginalSegmentIndex");
+    const string locationQuestion = "Wie organiseert de huisvesting?";
+    var libraryWithGaps = new LibraryQuestions(locationQuestion, []);
+    libraryWithGaps.Prefer([location]);
+    await libraryWithGaps.SearchAsync(store, new(), store.Folder(active), default);
+    var citedLocation = libraryWithGaps.Prepare(120).Resolve(locationQuestion, "Sam [1].");
+    Check(citedLocation.Sources is [{ Passage: 3, Offset.TotalSeconds: 42 } link] &&
+        link.FolderId == session && link.Text == meeting[2].Text, "LibraryChatSkipsBlankPassages");
+    var single = RecordingQuestions.Prepare(withGaps, question, [], 4096, default);
+    Check(single.Prompt == input.Prompt && single.Sources.Keys.SequenceEqual([1, 2, 3]) &&
+        single.Resolve(question, "Nora [2].").Sources is [{ Offset.TotalSeconds: 38 } source] &&
+        source.Text == meeting[1].Text, "RecordingChatSkipsBlankPassages");
+
     var selected = await AskLibrary(new(), 420);
     var relevant = selected.Sources.Values.Where(s => s.Text.Contains("begroting")).ToArray();
     Check(selected.Partial && relevant.Length == 3 && relevant.Any(s => s.FolderId == second && s.Passage == 127) &&
