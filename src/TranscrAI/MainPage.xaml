@@ -195,81 +195,14 @@
             <Grid IsVisible="{Binding ShowsWizard}">
                 <views:WindowsSetupView BindingContext="{Binding Wizard}" />
             </Grid>
-            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding ShowsSessions}" MaximumWidthRequest="1080">
-                <Label Text="Notities en opnames" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <SearchBar Text="{Binding Sessions.Search}" Placeholder="Zoek in notities en transcripten"
-                                   SemanticProperties.Description="Zoek op titel, datum, status of tekst" />
-                        <ActivityIndicator Grid.Column="1" WidthRequest="18" HeightRequest="18" IsRunning="{Binding Sessions.Searching}"
-                                           IsVisible="{Binding Sessions.Searching}" SemanticProperties.Description="Zoeken in tekst" />
-                    </Grid>
-                    <Button Grid.Column="1" Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}"
-                            Command="{Binding NavigateCommand}"
-                            CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
-                </Grid>
-                <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*"
-                      BindingContext="{Binding Sessions, x:DataType=vm:WorkspaceViewModel}"
-                      x:DataType="vm:SessionsViewModel">
-                    <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}"
-                           Margin="0,0,0,12" />
-                    <Grid Grid.Row="1" ColumnDefinitions="3*,2*,1.2*,2*,108" ColumnSpacing="12"
-                          Padding="8,4" IsVisible="{Binding HasResults}">
-                        <Label Text="Titel" Style="{StaticResource MutedLabel}" FontSize="14" />
-                        <Label Grid.Column="1" Text="Datum" Style="{StaticResource MutedLabel}" FontSize="14" />
-                        <Label Grid.Column="2" Text="Duur" Style="{StaticResource MutedLabel}" FontSize="14" />
-                        <Label Grid.Column="3" Text="Status" Style="{StaticResource MutedLabel}" FontSize="14" />
-                    </Grid>
-                    <CollectionView Grid.Row="2" ItemsSource="{Binding VisibleSessions}" ItemsUpdatingScrollMode="KeepScrollOffset"
-                                    ItemSizingStrategy="MeasureFirstItem" EmptyView="{Binding EmptyText}">
-                        <CollectionView.EmptyViewTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Label Text="{Binding .}" Style="{StaticResource MutedLabel}" Margin="8,12,0,0" />
-                            </DataTemplate>
-                        </CollectionView.EmptyViewTemplate>
-                        <CollectionView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SavedSessionRow">
-                                <Grid ColumnDefinitions="3*,2*,1.2*,2*,108" ColumnSpacing="12"
-                                      Padding="8,0" HeightRequest="52">
-                                    <Button Text="{Binding Title}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
-                                            Padding="0" BorderWidth="0" BorderColor="Transparent"
-                                             ToolTipProperties.Text="{Binding Title}"
-                                             Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
-                                             CommandParameter="{Binding .}" />
-                                    <Label Grid.Column="1" Text="{Binding Date}" FontSize="14"
-                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                    <Label Grid.Column="2" Text="{Binding Duration}" FontSize="14" VerticalOptions="Center" />
-                                    <Label Grid.Column="3" Text="{Binding Status}" FontSize="14"
-                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                    <Grid Grid.Column="4" ColumnDefinitions="*,38" ColumnSpacing="6" VerticalOptions="Center">
-                                        <Button Text="Chat" IsVisible="{Binding HasTranscript}" Style="{StaticResource MenuButton}"
-                                                SemanticProperties.Description="{Binding Title, StringFormat='Chat over {0}'}"
-                                                Command="{Binding OpenChatCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
-                                                CommandParameter="{Binding .}">
-                                            <Button.Triggers>
-                                                <DataTrigger TargetType="Button" Value="False"
-                                                             Binding="{Binding Models.ChatEnabled, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}">
-                                                    <Setter Property="IsVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Button.Triggers>
-                                        </Button>
-                                        <Button Grid.Column="1" Text="&#xE8B7;" Style="{StaticResource MenuButton}"
-                                                FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0" ToolTipProperties.Text="Map openen"
-                                                SemanticProperties.Description="{Binding Title, StringFormat='Open sessiemap: {0}'}"
-                                                Command="{Binding OpenFolderCommand, Source={RelativeSource AncestorType={x:Type vm:SessionsViewModel}}, x:DataType=vm:SessionsViewModel}"
-                                                CommandParameter="{Binding .}" />
-                                    </Grid>
-                                </Grid>
-                            </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
-                </Grid>
-            </Grid>
+            <Button Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}"
+                    IsVisible="{Binding ShowsSessions}" HorizontalOptions="Center" VerticalOptions="Center"
+                    Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
             <Grid IsVisible="{Binding ShowsRecording}">
                 <views:WindowsRecordingView BindingContext="{Binding Capture}" />
             </Grid>
             <Grid IsVisible="{Binding ShowsDetail}" MaximumWidthRequest="1104" RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="8" IsVisible="{Binding Detail.ShowsTranscript}">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="8" IsVisible="{Binding Detail.ShowsTranscript}">
                     <Grid IsVisible="{Binding Detail.Notes.IsStandalone}">
                         <Grid.Triggers>
                             <DataTrigger TargetType="Grid" Binding="{Binding Switching}" Value="True">
@@ -293,13 +226,22 @@
                                 </DataTrigger>
                             </Entry.Triggers>
                         </Entry>
-                        <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="{Binding Sessions.ProjectLabel}" Command="{Binding ChooseRecordingProjectCommand}"
+                                    HorizontalOptions="Start" LineBreakMode="TailTruncation" Style="{StaticResource MenuButton}"
+                                    ToolTipProperties.Text="{Binding Sessions.ProjectLabel}" SemanticProperties.Description="Project van opname wijzigen" />
+                        </Grid>
                     </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                    <Button Grid.Column="1" Text="&#xE8B7;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                            Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.HasTranscriptPage}"
+                            Command="{Binding Sessions.OpenFolderCommand}" CommandParameter="{Binding Sessions.Selected}"
+                            SemanticProperties.Description="Map openen" ToolTipProperties.Text="Map openen" />
+                    <Button Grid.Column="2" Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
                             Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.InNotebook}"
                             Command="{Binding OpenInNotebookCommand}" SemanticProperties.Description="Openen in Notities"
                             ToolTipProperties.Text="Openen in Notities" />
-                    <Button Grid.Column="2" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
+                    <Button Grid.Column="3" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Style="{StaticResource MenuButton}"
                             Padding="8,0" VerticalOptions="Start" Margin="0,6,0,0" IsEnabled="{Binding Detail.CanEdit}"
                             Command="{Binding DeleteSessionCommand}" SemanticProperties.Description="Sessie verwijderen"
                             ToolTipProperties.Text="Sessie verwijderen">

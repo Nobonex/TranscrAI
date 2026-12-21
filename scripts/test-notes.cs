@@ -98,12 +98,12 @@ try
         !Directory.Exists(separate.Folder), "EmptyDraft");
     separate.Text = "  Eén idee \r\nterugbelverzoek 📞";
     await separate.FlushAsync();
-    var notes = (await store.ListAsync(null)).First();
-    Check(notes.IsNote && notes.Title == "Eén idee" && notes.Folder == separate.Folder && notes.HasNotes &&
-        Directory.GetFiles(notes.Folder).Select(Path.GetFileName).SequenceEqual(["notities.json"]), "NoteOnlySession");
+    var notes = separate.LastSaved!.AsRecording(separate.Folder);
+    Check(notes.Title == "Eén idee" && (await store.ListAsync(null)).Single().Folder == folder &&
+        Directory.GetFiles(notes.Folder).Select(Path.GetFileName).SequenceEqual(["notities.json"]), "StandaloneNotesOutsideSessions");
     separate.Title = "  Voorbereiding  ";
     await separate.FlushAsync();
-    Check((await store.ListAsync(null)).First().Title == "Voorbereiding", "ExplicitTitleBeforeFirstLine");
+    Check((await SessionNote.ReadAsync(notes.Folder))?.DisplayTitle() == "Voorbereiding", "ExplicitTitleBeforeFirstLine");
     var prefix = new string('a', 79);
     Check(new SessionNote("", prefix + "b", created).DisplayTitle() == prefix + "b" &&
         new SessionNote("", prefix + "📞", created).DisplayTitle() == prefix + "…" &&
@@ -126,8 +126,8 @@ try
     unavailable.Insert(0, "vervang");
     await unavailable.FlushAsync();
     Check(unavailable.ReadOnly && unavailable.HasError && unavailable.Text == "" &&
-        await File.ReadAllTextAsync(badFile) == "{" && (await store.ListAsync(null)).Any(s =>
-            s.Folder == broken && s.Title == "Onleesbare notitie"), "CorruptNoteProtected");
+        await File.ReadAllTextAsync(badFile) == "{" && !(await store.ListAsync(null)).Any(s => s.Folder == broken),
+        "CorruptNoteProtected");
     await File.WriteAllTextAsync(badFile, "null");
     await unavailable.RetryCommand.ExecuteAsync(null);
     Check(unavailable.Unreadable && unavailable.HasError, "NullNoteProtected");
@@ -158,10 +158,9 @@ try
         "RetryWrite");
 
     var list = new SessionsViewModel(store);
-    separate.Saved += list.UpdateNote;
-    list.Highlight(notes.Folder);
+    list.Highlight(folder);
     await list.ReloadCommand.ExecuteAsync(null);
-    Check(list.VisibleSessions.Single(s => s.IsCurrent).Title == "Voorbereiding", "SelectionSurvivesReload");
+    Check(list.VisibleSessions.Single() is { IsCurrent: true, Title: "Overleg" }, "SelectionSurvivesReload");
     list.Search = "KOSTENRAMING";
     Check(list.Searching && !list.HasResults && list.EmptyText == "", "NoFalseEmptyStateDuringSearch");
     await WaitForSearch(list);
@@ -169,30 +168,26 @@ try
     list.Search = "kostenraming";
     list.Search = "  terugbelafspraak ";
     await WaitForSearch(list);
-    Check(list.VisibleSessions.Single().IsCurrent && list.VisibleSessions.Single().Title == "Voorbereiding",
-        "SearchNotesAndTranscript");
-    separate.Text = "Een ander onderwerp";
-    await separate.FlushAsync();
+    Check(!list.HasResults && list.EmptyText == "Geen resultaten", "SessionSearchExcludesStandaloneNotes");
+    list.Search = "vrijdag";
     await WaitForSearch(list);
-    Check(!list.HasResults && list.EmptyText == "Geen resultaten", "SearchRemovesOutdatedMatch");
-    separate.Text = "Tweede terugbelafspraak";
-    await separate.FlushAsync();
-    await WaitForSearch(list);
-    Check(list.VisibleSessions.Single().Recording.Folder == notes.Folder, "SearchFindsNewBodyMatch");
+    Check(!list.HasResults, "SessionSearchExcludesMeetingNoteBodies");
     list.Search = "Notitie";
     list.Search = "";
-    Check(!list.Searching && list.VisibleSessions.Count == 4, "ClearingSearchCancelsPendingQuery");
+    Check(!list.Searching && list.VisibleSessions.Count == 1, "ClearingSearchCancelsPendingQuery");
     var titleOnly = new SessionNotesViewModel(store.NewFolder(), created.AddDays(3), standalone: true, newFolder: true);
-    list.Highlight(titleOnly.Folder);
-    titleOnly.Saved += list.UpdateNote;
     titleOnly.Title = "Gespreksagenda";
     await titleOnly.FlushAsync();
-    Check(list.VisibleSessions.First().IsCurrent && list.VisibleSessions.First().Title == "Gespreksagenda" &&
-        (await SessionNote.ReadAsync(titleOnly.Folder))?.Text == "", "TitleOnlyNoteAppearsInList");
-    titleOnly.Title = "Weekagenda";
-    await titleOnly.FlushAsync();
-    Check(list.VisibleSessions.Single(r => r.Recording.Folder == titleOnly.Folder) is
-        { Title: "Weekagenda", IsCurrent: true } && list.VisibleSessions.Count == 5, "RenamePreservesSelection");
+    var projects = new NotebookStore(root);
+    var research = await projects.SaveProjectAsync(null, "Onderzoek");
+    await projects.AssignRecordingAsync(NotebookStore.Id(folder), null, research);
+    await list.ReloadCommand.ExecuteAsync(null);
+    Check(list.VisibleSessions.Single().IsCurrent && (await SessionNote.ReadAsync(titleOnly.Folder))?.Text == "",
+        "TitleOnlyNoteSavedOutsideSessions");
+    list.Search = "onderzoek";
+    await WaitForSearch(list);
+    Check(list.VisibleSessions.Single().Recording.Folder == folder && list.ProjectLabel == "Onderzoek",
+        "FindRecordingByProject");
 
     var meetingFile = Path.Combine(folder, "notities.json");
     await File.WriteAllTextAsync(meetingFile, partialNote);
@@ -222,8 +217,8 @@ try
     Check((await store.ListAsync(null)).Single(s => s.Folder == orphan) is { HasNotes: true, IsNote: false },
         "InterruptedMeetingKeepsRecoveryControls");
     store.RemoveTemporaryAudio(orphan);
-    Check(!File.Exists(fragment) && (await store.ListAsync(null)).Single(s => s.Folder == orphan) is
-        { IsNote: true, Title: "Onderbroken" } && (await SessionNote.ReadAsync(orphan))?.Text == "Apart",
+    Check(!File.Exists(fragment) && !(await store.ListAsync(null)).Any(s => s.Folder == orphan) &&
+        (await SessionNote.ReadAsync(orphan))?.Text == "Apart",
         "AudioRemovalKeepsNotes");
     interrupted.CanSplit = true;
     interrupted.SelectPage(NotebookPage.Both);
@@ -234,7 +229,7 @@ try
     await interrupted.FlushAsync();
     Check(interrupted.IsStandalone && !interrupted.CanSplit && interrupted.NotesSelected &&
         (await SessionNote.ReadAsync(orphan)) == new SessionNote("Overgebleven notitie", "Besluit blijft bewaard.", created) &&
-        (await store.ListAsync(null)).Single(s => s.Folder == orphan) is { IsNote: true, Title: "Overgebleven notitie" },
+        projects.PageIds().Contains(interrupted.Id) && !(await store.ListAsync(null)).Any(s => s.Folder == orphan),
         "LastAudioRemovalKeepsPendingEditsInFullPageNote");
     separate.Text = "Laatste regel voor verwijderen";
     await separate.FlushAsync();

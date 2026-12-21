@@ -84,7 +84,7 @@ public partial class WorkspaceViewModel(
             applied ? WorkspaceSection.Recording : WorkspaceSection.Sessions;
         if (Models.HasProfile)
             Teams.Start();
-        await ReloadSessionsAsync();
+        await InitializeSessionsAsync();
     }
 
     partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
@@ -102,37 +102,31 @@ public partial class WorkspaceViewModel(
         OnPropertyChanged(nameof(ShowsNotebook));
         OnPropertyChanged(nameof(ShowsWizard));
         OnPropertyChanged(nameof(ShowsNavigation));
-        SelectNotes();
+        HighlightSession();
     }
 
     [RelayCommand]
-    private Task OpenChatAsync(SavedSessionRow? row) => SwitchAsync(() => OpenChatCoreAsync(row));
-
-    private async Task OpenChatCoreAsync(SavedSessionRow? row)
+    private Task OpenChatAsync() => SwitchAsync(async () =>
     {
-        if (!Models.ChatEnabled || ShowsWizard)
-            return;
-        var origin = Section;
-        if (row is not null)
-        {
-            if (!ShowsSessions || Detail.Busy || Detail.Documents.Busy)
-                return;
-            // Go directly to chat. Showing and immediately hiding the transcript
-            // interrupts initialisation of the WinUI CollectionView.
-            await Detail.LoadAsync(row.Recording);
-        }
-        else if (!ShowsDetail)
+        if (!Models.ChatEnabled || !ShowsDetail)
             return;
         var document = await Detail.PrepareChatAsync();
-        if (Section != origin)
-            return;
         if (document is null)
-        {
-            Section = WorkspaceSection.SessionDetail;
             return;
-        }
         Chat.Open(document);
         Section = WorkspaceSection.Chat;
+    });
+
+    internal Task InitializeSessionsAsync() => ShowsSessions
+        ? SwitchAsync(ShowSessionsAsync) : ReloadSessionsAsync();
+
+    private async Task ShowSessionsAsync()
+    {
+        Section = WorkspaceSection.Sessions;
+        Sessions.Search = null;
+        await ReloadSessionsAsync();
+        if (ShowsSessions && Sessions.VisibleSessions.FirstOrDefault() is { } first)
+            await LoadSessionCoreAsync(first.Recording);
     }
 #elif ANDROID
     public AndroidUpdateViewModel Updates { get; } = updates;
@@ -189,6 +183,12 @@ public partial class WorkspaceViewModel(
 #endif
     {
 #if WINDOWS
+        if (section == WorkspaceSection.Sessions && ShowsDetail && !Detail.ShowsDocuments && Detail.Notes?.IsStandalone == false)
+        {
+            Sessions.Search = null;
+            await ReloadSessionsAsync();
+            return;
+        }
         if (ShowsRecording)
         {
             if (section == WorkspaceSection.Recording && !Capture.ShowsNewRecording)
@@ -203,15 +203,23 @@ public partial class WorkspaceViewModel(
                 return;
             Detail.ClosePlayback();
         }
+#if WINDOWS
+        if (section == WorkspaceSection.Sessions)
+        {
+            await ShowSessionsAsync();
+            return;
+        }
+#endif
         Section = section;
 #if WINDOWS
         if (ShowsNotebook)
             await Book.ReloadAsync(ActiveFolder);
         if (ShowsAccounts)
             await Sharing.ReloadAsync();
-#endif
+#else
         if (section == WorkspaceSection.Sessions)
             await ReloadSessionsAsync();
+#endif
         if (section == WorkspaceSection.Accounts || (OperatingSystem.IsAndroid() && section == WorkspaceSection.Settings))
             await Connections.ReloadAsync();
 
@@ -258,20 +266,10 @@ public partial class WorkspaceViewModel(
 #endif
     {
 #if WINDOWS
-        if (ShowsDetail && Detail.Notes is { } current && current.Folder == session.Folder &&
-            current.IsStandalone == session.IsNote)
-        {
-            ShowMatchingNotes();
+        if (session.IsNote || (ShowsDetail && !Detail.ShowsDocuments && Detail.Notes?.Folder == session.Folder))
             return;
-        }
         if ((Capture.IsRecordingOrFinishing && Capture.Folder == session.Folder) || !await CanOpenSessionAsync())
             return;
-        if (session.IsNote && await Book.ReloadAsync(ActiveFolder, NotebookStore.Id(session.Folder)))
-        {
-            Book.Search = null;
-            Section = WorkspaceSection.Notebook;
-            return;
-        }
 #else
         if (Detail.Busy || Detail.Documents.Busy)
             return;
@@ -281,8 +279,7 @@ public partial class WorkspaceViewModel(
         if (Section == origin)
             Section = WorkspaceSection.SessionDetail;
 #if WINDOWS
-        SelectNotes();
-        ShowMatchingNotes();
+        HighlightSession();
 #endif
     }
 
@@ -311,8 +308,12 @@ public partial class WorkspaceViewModel(
         if (await Detail.DeleteAsync())
         {
             // The folder has already been deleted. Do not autosave edits to it.
+#if WINDOWS
+            await ShowSessionsAsync();
+#else
             Section = WorkspaceSection.Sessions;
             await ReloadSessionsAsync();
+#endif
         }
     }
 

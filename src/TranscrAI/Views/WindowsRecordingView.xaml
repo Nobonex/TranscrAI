@@ -114,9 +114,14 @@
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                     <Label Text="{Binding Notes.Date}" Style="{StaticResource MutedLabel}" />
-                    <Label Grid.Column="1" Text="{Binding SessionModelName}" Style="{StaticResource MutedLabel}" LineBreakMode="TailTruncation"
+                    <Label Grid.Column="1" Text="{Binding SessionModelName}" Style="{StaticResource MutedLabel}" LineBreakMode="TailTruncation" VerticalOptions="Center"
                            ToolTipProperties.Text="{Binding SessionModelName}" />
                     <Label Grid.Column="2" Text="{Binding AudioPolicy}" Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsResume}" />
+                    <Button Grid.Column="2" IsVisible="{Binding ShowsNewRecording}" Style="{StaticResource MenuButton}"
+                            Text="{Binding Sessions.ProjectLabel, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                            Command="{Binding ChooseRecordingProjectCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                            IsEnabled="{Binding CanEditSetup}" MaximumWidthRequest="200" LineBreakMode="TailTruncation"
+                            SemanticProperties.Description="Project van opname wijzigen" />
                 </Grid>
                 <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource Alert}" />
                 <Label Text="{Binding TranscriptStatus}" IsVisible="{Binding HasTranscriptStatus}" />

@@ -13,47 +13,18 @@ public partial class SessionsViewModel
     [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial bool Searching { get; private set; }
 
+    public SavedSessionRow? Selected => _sessions.FirstOrDefault(row => row.Recording.Folder == _selectedFolder);
+    public string ProjectLabel => Selected?.Project is { } project
+        ? project.Access == NotebookAccess.Private ? project.Title : $"{project.Title} · MCP"
+        : "Project koppelen";
+
     internal void Highlight(string? folder)
     {
         _selectedFolder = folder;
         foreach (var row in _sessions)
             row.IsCurrent = row.Recording.Folder == folder;
-    }
-
-    internal void UpdateNote(SessionNotesViewModel editor, SessionNote note)
-    {
-        var index = Array.FindIndex(_sessions, row => row.Recording.Folder == editor.Folder);
-        if (index >= 0)
-        {
-            var old = _sessions[index].Recording;
-            var updated = editor.IsStandalone ? note.AsRecording(editor.Folder) : old with { HasNotes = true };
-            if (old == updated)
-            {
-                // A body-only edit can add or remove a hit without changing the
-                // row. Keep existing results visible until the new search ends.
-                if (Search?.Trim() is { Length: > 0 } term && !_sessions[index].Matches(term))
-                    SearchContents(term);
-                return;
-            }
-            var replacement = new SavedSessionRow(updated) { IsCurrent = editor.Folder == _selectedFolder };
-            _sessions[index] = replacement;
-            if (string.IsNullOrWhiteSpace(Search))
-            {
-                // Editing the first line of an untitled note must not scroll
-                // both session lists back to the top on every autosave.
-                _noteRevision++;
-                VisibleSessions[index] = replacement;
-                return;
-            }
-        }
-        else if (editor.IsStandalone)
-        {
-            _sessions = [new SavedSessionRow(note.AsRecording(editor.Folder)), .. _sessions];
-        }
-        else
-            return; // A just-finished recording is discovered from its own manifest.
-        _noteRevision++;
-        Filter();
+        OnPropertyChanged(nameof(ProjectLabel));
+        OnPropertyChanged(nameof(Selected));
     }
 
     // Keep the immediate metadata matches. Search the bodies off the UI thread
@@ -103,16 +74,6 @@ public partial class SessionsViewModel
     private async Task<bool> ContainsTextAsync(SavedSessionRow row, string term)
     {
         var folder = row.Recording.Folder;
-        if (row.Recording.HasNotes)
-        {
-            try
-            {
-                var note = await SessionNote.ReadAsync(folder);
-                if (note?.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true)
-                    return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
-        }
         if (!row.HasTranscript)
             return false;
         try

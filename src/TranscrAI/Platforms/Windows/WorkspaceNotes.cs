@@ -6,7 +6,6 @@ namespace TranscrAI.ViewModels;
 
 public partial class WorkspaceViewModel
 {
-    private SessionNotesViewModel? _selectedNotes;
     private string? ActiveFolder => Capture.IsRecordingOrFinishing ? Capture.Folder : null;
     public bool ShowsNotebook => Section == WorkspaceSection.Notebook;
     public NotebookViewModel Book { get; } = new(new NotebookStore(FileSystem.AppDataDirectory));
@@ -40,9 +39,8 @@ public partial class WorkspaceViewModel
                 return;
             var leavingNotebook = ShowsNotebook;
             await change();
-            // Keep the side list in a recording up to date, including linked
-            // notes which must remain recording rows after editing in the tree.
-            if (leavingNotebook && !ShowsNotebook && !ShowsSessions)
+            // A project may have been renamed or removed in the notebook.
+            if (leavingNotebook && (ShowsDetail || ShowsRecording))
                 await ReloadSessionsAsync();
         }
         finally { Switching = false; }
@@ -142,33 +140,50 @@ public partial class WorkspaceViewModel
         }
     });
 
-    internal void SelectNotes()
-    {
-        var current = ShowsDetail ? Detail.Notes : ShowsRecording ? Capture.Notes : null;
-        if (_selectedNotes != current)
-        {
-            if (_selectedNotes is not null)
-                _selectedNotes.Saved -= NoteSaved;
-            _selectedNotes = current;
-            if (current is not null)
-                current.Saved += NoteSaved;
-        }
-        Sessions.Highlight(current?.Folder);
-    }
+    internal void HighlightSession() =>
+        Sessions.Highlight(ShowsDetail ? Detail.Notes?.Folder : ShowsRecording ? Capture.Notes?.Folder : null);
 
-    private void NoteSaved(SessionNotesViewModel editor, SessionNote note)
+    [RelayCommand]
+    private Task ChooseRecordingProjectAsync() => SwitchAsync(async () =>
     {
-        if (Capture.IsRecordingOrFinishing && editor == Capture.Notes)
+        if (!(ShowsDetail || (ShowsRecording && Capture.ShowsNewRecording)) || Sessions.Selected is not { } row)
             return;
-        Sessions.UpdateNote(editor, note);
-    }
-
-    private void ShowMatchingNotes()
-    {
-        if (Detail.Notes is { TranscriptSelected: true } notes && Sessions.Search?.Trim() is { Length: > 0 } term &&
-            notes.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase))
-            notes.SelectPage(NotebookPage.Notes);
-    }
+        var page = Application.Current!.Windows.First().Page!;
+        var store = NotebookStore.ForFolder(row.Recording.Folder);
+        try
+        {
+            var id = NotebookStore.Id(row.Recording.Folder);
+            var index = await store.ReadIndexAsync();
+            var current = index.RecordingProject(id);
+            var choices = index.Projects.Where(p => p != current)
+                .OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ToDictionary(p => $"Project: {p.Title}");
+            var choice = await page.DisplayActionSheetAsync(current?.Title ?? "Project koppelen", "Annuleren",
+                current is null ? null : "Project loskoppelen", [.. choices.Keys, "Nieuw project"]);
+            NotebookProject? destination = null;
+            if (choice == "Nieuw project")
+            {
+                var name = await page.DisplayPromptAsync("Nieuw project", "", "Maken", "Annuleren", "Projectnaam", 120);
+                if (name is null)
+                    return;
+                destination = await store.SaveProjectAsync(null, name);
+            }
+            else if (choice is null || (choice != "Project loskoppelen" && !choices.TryGetValue(choice, out destination)))
+                return;
+            if (destination is { Access: not NotebookAccess.Private } &&
+                !await page.DisplayAlertAsync($"Opname koppelen aan ‘{destination.Title}’?",
+                    "MCP-clients kunnen het transcript en latere wijzigingen lezen en doorsturen naar een AI-dienst.",
+                    "Koppelen", "Annuleren"))
+                return;
+            await store.AssignRecordingAsync(id, current, destination);
+            await ReloadSessionsAsync();
+        }
+        catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex))
+        {
+            await page.DisplayAlertAsync("Opname niet gekoppeld", ex is NotebookException ? ex.Message :
+                "Controleer het projectbestand en probeer opnieuw.", "Sluiten");
+        }
+    });
 
     internal async Task<bool> FlushNotesAsync()
     {

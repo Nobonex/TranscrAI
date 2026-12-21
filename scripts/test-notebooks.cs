@@ -191,6 +191,11 @@ try
     Check(!blocked.IsDirty && !blocked.HasError && (await store.ReadIndexAsync()).Parent(blocked.Id) == meetings &&
         (await SessionNote.ReadAsync(blocked.Folder))?.Title == "Bewaar mij", "RetryCreateRestoresRequestedParent");
     var meetingNote = (await SessionNote.ReadAsync(meetingFolder))!;
+    var separateProject = await store.SaveProjectAsync(null, "Opnames");
+    Check(await Refused(() => store.AssignRecordingAsync(meetings, null, project)) &&
+        await Refused(() => store.AssignRecordingAsync(blocked.Id, null, separateProject)),
+        "RejectStaleProjectRightsAndNonRecordings");
+    await store.AssignRecordingAsync(meetings, null, separateProject);
     try
     {
         await store.DeleteAsync(meetings, meetingNote, _ => throw new IOException("Vergrendeld"));
@@ -198,7 +203,8 @@ try
     }
     catch (IOException ex) when (ex.Message == "Vergrendeld") { }
     var afterFailure = await store.ReadIndexAsync();
-    Check(afterFailure.Parent(meetings) == project.Id && afterFailure.Parent(blocked.Id) == meetings &&
+    Check(afterFailure.RecordingProject(meetings) == separateProject &&
+        afterFailure.Parent(meetings) == project.Id && afterFailure.Parent(blocked.Id) == meetings &&
         afterFailure.Parent(draft.Id) == meetings && await SessionNote.ReadAsync(meetingFolder) == meetingNote,
         "FailedDeletionRestoresChildrenAndParent");
     await book.NewAsync(blocked.Id);
@@ -213,8 +219,15 @@ try
     await book.ReloadAsync(null, meetings);
     await book.DeleteCurrentAsync(null);
     Check(!store.HasPage(meetings) && (await store.ReadIndexAsync()).Parent(draft.Id) == Guid.Empty &&
+        (await store.ReadIndexAsync()).RecordingProject(meetings) == separateProject &&
         await File.ReadAllTextAsync(Path.Combine(meetingFolder, "transcript.json")) == "Alleen transcript",
         "DeleteMeetingPageKeepsTranscriptAndChildren");
+    await store.AssignRecordingAsync(meetings, separateProject, null);
+    Check((await store.ReadIndexAsync()).RecordingProject(meetings) is null, "DetachRecordingWithoutPage");
+    await store.AssignRecordingAsync(meetings, null, separateProject);
+    await store.DeleteProjectAsync(separateProject.Id);
+    Check(!(await store.ReadIndexAsync()).RecordingProjects.ContainsKey(meetings) &&
+        File.Exists(Path.Combine(meetingFolder, "transcript.json")), "DeleteProjectKeepsRecording");
 
     await book.NewAsync(Guid.Empty);
     var editor = book.Current!;

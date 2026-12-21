@@ -75,7 +75,8 @@ public sealed partial class NotebookSharingViewModel : ObservableObject
             var rights = access == NotebookAccess.Write ? "lezen, toevoegen, wijzigen en verplaatsen" : "lezen";
             if (!await page.DisplayAlertAsync($"‘{row.Title}’ delen via MCP?",
                     $"Alle lokale MCP-clients kunnen de pagina’s en subpagina’s van dit project {rights}. " +
-                    "Ook latere notities vallen hieronder. Een client kan inhoud doorsturen naar een AI-dienst.",
+                    "Ze kunnen ook gekoppelde transcripties lezen. Dit geldt ook voor latere notities en opnames. " +
+                    "Een client kan inhoud doorsturen naar een AI-dienst.",
                     choice!, "Annuleren"))
                 return;
         }

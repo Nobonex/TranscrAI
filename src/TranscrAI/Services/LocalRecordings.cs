@@ -123,26 +123,7 @@ public sealed class LocalRecordings
             hasNotes = File.Exists(Path.Combine(folder.FullName, SessionNote.FileName));
 #endif
             if (!hasTranscript && !folder.EnumerateFiles("*.wav").Any(file => file.Length > 0))
-            {
-#if WINDOWS
-                if (hasNotes)
-                {
-                    // This also keeps meeting notes reachable after a failed transcription
-                    // when the user explicitly removes the last recovery fragment.
-                    try
-                    {
-                        if (await SessionNote.ReadAsync(folder.FullName) is { } note)
-                            return note.AsRecording(folder.FullName);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-                    {
-                        return new LocalRecording("Onleesbare notitie", new DateTimeOffset(folder.CreationTimeUtc),
-                            TimeSpan.Zero, "Notitie", folder.FullName) { HasNotes = true };
-                    }
-                }
-#endif
                 return null;
-            }
 
             var path = Path.Combine(folder.FullName, "opname.json");
             try

@@ -16,8 +16,7 @@ public partial class MainPage : ContentPage
         viewModel.InitializeWizard();
         BindingContext = viewModel;
         WorkspaceTitleBar = new Views.WindowsTitleBar(MenuColumn) { BindingContext = viewModel };
-        // WinUI's ItemsRepeater cannot receive collection changes before its
-        // template is loaded. A direct chat can load a session without opening the editor.
+        // Bind the WinUI repeater when the editor first becomes visible.
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(WorkspaceViewModel.ShowsDetail) && viewModel.ShowsDetail)
@@ -49,7 +48,7 @@ public partial class MainPage : ContentPage
             if (args.PropertyName == nameof(RecordingCaptureViewModel.IsRecordingOrFinishing))
                 viewModel.RefreshRecordingShortcut();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Notes))
-                viewModel.SelectNotes();
+                viewModel.HighlightSession();
             if (args.PropertyName == nameof(RecordingCaptureViewModel.ShowsLive))
                 LayoutWorkspace(Width);
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Status) && Window is { } window)
@@ -58,7 +57,7 @@ public partial class MainPage : ContentPage
 
             if (args.PropertyName == nameof(RecordingCaptureViewModel.Busy) &&
                 !viewModel.Capture.Busy && viewModel.Capture.Phase == RecordingPhase.Finished && !viewModel.Capture.Dictating)
-                await viewModel.ReloadSessionsAsync();
+                await viewModel.InitializeSessionsAsync();
         };
     }
 
@@ -67,7 +66,7 @@ public partial class MainPage : ContentPage
         base.OnAppearing();
         await ViewModel.Dictionary.LoadAsync();
         if (!ViewModel.ShowsWizard)
-            await ViewModel.ReloadSessionsAsync();
+            await ViewModel.InitializeSessionsAsync();
         if (!ViewModel.Models.HasProfile)
             await ViewModel.InitializeModelsAsync();
         else
@@ -87,14 +86,12 @@ public partial class MainPage : ContentPage
         if (WorkspaceContent is null || ViewModel is null || width <= 0)
             return;
 
-        var editor = (ViewModel.ShowsRecording && ViewModel.Capture.ShowsLive) ||
-            (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments);
         var menuWidth = width < 1240 ? 178 : 196;
         var padding = width < 1240 ? 20 : 32;
-        var columnWidth = Math.Clamp(width * .21, 240, 304);
-        // Adding the session column as a window grows must not close a split notebook.
-        var splitWidth = ViewModel.ShowsRecording ? Views.WindowsNotebookView.LiveSplitWidth : Views.WindowsNotebookView.SavedSplitWidth;
-        var list = editor && width - menuWidth - 1 - columnWidth - 2 * padding >= splitWidth;
+        var columnWidth = Math.Clamp(width * .21, 212, 304);
+        var list = ViewModel.ShowsSessions || (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments) ||
+            (ViewModel.ShowsRecording && ViewModel.Capture.ShowsLive &&
+             width - menuWidth - 1 - columnWidth - 2 * padding >= Views.WindowsNotebookView.LiveSplitWidth);
         MenuColumn.Width = menuWidth;
         var projects = ViewModel.ShowsNotebook && ViewModel.ProjectsVisible;
         SessionsColumn.Width = projects ? Math.Clamp(width * .23, 244, 330) : list ? columnWidth : 0;

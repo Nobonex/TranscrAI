@@ -2,8 +2,10 @@
 #:property PublishAot=false
 #:package ModelContextProtocol.Core@2.5.0
 #:include ../src/TranscrAI/Services/LocalJson.cs
+#:include ../src/TranscrAI/Services/TranscriptSegment.cs
 #:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
 #:include ../src/TranscrAI/Platforms/Windows/NotebookStore.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookSources.cs
 #:include ../src/TranscrAI/Platforms/Windows/NotebookMcp.cs
 
 using System.Text.Json;
@@ -85,7 +87,8 @@ try
 
     var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
     Check(client.ServerInfo?.Name == "transcrai" && tools.Select(t => t.Name).Order().SequenceEqual(
-        ["create_page", "get_page", "list_pages", "list_projects", "move_page", "search_pages", "update_page"]),
+        ["create_page", "get_page", "get_transcript", "list_pages", "list_projects", "list_transcripts", "move_page",
+         "search_pages", "search_transcripts", "update_page"]),
         "StdioHandshakeAndDiscovery");
     var projects = await Call("list_projects");
     Check(projects.EnumerateArray().Select(p => (p.GetProperty("projectId").GetGuid(),
@@ -245,7 +248,44 @@ try
     await store.ChangeAccessAsync(shared, NotebookAccess.Read);
     await Call("update_page", new { pageId = meeting, revision = current, markdown = "Na beperken" }, "read-only");
     Check((await Call("get_page", new { pageId = meeting })).GetProperty("content").GetString() == diagram, "DowngradeDuringSession");
+    var recording = Guid.NewGuid();
+    var demo = Enumerable.Range(0, 51).Select(i => new TranscriptSegment(TimeSpan.FromSeconds(i), "Microfoon",
+        i == 50 ? "De begroting is goedgekeurd." : "Agendapunt") { Speaker = 2, OriginalText = "Oud bedrag",
+            OverlapSuggestion = "Onbevestigde tekst" }).ToArray();
+    foreach (var id in new[] { recording, privateId, meeting })
+    {
+        Directory.CreateDirectory(store.Folder(id));
+        await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(id), "transcript.json"),
+            new { Title = id == recording ? "Bestuur" : "Verborgen", Segments = demo });
+        await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(id), "opname.json"),
+            new { original.CreatedAt, Audio = "Geen audiopad delen" });
+    }
+    await store.AssignRecordingAsync(privateId, null, secret);
+    await store.AssignRecordingAsync(recording, null, shared with { Access = NotebookAccess.Read });
+    foreach (var id in new[] { meeting, privateId, Guid.NewGuid() })
+        await Call("get_transcript", new { recordingId = id }, "not shared");
+    await Call("get_page", new { pageId = recording }, "not shared");
+    await Call("list_transcripts", new { projectId = secret.Id }, "not shared");
+    await Call("search_transcripts", new { query = " " }, "search term");
+    await Call("get_transcript", new { recordingId = recording, offset = -1 }, "offset");
+    var transcripts = (await Call("list_transcripts")).GetProperty("transcripts");
+    var found = (await Call("search_transcripts", new { query = "BEGROTING" })).GetProperty("transcripts");
+    Check(transcripts.GetArrayLength() == 1 && found.GetArrayLength() == 1 &&
+        found[0].GetProperty("recordingId").GetGuid() == recording && found[0].GetProperty("matchOffset").GetInt32() == 50 &&
+        found[0].GetProperty("createdAt").GetDateTimeOffset() == original.CreatedAt &&
+        (await Call("search_transcripts", new { query = "Begroting", projectId = second.Id })).GetProperty("transcripts").GetArrayLength() == 0,
+        "TranscriptSearchRequiresSeparateRecordingPlacement");
+    var start = await Call("get_transcript", new { recordingId = recording });
+    var end = await Call("get_transcript", new { recordingId = recording, offset = start.GetProperty("nextOffset").GetInt32() });
+    var passage = end.GetProperty("passages")[0];
+    Check(start.GetProperty("passages").GetArrayLength() == 50 && end.GetProperty("passages").GetArrayLength() == 1 &&
+        passage.GetProperty("timestamp").Deserialize<TimeSpan>().TotalSeconds == 50 && passage.GetProperty("source").GetString()!.Contains("Spreker 2") &&
+        passage.GetProperty("text").GetString() == demo[50].Text && !end.ToString().Contains("Oud bedrag") &&
+        !end.ToString().Contains("Onbevestigde") && !end.ToString().Contains("audiopad") && !end.ToString().Contains(root),
+        "TranscriptPagesOnlyExposeSavedTextAndCitationMetadata");
     await store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Private);
+    await Call("get_transcript", new { recordingId = recording }, "not shared");
+    Check((await Call("list_transcripts")).GetProperty("transcripts").GetArrayLength() == 0, "TranscriptRevocationIsImmediate");
     await Call("get_page", new { pageId = meeting }, "not shared");
     await Call("update_page", new { pageId = meeting, revision = current, markdown = "Na intrekken" }, "not shared");
     Check((await Call("list_projects")).GetArrayLength() == 1 &&
