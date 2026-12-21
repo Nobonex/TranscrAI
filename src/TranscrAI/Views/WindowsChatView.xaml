@@ -5,11 +5,15 @@
              x:Class="TranscrAI.Views.WindowsChatView" x:DataType="vm:RecordingChatViewModel">
     <Grid MaximumWidthRequest="780" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="14">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Button Text="← Transcript" Style="{StaticResource MenuButton}"
+            <Button Text="← Transcript" Style="{StaticResource MenuButton}" IsVisible="{Binding IsRecording}"
                     Command="{Binding NavigateCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                     CommandParameter="{x:Static vm:WorkspaceSection.SessionDetail}" />
+            <Button Text="{Binding ScopeLabel, StringFormat='{0}  ⌄'}" Style="{StaticResource MenuButton}" MaximumWidthRequest="260"
+                    IsVisible="{Binding IsLibrary}" IsEnabled="{Binding Idle}" Command="{Binding ChooseScopeCommand}"
+                    LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding ScopeLabel}"
+                    SemanticProperties.Description="{Binding ScopeLabel, StringFormat='Bronnen kiezen: {0}'}" />
             <Label Grid.Column="1" Text="{Binding Models.Assistant.Name}" IsVisible="{Binding Models.AssistantReady}"
-                   Style="{StaticResource MutedLabel}" HorizontalOptions="Center" VerticalOptions="Center" />
+                   Style="{StaticResource MutedLabel}" HorizontalOptions="Center" VerticalOptions="Center" LineBreakMode="TailTruncation" />
             <Button Grid.Column="2" Text="Chat wissen" Style="{StaticResource MenuButton}"
                     Command="{Binding ClearCommand}" IsEnabled="{Binding Idle}" IsVisible="{Binding HasAnswers}" />
         </Grid>
@@ -45,13 +49,13 @@
                                 <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Sources}">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="services:RecordingSourceLink">
-                                            <Button Text="{Binding Label}" Margin="0,0,8,4" Clicked="OnSourceClicked"
+                                            <Button Text="{Binding Label}" Margin="0,0,8,4" Clicked="OnSourceClicked" LineBreakMode="TailTruncation"
                                                     ToolTipProperties.Text="{Binding Text}"
-                                                    SemanticProperties.Description="{Binding Label, StringFormat='Open passage {0}'}" />
+                                                    SemanticProperties.Description="{Binding Label, StringFormat='Open bron {0}'}" />
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </FlexLayout>
-                                <Label Text="Selectie uit het transcript"
+                                <Label Text="Gebaseerd op een selectie van de tekst"
                                        Style="{StaticResource MutedLabel}" IsVisible="{Binding Partial}" />
                                 <BoxView Style="{StaticResource Divider}" />
                             </VerticalStackLayout>
@@ -89,9 +93,9 @@
             </HorizontalStackLayout>
             <Border Style="{StaticResource Panel}" Padding="12,10" IsVisible="{Binding Models.AssistantReady}" IsEnabled="{Binding HasContent}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Entry Text="{Binding Question}" Placeholder="Vraag over de opname…"
+                    <Entry Text="{Binding Question}" Placeholder="{Binding Placeholder}"
                            MaxLength="1200" IsReadOnly="{Binding Busy}" ReturnType="Send" ReturnCommand="{Binding AskCommand}"
-                           SemanticProperties.Description="Vraag over de opname" />
+                           SemanticProperties.Description="Vraag" />
                     <Button Grid.Column="1" Text="Versturen" Style="{StaticResource PrimaryButton}" IsVisible="{Binding Idle}" Command="{Binding AskCommand}" />
                     <Button Grid.Column="1" Text="Stoppen" IsVisible="{Binding Busy}" Command="{Binding CancelCommand}" />
                 </Grid>

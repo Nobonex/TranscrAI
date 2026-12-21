@@ -67,8 +67,8 @@
                         </HorizontalStackLayout>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Chat over opnames" VerticalOptions="Center" />
-                        <Switch Grid.Column="1" IsToggled="{Binding ChatEnabled}" SemanticProperties.Description="Chat over opnames" />
+                        <Label Text="Chat over notities en opnames" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding ChatEnabled}" SemanticProperties.Description="Chat over notities en opnames" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Grammatica corrigeren na opname" VerticalOptions="Center" />

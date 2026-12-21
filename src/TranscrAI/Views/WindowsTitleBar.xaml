@@ -35,7 +35,7 @@
                 <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
                 <Label Text="Koppelingen" IsVisible="{Binding ShowsAccounts}" />
                 <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
-                <Label Text="{Binding Chat.Title, StringFormat='Sessies / {0} / Chat'}" IsVisible="{Binding ShowsChat}" />
+                <Label Text="{Binding ActiveChat.Title, StringFormat='Chat / {0}'}" IsVisible="{Binding ShowsChat}" />
             </Grid>
             <Label Grid.Column="3" Text="{Binding Capture.Status}" IsVisible="{Binding Capture.IsTeamsRecording}"
                    VerticalOptions="Center" FontFamily="OpenSansSemibold" Margin="0,0,16,0"

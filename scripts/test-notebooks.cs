@@ -191,6 +191,11 @@ try
     Check(!blocked.IsDirty && !blocked.HasError && (await store.ReadIndexAsync()).Parent(blocked.Id) == meetings &&
         (await SessionNote.ReadAsync(blocked.Folder))?.Title == "Bewaar mij", "RetryCreateRestoresRequestedParent");
     var meetingNote = (await SessionNote.ReadAsync(meetingFolder))!;
+    var separateProject = await store.SaveProjectAsync(null, "Opnames");
+    Check(await Refused(() => store.AssignRecordingAsync(meetings, null, project)) &&
+        await Refused(() => store.AssignRecordingAsync(blocked.Id, null, separateProject)),
+        "RejectStaleProjectRightsAndNonRecordings");
+    await store.AssignRecordingAsync(meetings, null, separateProject);
     try
     {
         await store.DeleteAsync(meetings, meetingNote, _ => throw new IOException("Vergrendeld"));
@@ -198,7 +203,8 @@ try
     }
     catch (IOException ex) when (ex.Message == "Vergrendeld") { }
     var afterFailure = await store.ReadIndexAsync();
-    Check(afterFailure.Parent(meetings) == project.Id && afterFailure.Parent(blocked.Id) == meetings &&
+    Check(afterFailure.RecordingProject(meetings) == separateProject &&
+        afterFailure.Parent(meetings) == project.Id && afterFailure.Parent(blocked.Id) == meetings &&
         afterFailure.Parent(draft.Id) == meetings && await SessionNote.ReadAsync(meetingFolder) == meetingNote,
         "FailedDeletionRestoresChildrenAndParent");
     await book.NewAsync(blocked.Id);
@@ -213,8 +219,15 @@ try
     await book.ReloadAsync(null, meetings);
     await book.DeleteCurrentAsync(null);
     Check(!store.HasPage(meetings) && (await store.ReadIndexAsync()).Parent(draft.Id) == Guid.Empty &&
+        (await store.ReadIndexAsync()).RecordingProject(meetings) == separateProject &&
         await File.ReadAllTextAsync(Path.Combine(meetingFolder, "transcript.json")) == "Alleen transcript",
         "DeleteMeetingPageKeepsTranscriptAndChildren");
+    await store.AssignRecordingAsync(meetings, separateProject, null);
+    Check((await store.ReadIndexAsync()).RecordingProject(meetings) is null, "DetachRecordingWithoutPage");
+    await store.AssignRecordingAsync(meetings, null, separateProject);
+    await store.DeleteProjectAsync(separateProject.Id);
+    Check(!(await store.ReadIndexAsync()).RecordingProjects.ContainsKey(meetings) &&
+        File.Exists(Path.Combine(meetingFolder, "transcript.json")), "DeleteProjectKeepsRecording");
 
     await book.NewAsync(Guid.Empty);
     var editor = book.Current!;
@@ -307,6 +320,113 @@ try
         duplicates.Breadcrumb == "Notities / Onderzoek / Verslag (kopie) / Aanvulling" &&
         duplicates.Rows.Count(r => r.Path == "Onderzoek / Verslag (kopie)") == 2,
         "MoveToIdenticallyNamedPageUsesId");
+
+    var treeStore = new NotebookStore(Path.Combine(root, "drag"));
+    var tree = new NotebookViewModel(treeStore);
+    var folder = await treeStore.SaveProjectAsync(null, "Gunnewiek");
+    async Task<Guid> Page(string title, Guid under, int day)
+    {
+        var key = Guid.NewGuid();
+        await treeStore.SaveAsync(key, new(title, "Inhoud", DateTimeOffset.UnixEpoch.AddDays(day)), null, true, under);
+        return key;
+    }
+    var top = await Page("Overleg", folder.Id, 4);
+    var sub = await Page("Naamloze notitie", top, 5);
+    var leaf = await Page("Afspraken", sub, 6);
+    var middle = await Page("Planning", folder.Id, 3);
+    var bottom = await Page("Overig", folder.Id, 2);
+    await tree.ReloadAsync(null, leaf);
+    var selectedEditor = tree.Current;
+    NotebookRow Row(Guid key) => tree.Rows.Single(r => r.Id == key);
+    NotebookDrop? Target(Guid page, Guid onto, double y = .5) => tree.BranchForMove(page)?.DropTarget(Row(onto), y);
+    Task Drop(Guid page, Guid onto, double y = .5) => tree.MoveAsync(page,
+        Target(page, onto, y) ?? throw new InvalidOperationException("Unexpected rejected drop"));
+    IEnumerable<Guid> Children(Guid key) => tree.Rows.Where(r => !r.IsProject && r.Parent == key).Select(r => r.Id);
+    Check(Target(folder.Id, top) is null && Target(top, top, .2) is null && Target(top, leaf) is null &&
+        Target(top, leaf, .9) is null && Target(sub, top) is null, "RejectProjectSelfCycleAndRedundantDrops");
+    await Drop(sub, folder.Id);
+    Check(Row(sub).Level == 1 && Row(leaf).Level == 2 && tree.Current == selectedEditor &&
+        tree.Breadcrumb == "Notities / Gunnewiek / Naamloze notitie / Afspraken", "DropOnProjectRaisesSubtreeAndKeepsEditor");
+    await Drop(sub, middle);
+    Check(tree.CurrentParent == sub && Row(sub).Parent == middle && Row(leaf).Level == 3,
+        "DropInMiddleNestsPageAndItsChildren");
+    await Drop(sub, middle, .9);
+    Check(Children(folder.Id).SequenceEqual([top, middle, sub, bottom]) && Row(leaf).Parent == sub,
+        "DropAfterParentOutdentsOneLevel");
+    var stale = new NotebookViewModel(treeStore);
+    await stale.ReloadAsync(null, top);
+    tree.Search = "Over";
+    await Drop(bottom, top, .1);
+    Check(tree.Search is null && Children(folder.Id).SequenceEqual([bottom, top, middle, sub]),
+        "DropBeforeFilteredSiblingPreservesHiddenPages");
+    Check(await Refused(() => stale.MoveAsync(top, new NotebookDrop(folder.Id, middle, true))) &&
+        await tree.ReloadAsync(null, leaf) && Children(folder.Id).SequenceEqual([bottom, top, middle, sub]),
+        "ConcurrentOrderCannotOverwriteNewerOrder");
+    await Drop(top, Guid.Empty);
+    await Drop(middle, top, .1);
+    Check(await tree.ReloadAsync(null, leaf) && Children(Guid.Empty).SequenceEqual([middle, top]) &&
+        Children(folder.Id).SequenceEqual([bottom, sub]), "OrderPersistsAcrossProjectsAndLooseNotes");
+    try { await treeStore.DeleteAsync(top, await SessionNote.ReadAsync(treeStore.Folder(top)), _ => throw new IOException("Bezet")); }
+    catch (IOException ex) when (ex.Message == "Bezet") { }
+    Check(await tree.ReloadAsync(null, leaf) && Children(Guid.Empty).SequenceEqual([middle, top]),
+        "FailedDeletionPreservesManualOrder");
+    await treeStore.DeletePageAsync(top, (await SessionNote.ReadAsync(treeStore.Folder(top)))!);
+    Check(!(await treeStore.ReadIndexAsync()).PageOrder.ContainsKey(top), "DeleteRemovesLoosePageRank");
+    tree.Toggle(sub);
+    await Drop(middle, sub);
+    Check(Row(sub).Expanded && Row(middle).Parent == sub && (await treeStore.ReadIndexAsync()).Rank(middle) == -1,
+        "DropOnFoldedPageRevealsTargetAndResetsOldPosition");
+    await Drop(middle, leaf, .9);
+    Check(await tree.ReloadAsync(null, middle) && Children(sub).SequenceEqual([leaf, middle]),
+        "ReorderInsideNestedBranch");
+    await tree.NewAsync(sub);
+    var pending = tree.Current!;
+    await Drop(pending.Id, folder.Id);
+    pending.Text = "Mijn notities";
+    Check(await pending.FlushAsync() && (await treeStore.ReadIndexAsync()).Parent(pending.Id) == folder.Id,
+        "DropUnsavedPageUsesNewParentOnFirstSave");
+    var sharedFolder = await treeStore.SaveProjectAsync(null, "Gedeeld");
+    var sharedPage = await Page("Agenda", sharedFolder.Id, 1);
+    await tree.ReloadAsync(null, leaf);
+    await treeStore.ChangeAccessAsync(sharedFolder, NotebookAccess.Read);
+    Check(await Refused(() => Drop(sub, sharedPage, .1)) && (await treeStore.ReadIndexAsync()).ProjectId(leaf) == folder.Id,
+        "ReorderCannotSilentlyShareSubtreeWhenAccessChanged");
+    await tree.ReloadAsync(null, leaf);
+    await Drop(sub, sharedPage, .1);
+    Check(tree.Current!.IsShared && tree.ProjectOf(leaf)?.Id == sharedFolder.Id &&
+        Children(sharedFolder.Id).SequenceEqual([sub, sharedPage]) && Children(sub).SequenceEqual([leaf, middle]),
+        "MoveBranchAppliesNewProjectRightsWithoutLosingChildOrder");
+    await stale.ReloadAsync(null, leaf);
+    await Drop(bottom, sharedPage, .9);
+    Check(await Refused(() => stale.MoveAsync(pending.Id, new NotebookDrop(sharedFolder.Id, sharedPage, true))) &&
+        (await treeStore.ReadIndexAsync()).ProjectId(pending.Id) == folder.Id,
+        "ConcurrentAppendCannotGiveTwoPagesTheSamePosition");
+
+    await tree.ReloadAsync(null, leaf);
+    await tree.NewAsync(Guid.Empty);
+    var blank = tree.Current!;
+    await Drop(blank.Id, pending.Id, .9);
+    Check(await tree.ReloadAsync(null, blank.Id) && tree.Current?.Title == "Naamloze notitie" &&
+        Children(folder.Id).SequenceEqual([pending.Id, blank.Id]), "ExplicitPositionPersistsBlankPage");
+
+    // Load the deep branch as one fixture, without rewriting the index 31 times.
+    var deepIndex = await treeStore.ReadIndexAsync();
+    var deep = folder.Id;
+    for (var level = 1; level < NotebookIndex.MaxDepth; level++)
+    {
+        var key = Guid.NewGuid();
+        deepIndex.Parents[key] = deep;
+        var path = Directory.CreateDirectory(treeStore.Folder(key)).FullName;
+        await LocalJson.WriteJsonAsync(Path.Combine(path, SessionNote.FileName),
+            new SessionNote($"Niveau {level}", "", DateTimeOffset.UnixEpoch));
+        deep = key;
+    }
+    await LocalJson.WriteJsonAsync(Path.Combine(root, "drag", "notitieprojecten.json"), deepIndex);
+    await tree.ReloadAsync(null, deep);
+    tree.Toggle(sub);
+    Check(Target(sub, deep) is null && Target(sub, deep, .9) is not null &&
+        Target(pending.Id, deep) is not null && !tree.Destinations(sub).Any(r => r.Id == deep),
+        "DepthLimitIncludesFoldedChildrenInPreviewAndPicker");
 }
 finally { Directory.Delete(root, true); }
 Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");

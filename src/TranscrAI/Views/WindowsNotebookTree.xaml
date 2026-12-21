@@ -34,7 +34,8 @@
                             ItemSizingStrategy="MeasureFirstItem" ItemsUpdatingScrollMode="KeepScrollOffset" SelectionMode="None">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:NotebookRow">
-                        <Grid ColumnDefinitions="Auto,22,*,30,Auto" HeightRequest="38" Padding="0,1">
+                        <Grid ColumnDefinitions="Auto,22,*,30,Auto" HeightRequest="38" Padding="0,1"
+                              BackgroundColor="Transparent" HandlerChanged="SetDropTarget">
                             <Border Grid.ColumnSpan="5" StrokeThickness="0" StrokeShape="RoundRectangle 4" InputTransparent="True"
                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}"
                                     IsVisible="{Binding IsCurrent}" />
@@ -44,7 +45,7 @@
                                     Command="{Binding ToggleBranchCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                     CommandParameter="{Binding .}" />
                             <Button Grid.Column="2" Style="{StaticResource TreeButton}" SemanticProperties.Description="{Binding Title}"
-                                    ToolTipProperties.Text="{Binding Path}"
+                                     ToolTipProperties.Text="{Binding Path}" HandlerChanged="SetDragSource"
                                     Command="{Binding OpenPageCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                     CommandParameter="{Binding .}" />
                             <Grid Grid.Column="2" InputTransparent="True" ColumnDefinitions="18,*" ColumnSpacing="6" VerticalOptions="Center">
@@ -65,8 +66,11 @@
                                     Command="{Binding AddPageCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                                     CommandParameter="{Binding .}" />
                             <Button Grid.Column="4" Text="&#xE712;" WidthRequest="30" Style="{StaticResource TreeButton}"
-                                    IsVisible="{Binding CanManage}" ToolTipProperties.Text="Projectopties" Clicked="ProjectOptions"
-                                    SemanticProperties.Description="{Binding Title, StringFormat='Projectopties: {0}'}" />
+                                     IsVisible="{Binding CanManage}" ToolTipProperties.Text="Projectopties" Clicked="ProjectOptions"
+                                     SemanticProperties.Description="{Binding Title, StringFormat='Projectopties: {0}'}" />
+                            <Border x:Name="DropMarker" Grid.ColumnSpan="5" IsVisible="False" InputTransparent="True"
+                                    StrokeThickness="2" StrokeShape="RoundRectangle 4"
+                                    Stroke="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>

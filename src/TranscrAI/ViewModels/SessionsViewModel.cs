@@ -24,13 +24,12 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
     public bool HasResults => VisibleSessions.Count > 0;
 #if WINDOWS
     public string EmptyText => HasMessage || Searching ? "" : _sessions.Length == 0
-        ? "Nog geen opgeslagen sessies" : "Geen resultaten";
+        ? "Nog geen opnames" : "Geen resultaten";
 #else
     public string EmptyText => HasMessage ? "" : _sessions.Length == 0 ? "Nog geen opnames" : "Geen resultaten";
 #endif
 
 #if WINDOWS
-    private int _noteRevision;
     private int _reload;
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -45,22 +44,22 @@ public partial class SessionsViewModel(LocalRecordings recordings) : ObservableO
         Message = null;
         try
         {
-#if WINDOWS
-            // A background Teams stop can refresh the list while another note
-            // is being created. Never apply a stale scan over the newer row.
-            LocalRecording[] loaded;
-            int revision;
-            do
-            {
-                revision = _noteRevision;
-                loaded = await recordings.ListAsync(activeFolder);
-                if (request != _reload)
-                    return;
-            } while (revision != _noteRevision);
-#else
             var loaded = await recordings.ListAsync(activeFolder);
-#endif
+#if WINDOWS
+            NotebookIndex? index = null;
+            try { index = await new NotebookStore(FileSystem.AppDataDirectory).ReadIndexAsync(); }
+            catch (Exception ex) when (ex is NotebookException || NotebookStore.IsStorageError(ex)) { }
+            if (request != _reload)
+                return;
+            if (index is null)
+                Message = "Projecten niet geladen. Controleer het projectbestand en open Sessies opnieuw.";
+            _sessions = loaded.Select(recording => new SavedSessionRow(recording)
+            {
+                Project = index?.RecordingProject(NotebookStore.Id(recording.Folder))
+            }).ToArray();
+#else
             _sessions = loaded.Select(recording => new SavedSessionRow(recording)).ToArray();
+#endif
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -114,10 +113,11 @@ public sealed partial class SavedSessionRow(LocalRecording recording) : Observab
     public string Title => Recording.Title;
     public string Date { get; } = recording.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Dutch);
     public string Duration => Recording.Duration == TimeSpan.Zero ? "—" : Recording.Duration.ToString(@"hh\:mm\:ss");
-    public string Status => Recording.HasNotes && !Recording.IsNote ? $"{Recording.Status} · notities" : Recording.Status;
-    public bool IsNote => Recording.IsNote;
-    public string Icon => IsNote ? "\uE70F" : "\uE720";
-    public string ShortSummary => $"{Recording.CreatedAt.ToLocalTime().ToString("d MMM", Dutch)} · {Status}";
+    public string Status => Recording.Status;
+#if WINDOWS
+    internal NotebookProject? Project { get; init; }
+    public string ShortSummary => $"{Recording.CreatedAt.ToLocalTime().ToString("d MMM", Dutch)} · {Project?.Title ?? Status}";
+#endif
     public string Summary
     {
         get
@@ -134,6 +134,9 @@ public sealed partial class SavedSessionRow(LocalRecording recording) : Observab
     public partial bool IsCurrent { get; internal set; }
 
     internal bool Matches(string term) =>
+#if WINDOWS
+        Project?.Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true ||
+#endif
         Title.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
         Date.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
         Summary.Contains(term, StringComparison.CurrentCultureIgnoreCase);

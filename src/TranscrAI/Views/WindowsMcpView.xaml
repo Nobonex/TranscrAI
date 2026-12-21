@@ -13,7 +13,7 @@
                     Command="{Binding CopyConfigurationCommand}" />
         </Grid>
         <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />
-        <Label Text="Nog geen notitieprojecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" />
+        <Label Text="Nog geen projecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" />
         <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Projects}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="vm:SharedProjectRow">

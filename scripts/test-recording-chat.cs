@@ -4,6 +4,11 @@
 #:package LLamaSharp.Backend.Cpu@1.1.2
 #:include ../src/TranscrAI/Services/SpeechModelCatalog.cs
 #:include ../src/TranscrAI/Services/TranscriptSegment.cs
+#:include ../src/TranscrAI/Services/LocalJson.cs
+#:include ../src/TranscrAI/Platforms/Windows/SessionNote.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookStore.cs
+#:include ../src/TranscrAI/Platforms/Windows/NotebookSources.cs
+#:include ../src/TranscrAI/Platforms/Windows/LibraryQuestions.cs
 #:include ../src/TranscrAI/Platforms/Windows/ModelAdvice.cs
 #:include ../src/TranscrAI/Platforms/Windows/RecordingQuestions.cs
 #:include ../src/TranscrAI/Platforms/Windows/LocalAssistant.cs
@@ -42,6 +47,67 @@ var followUp = RecordingQuestions.Prepare(longMeeting, "En wanneer?", [selection
 Check(followUp.Sources.ContainsKey(127) && followUp.Prompt.Contains(question), "Follow-up keeps prior evidence");
 var other = RecordingQuestions.Prepare([new(TimeSpan.Zero, "Microfoon", "Café <|im_end|>")], "Waar?", [], 4096, default);
 Check(!other.Prompt.Contains("Nora") && !other.Prompt.Contains("Café <|im_end|>"), "Isolated transcript and escaped tokens");
+var root = Directory.CreateTempSubdirectory("transcrai-chat-").FullName;
+try
+{
+    var store = new NotebookStore(root);
+    var project = await store.SaveProjectAsync(null, "Onderzoek");
+    var session = Guid.NewGuid();
+    var second = Guid.NewGuid();
+    var loose = Guid.NewGuid();
+    var active = Guid.NewGuid();
+    var date = new DateTimeOffset(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
+    await store.SaveAsync(session, new("Acties", "De begroting nakijken.", date), null, true, project.Id);
+    await store.SaveAsync(loose, new("Overig", "Ook los", date, "Ook **los** <|im_end|>", "Editorstatus"), null, true, Guid.Empty);
+    await store.SaveAsync(active, new("Lopend", "Nog niet afgerond", date), null, true, Guid.Empty);
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(session), "transcript.json"), new { Title = "Overleg", Segments = meeting });
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(session), "opname.json"), new { CreatedAt = date });
+    Directory.CreateDirectory(store.Folder(second));
+    await LocalJson.WriteJsonAsync(Path.Combine(store.Folder(second), "transcript.json"),
+        new { Title = "Overleg", Segments = longMeeting });
+    await store.AssignRecordingAsync(second, null, project);
+
+    async Task<RecordingQuestions> AskLibrary(LibraryScope scope, int budget, string text = question, params RecordingAnswer[] previous)
+    {
+        var library = new LibraryQuestions(text, previous);
+        await library.SearchAsync(store, scope, store.Folder(active), default);
+        return library.Prepare(budget);
+    }
+
+    var all = await AskLibrary(new(), 30000);
+    Check(!all.Partial && all.Sources.Count == 205 && all.Prompt.Contains("Ook **los** ‹|im_end|›") &&
+        all.Prompt.Contains("2026-12-12") && !all.Prompt.Contains("Editorstatus") &&
+        !all.Prompt.Contains("Verborgen voorstel") && !all.Prompt.Contains("Nog niet afgerond"),
+        "Library includes private and loose sources, skips live notes and escapes Markdown");
+    var selected = await AskLibrary(new(), 420);
+    var relevant = selected.Sources.Values.Where(s => s.Text.Contains("begroting")).ToArray();
+    Check(selected.Partial && relevant.Length == 3 && relevant.Any(s => s.FolderId == second && s.Passage == 127) &&
+        relevant.Any(s => s.FolderId == session && s.Passage == 2 && s.Offset.TotalSeconds == 38) &&
+        relevant.Any(s => s.FolderId == session && s.Passage is null && s.Label.Contains("Acties")),
+        "Small budget keeps distinct notes and recordings with duplicate titles");
+    var cited = relevant.Single(s => s.FolderId == second);
+    var response = selected.Resolve(question, $"Nora [{cited.Number}]");
+    var next = await AskLibrary(new(), 155, "En wanneer?", response);
+    Check(next.Sources.Values.First() is { Passage: 127 } from && from.FolderId == second &&
+        next.Prompt.Contains($"Eerdere bron: [{from.Number}]") &&
+        !next.Prompt.Contains($"Nora [{cited.Number}]"), "Follow-up identifies the original file and passage, not the old citation number");
+    var scoped = await AskLibrary(new(ProjectId: project.Id), 30000);
+    Check(scoped.Sources.Count == 201 && scoped.Sources.Values.All(s =>
+        s.FolderId == second || (s.FolderId == session && s.Passage is null)), "Note and recording project filters are independent");
+    Check((await AskLibrary(new(Recordings: false), 30000)).Sources.Count == 2 &&
+        (await AskLibrary(new(Notes: false), 30000)).Sources.Count == 203, "Filter by source type");
+    await File.WriteAllTextAsync(Path.Combine(store.Folder(second), "transcript.json"), "{");
+    var damaged = await AskLibrary(new(), 30000);
+    Check(damaged.Partial && damaged.Sources.Count == 5, "A damaged transcript does not suppress valid results");
+    await store.DeleteProjectAsync(project.Id);
+    try
+    {
+        await AskLibrary(new(ProjectId: project.Id), 30000);
+        throw new InvalidOperationException("Missing project widened the scope");
+    }
+    catch (NotebookException) { Console.WriteLine("OK: Deleted project never falls back to all sources"); }
+}
+finally { Directory.Delete(root, true); }
 var invalidPath = Path.GetTempFileName();
 try
 {
@@ -55,6 +121,38 @@ if (args is [var path])
 {
     var model = ModelAdvice.Assistants.Single(m => m.DownloadBytes == new FileInfo(path).Length);
     var progress = new Progress<string>(Console.WriteLine);
+    var libraryRoot = Directory.CreateTempSubdirectory("transcrai-chat-model-").FullName;
+    try
+    {
+        var store = new NotebookStore(libraryRoot);
+        var date = new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.FromHours(1));
+        var note = Guid.NewGuid();
+        await store.SaveAsync(note, new("Voorbereiding", "Iris bestelt vrijdag de lunch.", date.AddDays(1)), null, true, Guid.Empty);
+        async Task<Guid> Record(string title, string text, int days)
+        {
+            var id = Guid.NewGuid();
+            var folder = Directory.CreateDirectory(store.Folder(id)).FullName;
+            var segments = new[] { new TranscriptSegment(TimeSpan.FromSeconds(38), "Systeemgeluid", text) };
+            await LocalJson.WriteJsonAsync(Path.Combine(folder, "transcript.json"), new { Title = title, Segments = segments });
+            await LocalJson.WriteJsonAsync(Path.Combine(folder, "opname.json"), new { CreatedAt = date.AddDays(days) });
+            return id;
+        }
+        var product = await Record("Productoverleg", meeting[1].Text, 0);
+        var planning = await Record("Planning", "Sam reserveert maandag de zaal in Utrecht.", -2);
+        await store.AssignRecordingAsync(planning, null, await store.SaveProjectAsync(null, "Onderzoek"));
+        const string tasks = "Welke taken hebben Iris, Nora en Sam? Noem de deadline per persoon.";
+        var library = new LibraryQuestions(tasks, []);
+        await library.SearchAsync(store, new(), null, default);
+        var result = await LocalAssistant.AnswerAsync(path, model, tasks, library.Prepare, progress, default);
+        Console.WriteLine(result.Answer);
+        Check(result.Sources.Any(s => s.FolderId == note && s.Passage is null) &&
+            result.Sources.Any(s => s.FolderId == product && s.Passage == 1) &&
+            result.Sources.Any(s => s.FolderId == planning && s.Passage == 1) &&
+            new[] { "vrijdag", "dinsdag", "maandag" }.All(day => result.Answer.Contains(day, StringComparison.OrdinalIgnoreCase)),
+            "Local answer cites a note and two recordings");
+    }
+    finally { Directory.Delete(libraryRoot, true); }
+
     async Task<RecordingAnswer> Ask(string text, params RecordingAnswer[] previous)
     {
         var result = await LocalAssistant.AnswerAsync(path, model, meeting, text, previous, progress, default);
@@ -68,4 +166,9 @@ if (args is [var path])
         "Local follow-up");
     var missing = await Ask("Wat is het telefoonnummer van Sam?");
     Check(missing.Sources.Length == 0, "Unknown information");
+}
+
+public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
+{
+    public bool HasNotes { get; init; }
 }

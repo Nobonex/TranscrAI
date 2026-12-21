@@ -47,8 +47,8 @@
                 </VerticalStackLayout>
                 <VerticalStackLayout IsVisible="{Binding ShowsExtras}" Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Chat over opnames" Style="{StaticResource Field}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding Chat}" SemanticProperties.Description="Chat over opnames" />
+                        <Label Text="Chat over notities en opnames" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Chat}" SemanticProperties.Description="Chat over notities en opnames" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Grammatica corrigeren na opname" Style="{StaticResource Field}" />

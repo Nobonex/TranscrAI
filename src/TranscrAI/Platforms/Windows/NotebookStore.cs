@@ -8,16 +8,21 @@ internal sealed record NotebookProject(Guid Id, string Title, NotebookAccess Acc
 internal sealed class NotebookException(string message) : Exception(message);
 internal sealed class NoteConflictException : IOException;
 
-// A page ID is the stable GUID of its session folder. Only the hierarchy and
-// project permissions live here. Moving a page never copies its contents or audio.
+// A recording and its note share a folder ID, but have independent placements.
+// Sharing a page must never grant access to the transcript next to it.
 internal sealed class NotebookIndex
 {
     [JsonRequired] public List<NotebookProject> Projects { get; init; } = [];
     [JsonRequired] public Dictionary<Guid, Guid> Parents { get; init; } = [];
+    // Ranks are local to a parent. New and legacy pages sort by date above the arranged pages.
+    public Dictionary<Guid, int> PageOrder { get; init; } = [];
+    public Dictionary<Guid, Guid> RecordingProjects { get; init; } = [];
     internal const int MaxDepth = 32;
 
     internal NotebookProject? Project(Guid id) => Projects.Find(p => p.Id == id);
     internal Guid Parent(Guid page) => Parents.GetValueOrDefault(page);
+    internal int Rank(Guid page) => PageOrder.GetValueOrDefault(page, -1);
+    internal NotebookProject? RecordingProject(Guid recording) => Project(RecordingProjects.GetValueOrDefault(recording));
 
     internal Guid ProjectId(Guid id)
     {
@@ -46,11 +51,13 @@ internal sealed class NotebookIndex
 
     internal void Validate()
     {
-        if (Projects is null || Parents is null ||
+        if (Projects is null || Parents is null || RecordingProjects is null || PageOrder is null ||
             Projects.Any(p => p is null || p.Id == Guid.Empty || string.IsNullOrWhiteSpace(p.Title) ||
-                !Enum.IsDefined(p.Access) || Parents.ContainsKey(p.Id)) ||
+                !Enum.IsDefined(p.Access) || Parents.ContainsKey(p.Id) || PageOrder.ContainsKey(p.Id)) ||
+            PageOrder.Any(p => p.Key == Guid.Empty || p.Value < 0) ||
             Projects.Select(p => p.Id).Distinct().Count() != Projects.Count ||
-            Parents.ContainsKey(Guid.Empty) || Parents.ContainsValue(Guid.Empty))
+            Parents.ContainsKey(Guid.Empty) || Parents.ContainsValue(Guid.Empty) ||
+            RecordingProjects.Any(pair => pair.Key == Guid.Empty || Project(pair.Key) is not null || Project(pair.Value) is null))
             throw new InvalidDataException();
         foreach (var id in Parents.Keys)
             CheckParent(id, Parent(id));
@@ -75,15 +82,21 @@ internal sealed class NotebookIndex
 
     internal void Remove(Guid id)
     {
-        Projects.RemoveAll(p => p.Id == id);
+        if (Projects.RemoveAll(p => p.Id == id) != 0)
+            foreach (var recording in RecordingProjects.Where(pair => pair.Value == id).Select(pair => pair.Key).ToArray())
+                RecordingProjects.Remove(recording);
         // Keep descendants together. Direct children become loose notes.
         Parents.Remove(id);
+        PageOrder.Remove(id);
         foreach (var child in Parents.Where(pair => pair.Value == id).Select(pair => pair.Key).ToArray())
+        {
             Parents.Remove(child);
+            PageOrder.Remove(child);
+        }
     }
 }
 
-internal sealed class NotebookStore(string appData)
+internal sealed partial class NotebookStore(string appData)
 {
     private readonly string _indexPath = Path.Combine(appData, "notitieprojecten.json");
     private readonly string _pages = Path.Combine(appData, "Opnames");
@@ -130,6 +143,29 @@ internal sealed class NotebookStore(string appData)
     internal bool HasPage(Guid page) =>
         page != Guid.Empty && Exists(_pages) && Exists(Folder(page)) && Exists(Path.Combine(Folder(page), SessionNote.FileName));
 
+    private bool HasTranscript(Guid id) =>
+        id != Guid.Empty && Exists(_pages) && Exists(Folder(id)) && Exists(Path.Combine(Folder(id), "transcript.json"));
+
+    internal Task AssignRecordingAsync(Guid recording, NotebookProject? expected, NotebookProject? destination) =>
+        ExclusiveAsync(async () =>
+        {
+            var index = await ReadIndexAsync();
+            if (index.RecordingProject(recording) != expected ||
+                (destination is not null && index.Project(destination.Id) != destination))
+                throw new NotebookException("Het project is gewijzigd. Kies het project opnieuw.");
+            if (destination is null)
+                index.RecordingProjects.Remove(recording);
+            else
+            {
+                if (!HasTranscript(recording) && (recording == Guid.Empty || !Exists(_pages) || !Exists(Folder(recording)) ||
+                    !new DirectoryInfo(Folder(recording)).EnumerateFiles("*.wav").Any(file => !IsLink(file.FullName) && file.Length > 0)))
+                    throw new NotebookException("De opname bestaat niet meer. Open Sessies opnieuw.");
+                index.RecordingProjects[recording] = destination.Id;
+            }
+            await WriteIndexAsync(index);
+            return true;
+        });
+
     // A stale index entry alone cannot make an orphan part of a shared project.
     internal bool HasPageAndParents(NotebookIndex index, Guid page)
     {
@@ -142,17 +178,22 @@ internal sealed class NotebookStore(string appData)
         return true;
     }
 
-    internal IEnumerable<Guid> PageIds()
+    internal IEnumerable<Guid> SessionIds()
     {
         if (!Exists(_pages))
             yield break;
         foreach (var folder in new DirectoryInfo(_pages).EnumerateDirectories())
         {
-            if (Guid.TryParseExact(folder.Name, "N", out var id) && id != Guid.Empty && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
-                File.Exists(Path.Combine(folder.FullName, SessionNote.FileName)) && !IsLink(Path.Combine(folder.FullName, SessionNote.FileName)))
+            if (Guid.TryParseExact(folder.Name, "N", out var id) && id != Guid.Empty && !folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 yield return id;
         }
     }
+
+    internal IEnumerable<Guid> PageIds() => SessionIds().Where(id =>
+    {
+        var path = Path.Combine(Folder(id), SessionNote.FileName);
+        return File.Exists(path) && !IsLink(path);
+    });
 
     internal async Task<NotebookIndex> ReadIndexAsync()
     {
@@ -199,8 +240,21 @@ internal sealed class NotebookStore(string appData)
     });
 
     // Call inside ExclusiveAsync, including for the first save of a new child.
-    internal async Task PlaceAsync(NotebookIndex index, Guid page, Guid parent)
+    internal async Task PlaceAsync(NotebookIndex index, Guid page, Guid parent,
+        IReadOnlyList<(Guid Id, int PreviousRank)>? order = null)
     {
+        if (order is not null)
+        {
+            // Check both directions: another window can append a page without
+            // changing any of the ranks we saw when the drag began.
+            var expected = order.Select(item => item.Id).ToHashSet();
+            if (order.Any(item => index.Rank(item.Id) != item.PreviousRank ||
+                    (item.Id != page && (index.Parent(item.Id) != parent || !HasPage(item.Id)))) ||
+                index.PageOrder.Keys.Any(id => index.Parent(id) == parent && !expected.Contains(id) && HasPage(id)))
+                throw new NotebookException("De volgorde is gewijzigd. Vernieuw de lijst en probeer opnieuw.");
+        }
+        if (index.Parent(page) != parent)
+            index.PageOrder.Remove(page);
         if (parent == Guid.Empty)
             index.Parents.Remove(page);
         else
@@ -210,6 +264,9 @@ internal sealed class NotebookStore(string appData)
                 throw new NotebookException("De bovenliggende pagina of het project bestaat niet meer.");
             index.Parents[page] = parent;
         }
+        if (order is not null)
+            for (var i = 0; i < order.Count; i++)
+                index.PageOrder[order[i].Id] = i;
         await WriteIndexAsync(index);
     }
 
@@ -240,7 +297,8 @@ internal sealed class NotebookStore(string appData)
     }
 
     internal Task MoveAsync(Guid page, Guid parent, Guid expectedParent,
-        NotebookProject? source, NotebookProject? destination) => ExclusiveAsync(async () =>
+        NotebookProject? source, NotebookProject? destination,
+        IReadOnlyList<(Guid Id, int PreviousRank)>? order = null) => ExclusiveAsync(async () =>
     {
         var index = await ReadIndexAsync();
         // A move within a shared project needs no sharing prompt. If another
@@ -250,7 +308,7 @@ internal sealed class NotebookStore(string appData)
         if (!HasPage(page) || currentParent != expectedParent ||
             currentSource != source || index.Project(index.ProjectId(parent)) != destination)
             throw new NotebookException("De pagina is gewijzigd. Vernieuw de lijst en probeer opnieuw.");
-        await PlaceAsync(index, page, parent);
+        await PlaceAsync(index, page, parent, order);
         return true;
     });
 
@@ -281,13 +339,16 @@ internal sealed class NotebookStore(string appData)
             return true;
         });
 
-    internal Task DeleteAsync(Guid page, SessionNote? previous, Action<string> delete) => ExclusiveAsync(async () =>
+    internal Task DeleteAsync(Guid page, SessionNote? previous, Action<string> delete, bool keepRecording = false) => ExclusiveAsync(async () =>
     {
         if (HasPage(page) ? previous is null || await SessionNote.ReadAsync(Folder(page)) != previous : previous is not null)
             throw new NoteConflictException();
         var index = await ReadIndexAsync();
         var affected = index.Parents.Where(p => p.Key == page || p.Value == page).ToArray();
-        if (affected.Length != 0)
+        var ranks = index.PageOrder.Where(p => p.Key == page || index.Parent(p.Key) == page).ToArray();
+        var project = index.RecordingProjects.GetValueOrDefault(page);
+        var unlink = !keepRecording && index.RecordingProjects.Remove(page);
+        if (affected.Length != 0 || ranks.Length != 0 || unlink)
         {
             index.Remove(page);
             await WriteIndexAsync(index);
@@ -296,10 +357,18 @@ internal sealed class NotebookStore(string appData)
         catch (Exception ex) when (IsStorageError(ex))
         {
             // If deletion failed before removing the page, keep its hierarchy.
-            if (affected.Length != 0 && HasPage(page))
+            var restorePage = (affected.Length != 0 || ranks.Length != 0) && HasPage(page);
+            if (restorePage || unlink)
             {
-                foreach (var (child, parent) in affected)
-                    index.Parents[child] = parent;
+                if (restorePage)
+                {
+                    foreach (var (child, parent) in affected)
+                        index.Parents[child] = parent;
+                    foreach (var (id, rank) in ranks)
+                        index.PageOrder[id] = rank;
+                }
+                if (unlink)
+                    index.RecordingProjects[page] = project;
                 await WriteIndexAsync(index);
             }
             throw;
@@ -313,7 +382,7 @@ internal sealed class NotebookStore(string appData)
         // Leave recording data, drafts and files placed here by the user alone.
         try { Directory.Delete(folder, recursive: false); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    });
+    }, keepRecording: true);
 
     internal static bool IsStorageError(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException;

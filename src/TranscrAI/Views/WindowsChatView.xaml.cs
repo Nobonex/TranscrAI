@@ -4,14 +4,14 @@ namespace TranscrAI.Views;
 
 public partial class WindowsChatView : ContentView
 {
-    internal event Action<int>? SourceSelected;
+    internal event Action<RecordingSourceLink>? SourceSelected;
 
     public WindowsChatView() => InitializeComponent();
 
     private void OnSourceClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: RecordingSourceLink source })
-            SourceSelected?.Invoke(source.Number);
+            SourceSelected?.Invoke(source);
     }
 
     private async void OnConversationSizeChanged(object? sender, EventArgs e)
