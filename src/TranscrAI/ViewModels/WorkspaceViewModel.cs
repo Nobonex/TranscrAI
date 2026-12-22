@@ -77,6 +77,8 @@ public partial class WorkspaceViewModel(
     internal async Task InitializeModelsAsync()
     {
         await Task.WhenAll(Models.InitializeAsync(), Capture.Model.CheckAsync());
+        if (Models.Profile is { } profile)
+            Sharing.Knowledge.Recommend(profile.MemoryGb, profile.Threads);
         if (ShowsWizard)
             Wizard.ModelsReady();
     }
