@@ -21,7 +21,7 @@ public partial class SpeechModelViewModel : ObservableObject
     public string Language => LanguageIndex switch { 1 => "en", 2 => "auto", _ => "nl" };
     public int LanguageIndex
     {
-        get => SelectedModel == SpeechModelCatalog.Parakeet ? 2 : _whisperLanguage;
+        get => SelectedModel.AutomaticOnly ? 2 : _whisperLanguage;
         set
         {
             if (!CanSelectModel || value is < 0 or > 2 || value == LanguageIndex)
@@ -32,7 +32,7 @@ public partial class SpeechModelViewModel : ObservableObject
             {
                 _whisperLanguage = value;
                 _preferences.Set("whisper-language", value);
-                if (SelectedModel == SpeechModelCatalog.Parakeet)
+                if (SelectedModel.AutomaticOnly)
                     SelectedIndex = _whisperModel;
                 else
                     OnPropertyChanged();
@@ -51,8 +51,8 @@ public partial class SpeechModelViewModel : ObservableObject
         var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
         _selectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Find(saved) ?? SpeechModelCatalog.Small);
         var previous = SpeechModelCatalog.Find(preferences.Get("whisper-model", ""));
-        _whisperModel = SelectedModel != SpeechModelCatalog.Parakeet ? SelectedIndex :
-            SpeechModelCatalog.IndexOf(previous is null || previous == SpeechModelCatalog.Parakeet ? SpeechModelCatalog.Small : previous);
+        _whisperModel = !SelectedModel.AutomaticOnly ? SelectedIndex :
+            SpeechModelCatalog.IndexOf(previous is null || previous.AutomaticOnly ? SpeechModelCatalog.Small : previous);
 #if ANDROID
         InstalledModels = new(this, model);
 #endif
@@ -65,7 +65,7 @@ public partial class SpeechModelViewModel : ObservableObject
         if (!CanSelectModel)
             return;
         // Set the language before changing models: that starts validation and locks the picker.
-        if (option != SpeechModelCatalog.Parakeet)
+        if (!option.AutomaticOnly)
         {
             _whisperLanguage = language;
             _preferences.Set("whisper-language", language);
@@ -97,7 +97,7 @@ public partial class SpeechModelViewModel : ObservableObject
             return;
         if (SetProperty(ref _selectedIndex, value, nameof(SelectedIndex)))
         {
-            if (SelectedModel != SpeechModelCatalog.Parakeet)
+            if (!SelectedModel.AutomaticOnly)
             {
                 _whisperModel = SelectedIndex;
                 _preferences.Set("whisper-model", SelectedModel.Id);

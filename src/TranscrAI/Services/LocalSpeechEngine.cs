@@ -6,11 +6,24 @@ internal abstract class LocalSpeechEngine : IDisposable
 {
     protected static int Threads => Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
-    public static LocalSpeechEngine Load(SpeechModelOption option, string folder) =>
-        option == SpeechModelCatalog.Parakeet ? new ParakeetEngine(folder) : new WhisperEngine(option, folder);
+    public static LocalSpeechEngine Load(SpeechModelOption option, string folder, CancellationToken token)
+    {
+#if WINDOWS
+        if (option == SpeechModelCatalog.Voxtral)
+            return new VoxtralEngine(Path.Combine(folder, option.Files[0].Name), token);
+#endif
+        return option == SpeechModelCatalog.Parakeet ? new ParakeetEngine(folder) : new WhisperEngine(option, folder);
+    }
 
     public static void CheckRuntime(SpeechModelOption option)
     {
+#if WINDOWS
+        if (option == SpeechModelCatalog.Voxtral)
+        {
+            VoxtralEngine.CheckRuntime();
+            return;
+        }
+#endif
         if (option == SpeechModelCatalog.Parakeet)
         {
             ParakeetRecognizer.CheckRuntime();
@@ -26,7 +39,9 @@ internal abstract class LocalSpeechEngine : IDisposable
     }
 
     public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token);
+        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0);
+
+    public virtual string FinishTrack(long trackId, CancellationToken token) => "";
 
     public abstract void Dispose();
 
@@ -49,7 +64,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0)
         {
             if (language is not ("nl" or "en" or "auto"))
                 throw new InvalidOperationException("Kies een geldige transcriptietaal.");
@@ -124,7 +139,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0)
         {
             token.ThrowIfCancellationRequested();
             if (language != "auto")

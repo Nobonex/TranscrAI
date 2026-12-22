@@ -20,6 +20,17 @@ Optional Windows recording assistant:
   https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF
   https://huggingface.co/bartowski/Qwen_Qwen3.5-9B-GGUF
 
+Optional Windows transcription model:
+  Voxtral Mini 4B Realtime 2602 — Mistral AI, Apache License 2.0.
+  https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
+  Q4_K_M GGUF conversion by Handy:
+  https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf
+  License: https://www.apache.org/licenses/LICENSE-2.0
+  Bundled Windows x64 runtime: transcribe.cpp v0.6.0 (CPU/Vulkan).
+  https://github.com/handy-computer/transcribe.cpp/releases/tag/v0.6.0
+  Copyright (c) 2026 The transcribe.cpp authors. MIT license and bundled
+  dependencies' notices are installed under Voxtral/licenses.
+
 OpenAI Whisper Tiny, Base, Small, Medium, Large v3 Turbo and Large v3:
   Copyright (c) 2022 OpenAI — MIT License (below).
   GGML conversions: https://huggingface.co/ggerganov/whisper.cpp

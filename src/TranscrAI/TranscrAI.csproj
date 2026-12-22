@@ -75,6 +75,7 @@
 		<EditorOutput Include="..\NoteEditor\obj\index.html;..\NoteEditor\obj\editor.css;..\NoteEditor\obj\editor.js;..\NoteEditor\obj\diagrams.js;..\NoteEditor\obj\NOTICES.txt;..\NoteEditor\obj\OpenSans-Regular.ttf;..\NoteEditor\obj\OpenSans-Semibold.ttf;..\NoteEditor\obj\Caladea-Bold.ttf" />
 		<Content Include="@(EditorOutput)" Link="NoteEditor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
+	<Import Project="Platforms\Windows\Voxtral.targets" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 	<Target Name="RestoreNoteEditor" Condition="'@(EditorPackages)' != '' and '$(DesignTimeBuild)' != 'true'"
 	        Inputs="@(EditorPackages)" Outputs="..\NoteEditor\node_modules\.restored">
 		<Exec WorkingDirectory="..\NoteEditor" Command="npm ci --include=dev --ignore-scripts --no-fund --no-audit" />

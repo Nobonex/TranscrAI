@@ -18,6 +18,7 @@ public sealed class SpeechModelOption
     public string Id { get; }
     public string Name { get; }
     public string Languages { get; }
+    internal bool AutomaticOnly => this == SpeechModelCatalog.Parakeet || this == SpeechModelCatalog.Voxtral;
     public string License { get; }
     public long DownloadBytes { get; }
     public string DownloadSize => FormatSize(DownloadBytes);
@@ -67,8 +68,15 @@ public static class SpeechModelCatalog
         new SpeechModelFile("tokens.txt", 93_939,
             "D58544679EA4BC6AC563D1F545EB7D474BD6CFA467F0A6E2C1DC1C7D37E3C35D"));
 
+    public static SpeechModelOption Voxtral { get; } = new("voxtral-mini-4b-realtime-2602", "Mistral Voxtral Mini 4B Realtime",
+        "Automatische taalherkenning", "Mistral AI · Apache 2.0 · GGUF Q4_K_M door Handy",
+        "voxtral-mini-4b-realtime-2602",
+        "https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf/resolve/7fd3d424fc558edca2c53808578b0541ef52a81a/",
+        new SpeechModelFile("Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf", 2_830_493_984,
+            "39DC1F65539373A406EDEA7490505822D77C12EDFF521744678717EEF4DA4723"));
+
     private static readonly SpeechModelOption[] Available = OperatingSystem.IsAndroid()
-        ? [Small, Large, Parakeet] : [Tiny, Base, Small, Medium, Turbo, Large, Parakeet];
+        ? [Small, Large, Parakeet] : [Tiny, Base, Small, Medium, Turbo, Large, Parakeet, Voxtral];
     public static IReadOnlyList<SpeechModelOption> Options { get; } = Array.AsReadOnly(Available);
 
     public static SpeechModelOption? Find(string? id) =>
@@ -77,14 +85,14 @@ public static class SpeechModelCatalog
     internal static int IndexOf(SpeechModelOption model) => Array.IndexOf(Available, model);
 
     internal static (SpeechModelOption Model, string Language)[] RecoveryOptions { get; } =
-        Options.SelectMany(model => (model == Parakeet ? new[] { "auto" } :
+        Options.SelectMany(model => (model.AutomaticOnly ? new[] { "auto" } :
             OperatingSystem.IsAndroid() ? new[] { "nl", "en" } : new[] { "nl", "en", "auto" })
             .Select(language => (model, language))).ToArray();
 
     internal static int RecoveryIndex(string? modelId, string? language)
     {
         var model = language == "auto" && modelId is null ? Parakeet : Find(modelId) ?? Small;
-        var code = model == Parakeet ? "auto" : language is "en" or "auto" ? language : "nl";
+        var code = model.AutomaticOnly ? "auto" : language is "en" or "auto" ? language : "nl";
         var index = Array.IndexOf(RecoveryOptions, (model, code));
         return index >= 0 ? index : Array.IndexOf(RecoveryOptions, (Parakeet, "auto"));
     }
