@@ -31,7 +31,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
                 {
                     progress?.Report("Model laden…");
                     _detector ??= await LoadDetectorAsync(cancellationToken);
-                    GetEngine(option);
+                    GetEngine(option, cancellationToken);
                 }
                 else
                     LocalSpeechEngine.CheckRuntime(option);
@@ -64,7 +64,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             try
             {
                 var detector = _detector ??= await LoadDetectorAsync(cancellationToken);
-                var engine = GetEngine(option);
+                var engine = GetEngine(option, cancellationToken);
                 var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
                 foreach (var track in tracks)
                 {
@@ -105,12 +105,22 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
                                     CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(corrected)
                                 }.Correct(corrected));
                             }
-                        }, cancellationToken);
+                        }, cancellationToken, cursor.TrackId);
                         foreach (var segment in segments)
                             publish(segment);
                     }, cancellationToken);
                     if (track.Complete)
+                    {
+                        var tail = cursor.LastSpeechEnd == TimeSpan.Zero ? "" :
+                            engine.FinishTrack(cursor.TrackId, cancellationToken).Trim();
+                        if (IsSpeech(tail) && tail.Any(char.IsLetterOrDigit))
+                        {
+                            var end = track.Offset + cursor.LastSpeechEnd;
+                            publish(new TranscriptSegment(track.Offset + cursor.LastSpeechStart, track.Source, tail) { End = end }
+                                .Correct(vocabulary.Apply(tail)));
+                        }
                         positions[track.File] = null;
+                    }
                 }
             }
             catch (OnnxRuntimeException ex)
@@ -154,7 +164,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             var samples = SpeechAudio.ToMono16k(buffer, format);
             var pieces = new List<string>();
             var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
-            await GetEngine(option).RecognizeAsync(samples, language, vocabulary, (_, _, text) =>
+            await GetEngine(option, token).RecognizeAsync(samples, language, vocabulary, (_, _, text) =>
             {
                 if (IsSpeech(text.Trim()))
                     pieces.Add(text.Trim());
@@ -164,7 +174,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
         finally { _processing.Release(); }
     }
 
-    private LocalSpeechEngine GetEngine(SpeechModelOption option)
+    private LocalSpeechEngine GetEngine(SpeechModelOption option, CancellationToken token)
     {
         if (_loadedModel == option && _engine is not null)
             return _engine;
@@ -172,7 +182,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
         // Never hold the weights of two models in memory at the same time.
         UnloadEngine();
         LocalSpeechEngine.CheckRuntime(option);
-        _engine = LocalSpeechEngine.Load(option, model.ModelFolder(option));
+        _engine = LocalSpeechEngine.Load(option, model.ModelFolder(option), token);
         _loadedModel = option;
         return _engine;
     }

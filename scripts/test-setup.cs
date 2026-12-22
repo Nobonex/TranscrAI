@@ -130,7 +130,11 @@ try
     Check(wizard.SpeechIndex == 1 && !wizard.UsingAdvice, "ManualWhisperSurvivesLanguageChange");
     wizard.SpeechIndex = 6;
     Check(wizard.LanguageIndex == 0, "ParakeetRequiresAutomatic");
+    wizard.LanguageIndex = 2;
+    wizard.SpeechIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Voxtral);
+    Check(wizard.LanguageIndex == 0 && !wizard.UsingAdvice, "VoxtralRequiresAutomatic");
     wizard.LanguageIndex = 1;
+    Check(wizard.SpeechIndex == 5, "FixedLanguageRestoresWhisper");
     wizard.SpeechIndex = 0;
     await wizard.NextCommand.ExecuteAsync(null);
     wizard.Grammar = wizard.Chat = wizard.Teams = true;
@@ -278,6 +282,12 @@ try
     await models.Speech.RemoveAsync(selected);
     Check(!models.Speech.IsReady && models.Speech.DownloadCommand.CanExecute(null) &&
         files.InstalledBytes([selected]) is null, "RemovingActiveModelAllowsNewDownload");
+    models.Speech.SelectForLanguage(SpeechModelCatalog.Medium, 1, prepared: true);
+    models.Speech.SelectForLanguage(SpeechModelCatalog.Voxtral, 0, prepared: true);
+    var reopened = new SpeechModelViewModel(files, new LocalTranscription(files), preferences);
+    Check(reopened.SelectedModel == SpeechModelCatalog.Voxtral && reopened.Language == "auto", "RememberVoxtralSelection");
+    reopened.LanguageIndex = 0;
+    Check(reopened.SelectedModel == SpeechModelCatalog.Medium && reopened.Language == "nl", "VoxtralKeepsPreviousWhisper");
 }
 finally { Directory.Delete(root, recursive: true); }
 

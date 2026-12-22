@@ -14,6 +14,10 @@ internal sealed class SpeechCursor
     private int _count;
     private int _measured;
     private long _consumed;
+    private static long _nextTrack;
+    internal long TrackId { get; } = Interlocked.Increment(ref _nextTrack);
+    internal TimeSpan LastSpeechStart { get; private set; }
+    internal TimeSpan LastSpeechEnd { get; private set; }
     internal long Position { get; private set; }
 
     internal async Task ReadAsync(WaveFileReader reader, bool complete, SpeechDetector detector,
@@ -47,6 +51,8 @@ internal sealed class SpeechCursor
                 {
                     var offset = TimeSpan.FromSeconds((double)(_consumed + window.Start) / Rate);
                     await recognize(offset, _samples.AsMemory(window.Start, window.End - window.Start));
+                    LastSpeechStart = offset;
+                    LastSpeechEnd = TimeSpan.FromSeconds((double)(_consumed + window.End) / Rate);
                 }
                 // Commit only after recognition succeeds. An interrupted read can be retried.
                 _consumed += window.Consumed;

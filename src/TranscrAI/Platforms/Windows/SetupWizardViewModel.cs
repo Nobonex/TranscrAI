@@ -68,7 +68,7 @@ public sealed partial class SetupWizardViewModel(
         {
             if (value is < 0 or > 2 || !SetProperty(ref _languageIndex, value))
                 return;
-            if (!_manualSpeech || (Speech == SpeechModelCatalog.Parakeet && value != 0))
+            if (!_manualSpeech || (Speech.AutomaticOnly && value != 0))
                 RecommendSpeech();
             NotifyAdvice();
         }
@@ -82,7 +82,7 @@ public sealed partial class SetupWizardViewModel(
             if (value < 0 || value >= SpeechModelCatalog.Options.Count || !SetProperty(ref _speechIndex, value))
                 return;
             _manualSpeech = true;
-            if (Speech == SpeechModelCatalog.Parakeet)
+            if (Speech.AutomaticOnly)
                 LanguageIndex = 0;
             NotifyAdvice();
         }

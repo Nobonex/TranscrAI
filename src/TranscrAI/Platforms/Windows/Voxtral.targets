@@ -1,0 +1,27 @@
+<Project>
+  <!-- Keep this ggml build isolated from the ones bundled with LLamaSharp and Whisper. -->
+  <PropertyGroup>
+    <VoxtralArchive>transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz</VoxtralArchive>
+    <VoxtralCache>$(BaseIntermediateOutputPath)$(Configuration)\$(TargetFramework)\voxtral-0.6.0\</VoxtralCache>
+    <VoxtralNative>$(VoxtralCache)transcribe-native-windows-x86_64-cpu-vulkan\</VoxtralNative>
+  </PropertyGroup>
+  <ItemGroup>
+    <VoxtralFile Include="transcribe.dll;ggml.dll;ggml-base.dll;ggml-vulkan.dll" />
+    <VoxtralFile Include="ggml-cpu-alderlake.dll;ggml-cpu-cannonlake.dll;ggml-cpu-cascadelake.dll;ggml-cpu-haswell.dll;ggml-cpu-icelake.dll;ggml-cpu-sandybridge.dll;ggml-cpu-skylakex.dll;ggml-cpu-sse42.dll;ggml-cpu-x64.dll" />
+    <VoxtralFile Include="licenses\LICENSE;licenses\ggml\LICENSE;licenses\src\third_party\miniz\LICENSE;licenses\src\third_party\silero_vad\LICENSE" />
+    <VoxtralFile Update="@(VoxtralFile)" Link="Voxtral\%(Identity)" />
+    <Content Include="@(VoxtralFile->'$(VoxtralNative)%(Identity)')"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RestoreVoxtralRuntime" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(MSBuildThisFileFullPath)" Outputs="@(VoxtralFile->'$(VoxtralNative)%(Identity)')">
+    <DownloadFile SourceUrl="https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/$(VoxtralArchive)"
+                  DestinationFolder="$(VoxtralCache)" DestinationFileName="$(VoxtralArchive)" />
+    <VerifyFileHash File="$(VoxtralCache)$(VoxtralArchive)" Algorithm="SHA256"
+                    Hash="D30604227513B5B6545544940806379B5D4E2349EFD47265D4DB6611CDAB453F" />
+    <Exec Command="tar -xmf &quot;$(VoxtralArchive)&quot;" WorkingDirectory="$(VoxtralCache)" />
+    <ItemGroup>
+      <FileWrites Include="$(VoxtralCache)$(VoxtralArchive);$(VoxtralNative)contract.json;@(VoxtralFile->'$(VoxtralNative)%(Identity)')" />
+    </ItemGroup>
+  </Target>
+</Project>

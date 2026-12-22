@@ -7,6 +7,12 @@ internal static class Program
 	[STAThread]
 	private static void Main(string[] args)
 	{
+		if (args is ["--voxtral", var model])
+		{
+			Environment.ExitCode = Services.VoxtralWorker.Run(model);
+			return;
+		}
+
 		// In stdio mode stdout belongs exclusively to the MCP transport. Do not
 		// launch WinUI, run updates or start any recording or model services.
 		if (args is ["--mcp"])
