@@ -117,6 +117,12 @@ public sealed partial class SavedSessionRow(LocalRecording recording) : Observab
 #if WINDOWS
     internal NotebookProject? Project { get; init; }
     public string ShortSummary => $"{Recording.CreatedAt.ToLocalTime().ToString("d MMM", Dutch)} · {Project?.Title ?? Status}";
+    public string? ProjectTitle => Project?.Title;
+    public bool HasProject => Project is not null;
+    public string ListDate => Recording.CreatedAt.LocalDateTime.Date == DateTime.Today
+        ? $"Vandaag, {Recording.CreatedAt.LocalDateTime:HH:mm}" : Date;
+    public string ListDuration => Recording.Duration > TimeSpan.Zero && Recording.Duration.TotalHours < 1
+        ? Recording.Duration.ToString(@"mm\:ss") : Duration;
 #endif
     public string Summary
     {

@@ -180,10 +180,7 @@ public partial class WorkspaceViewModel(
     private async Task ShowSessionsAsync()
     {
         Section = WorkspaceSection.Sessions;
-        Sessions.Search = null;
         await ReloadSessionsAsync();
-        if (ShowsSessions && Sessions.VisibleSessions.FirstOrDefault() is { } first)
-            await LoadSessionCoreAsync(first.Recording);
     }
 #elif ANDROID
     public AndroidUpdateViewModel Updates { get; } = updates;
@@ -242,12 +239,6 @@ public partial class WorkspaceViewModel(
 #if WINDOWS
         if (section == WorkspaceSection.LibraryChat && !Models.ChatEnabled)
             return;
-        if (section == WorkspaceSection.Sessions && ShowsDetail && !Detail.ShowsDocuments && Detail.Notes?.IsStandalone == false)
-        {
-            Sessions.Search = null;
-            await ReloadSessionsAsync();
-            return;
-        }
         if (ShowsRecording)
         {
             if (section == WorkspaceSection.Recording && !Capture.ShowsNewRecording)

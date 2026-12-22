@@ -20,6 +20,14 @@
         <Color x:Key="DarkOnAccent">#321F2A</Color>
         <Color x:Key="LightDivider">#E3DDE1</Color>
         <Color x:Key="DarkDivider">#38363B</Color>
+        <Color x:Key="LightRail">#F5F1F4</Color>
+        <Color x:Key="DarkRail">#19171B</Color>
+        <Color x:Key="LightSubtle">#F8F5F7</Color>
+        <Color x:Key="DarkSubtle">#28252A</Color>
+        <Color x:Key="LightError">#9B2736</Color>
+        <Color x:Key="DarkError">#FFA3B0</Color>
+        <Color x:Key="LightControlLine">#D4C9D0</Color>
+        <Color x:Key="DarkControlLine">#57505A</Color>
 
         <Style x:Key="BodyLabel" TargetType="Label">
             <Setter Property="FontFamily" Value="OpenSans" />
@@ -29,20 +37,39 @@
         <Style TargetType="Label" BasedOn="{StaticResource BodyLabel}" />
         <Style x:Key="Heading" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
             <Setter Property="FontFamily" Value="CaladeaBold" />
-            <Setter Property="FontSize" Value="{OnPlatform WinUI=28, Default=32}" />
+            <Setter Property="FontSize" Value="32" />
         </Style>
         <Style x:Key="MutedLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
         </Style>
+        <Style x:Key="Caption" TargetType="Label" BasedOn="{StaticResource MutedLabel}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="ErrorLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightError}, Dark={StaticResource DarkError}}" />
+        </Style>
+        <Style x:Key="Symbol" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="InputTransparent" Value="True" />
+            <Setter Property="AutomationProperties.IsInAccessibleTree" Value="False" />
+        </Style>
         <Style x:Key="WorkspaceButton" TargetType="Button">
             <Setter Property="FontFamily" Value="OpenSansSemibold" />
             <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Default=16}" />
-            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=38, Default=48}" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=40, Default=48}" />
         </Style>
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="{OnPlatform WinUI=9, Default=6}" />
+            <Setter Property="BorderWidth" Value="{OnPlatform WinUI=0, Default=-1}" />
+            <Setter Property="MinimumHeightRequest" Value="{OnPlatform WinUI=44, Default=48}" />
             <Setter Property="Padding" Value="24,0" />
             <Style.Triggers>
                 <Trigger TargetType="Button" Property="IsEnabled" Value="False">
@@ -53,21 +80,30 @@
         <Style x:Key="MenuButton" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
             <Setter Property="BackgroundColor" Value="Transparent" />
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{OnPlatform WinUI=8, Default=4}" />
+            <Setter Property="BorderWidth" Value="{OnPlatform WinUI=0, Default=-1}" />
             <Setter Property="Padding" Value="12,0" />
         </Style>
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
-            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightLine}, Dark={StaticResource DarkLine}}" />
+            <Setter Property="BorderColor" Value="{AppThemeBinding Light={OnPlatform WinUI={StaticResource LightControlLine}, Default={StaticResource LightLine}}, Dark={OnPlatform WinUI={StaticResource DarkControlLine}, Default={StaticResource DarkLine}}}" />
             <Setter Property="BorderWidth" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="{OnPlatform WinUI=8, Default=6}" />
             <Setter Property="Padding" Value="12,0" />
             <Style.Triggers>
                 <Trigger TargetType="Button" Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.55" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="WidthRequest" Value="40" />
+            <Setter Property="BorderColor" Value="Transparent" />
+            <Setter Property="VerticalOptions" Value="Center" />
         </Style>
         <Style x:Key="GroupTitle" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
             <Setter Property="FontFamily" Value="OpenSansSemibold" />
@@ -82,6 +118,21 @@
             <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
             <Setter Property="StrokeShape" Value="RoundRectangle 12" />
             <Setter Property="Padding" Value="20,16" />
+        </Style>
+        <Style x:Key="Inset" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSubtle}, Dark={StaticResource DarkSubtle}}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+            <Setter Property="Padding" Value="20,16" />
+        </Style>
+        <Style x:Key="TableHeading" TargetType="Border" BasedOn="{StaticResource Inset}">
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="Label" BasedOn="{StaticResource Heading}">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="VerticalOptions" Value="Center" />
+            <Setter Property="SemanticProperties.HeadingLevel" Value="Level2" />
         </Style>
     </Application.Resources>
 </Application>

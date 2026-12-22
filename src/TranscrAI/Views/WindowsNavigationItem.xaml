@@ -1,0 +1,26 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             x:Class="TranscrAI.Views.WindowsNavigationItem" x:Name="Item"
+             x:DataType="vm:WorkspaceViewModel">
+    <Grid HeightRequest="44">
+        <Button x:Name="Link" Style="{StaticResource MenuButton}" BorderColor="Transparent"
+                Command="{Binding NavigateCommand}" HandlerChanged="AlignLeft" Padding="44,0,4,0"
+                Text="{Binding Text, Source={x:Reference Item}, x:DataType=views:WindowsNavigationItem}">
+            <Button.Triggers>
+                <DataTrigger TargetType="Button" Value="True"
+                             Binding="{Binding Selected, Source={x:Reference Item}, x:DataType=views:WindowsNavigationItem}">
+                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                </DataTrigger>
+            </Button.Triggers>
+        </Button>
+        <Label x:Name="Icon" Style="{StaticResource Symbol}" HorizontalOptions="Start" Margin="14,0,0,0"
+               TextColor="{Binding TextColor, Source={x:Reference Link}, x:DataType=Button}" />
+        <BoxView HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True"
+                 WidthRequest="3" HeightRequest="20" CornerRadius="2"
+                 Color="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}"
+                 IsVisible="{Binding Selected, Source={x:Reference Item}, x:DataType=views:WindowsNavigationItem}" />
+    </Grid>
+</ContentView>

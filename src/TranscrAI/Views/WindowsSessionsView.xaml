@@ -1,0 +1,90 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.WindowsSessionsView" x:DataType="vm:WorkspaceViewModel">
+    <Grid MaximumWidthRequest="1104" RowDefinitions="Auto,Auto,Auto,Auto,*">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,24">
+            <HorizontalStackLayout Spacing="12">
+                <Label Text="Sessies" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="{Binding Sessions.VisibleSessions.Count}" Style="{StaticResource MutedLabel}"
+                       FontSize="18" VerticalOptions="Center" IsVisible="{Binding Sessions.HasResults}" />
+            </HorizontalStackLayout>
+            <Grid Grid.Column="1">
+                <Button Text="{Binding Capture.RecordingLabel}" Style="{StaticResource PrimaryButton}" Padding="46,0,20,0"
+                        Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}" />
+                <Label Text="&#xE720;" Style="{StaticResource Symbol}" Margin="18,0,0,0" HorizontalOptions="Start"
+                       TextColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkOnAccent}}" />
+            </Grid>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,20" IsVisible="{Binding Sessions.CanSearch}">
+            <SearchBar Text="{Binding Sessions.Search}" Placeholder="Zoeken in sessies, projecten en transcripties"
+                       SemanticProperties.Description="Zoeken in sessies, projecten en transcripties" />
+            <ActivityIndicator Grid.Column="1" Margin="12,0,0,0" WidthRequest="20" HeightRequest="20" IsRunning="{Binding Sessions.Searching}"
+                               IsVisible="{Binding Sessions.Searching}" SemanticProperties.Description="Zoeken in transcripties" />
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,12" IsVisible="{Binding Sessions.HasMessage}">
+            <Label Text="{Binding Sessions.Message}" Style="{StaticResource ErrorLabel}" VerticalOptions="Center" />
+            <Button Grid.Column="1" Text="Opnieuw laden" Command="{Binding NavigateCommand}"
+                    CommandParameter="{x:Static vm:WorkspaceSection.Sessions}" />
+        </Grid>
+        <Border Grid.Row="3" Style="{StaticResource TableHeading}" IsVisible="{Binding Sessions.HasResults}">
+            <Grid ColumnDefinitions="*,138,66,132,12" ColumnSpacing="8">
+                <Label Text="Opname" Style="{StaticResource Caption}" Margin="32,0,0,0" />
+                <Label Grid.Column="1" Text="Datum" Style="{StaticResource Caption}" />
+                <Label Grid.Column="2" Text="Duur" Style="{StaticResource Caption}" />
+                <Label Grid.Column="3" Text="Status" Style="{StaticResource Caption}" />
+            </Grid>
+        </Border>
+        <CollectionView Grid.Row="4" ItemSizingStrategy="MeasureFirstItem" SelectionMode="None"
+                        ItemsUpdatingScrollMode="KeepScrollOffset" ItemsSource="{Binding Sessions.VisibleSessions}">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:SavedSessionRow">
+                    <Grid HeightRequest="56">
+                        <Button Style="{StaticResource MenuButton}" BorderColor="Transparent" Margin="0,1"
+                                Command="{Binding OpenSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
+                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding Title}"
+                                SemanticProperties.Hint="{Binding Summary}" ToolTipProperties.Text="{Binding Title}" />
+                        <Grid ColumnDefinitions="*,138,66,132,12" ColumnSpacing="8" Padding="16,0" InputTransparent="True">
+                            <Grid ColumnDefinitions="20,*" ColumnSpacing="12">
+                                <Label Text="&#xE720;" Style="{StaticResource Symbol}"
+                                       TextColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="15" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding ProjectTitle}" IsVisible="{Binding HasProject}" Style="{StaticResource MutedLabel}"
+                                           FontSize="13" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Label Grid.Column="1" Text="{Binding ListDate}" VerticalOptions="Center" Style="{StaticResource MutedLabel}" />
+                            <Label Grid.Column="2" Text="{Binding ListDuration}" VerticalOptions="Center" />
+                            <Label Grid.Column="3" Text="{Binding Status}" VerticalOptions="Center" FontFamily="OpenSansSemibold">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Concept">
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Audio controleren">
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightError}, Dark={StaticResource DarkError}}" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Label Grid.Column="4" Text="&#xE76C;" Style="{StaticResource Symbol}" FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+                        </Grid>
+                        <BoxView Style="{StaticResource Divider}" VerticalOptions="End" InputTransparent="True" Margin="16,0" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="4" HorizontalOptions="Center" VerticalOptions="Center" Spacing="16">
+            <VerticalStackLayout.Triggers>
+                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Sessions.HasResults}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Sessions.EmptyText}" Value="">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </VerticalStackLayout.Triggers>
+            <Label Text="&#xE8F1;" Style="{StaticResource Symbol}" FontSize="36" />
+            <Label Text="{Binding Sessions.EmptyText}" Style="{StaticResource SectionTitle}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>
