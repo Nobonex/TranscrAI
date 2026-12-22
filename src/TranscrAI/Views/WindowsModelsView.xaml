@@ -4,43 +4,49 @@
              xmlns:views="clr-namespace:TranscrAI.Views"
              x:Class="TranscrAI.Views.WindowsModelsView" x:DataType="vm:ModelsViewModel">
     <ScrollView>
-        <VerticalStackLayout MaximumWidthRequest="800" Spacing="16" Padding="0,4,0,20">
-            <Label Text="Aanbevolen voor je pc" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+        <VerticalStackLayout MaximumWidthRequest="840" Spacing="24" Padding="0,0,0,20">
+            <Label Text="Modellen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
             <ActivityIndicator IsRunning="{Binding Detecting}" IsVisible="{Binding Detecting}" />
-            <Border Style="{StaticResource Panel}" IsVisible="{Binding HasProfile}">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="{Binding Profile.Computer}" Style="{StaticResource GroupTitle}" />
-                    <Grid ColumnDefinitions="3*,1.4*,3*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
-                        <Label Text="Processor" Style="{StaticResource MutedLabel}" />
-                        <Label Grid.Column="1" Text="Geheugen" Style="{StaticResource MutedLabel}" />
-                        <Label Grid.Column="2" Text="Grafische kaart" Style="{StaticResource MutedLabel}" />
-                        <Label Grid.Row="1" Text="{Binding Profile.Processor}" />
-                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Profile.Memory}" />
-                        <Label Grid.Row="1" Grid.Column="2" Text="{Binding Profile.Graphics}" />
-                    </Grid>
-                    <BoxView Style="{StaticResource Divider}" />
-                    <Grid ColumnDefinitions="*,144,Auto" ColumnSpacing="12">
-                        <Label Text="{Binding Recommendation}" FontFamily="OpenSansSemibold" VerticalOptions="Center"
-                               ToolTipProperties.Text="{Binding Reason}" />
+            <Border Style="{StaticResource Inset}" IsVisible="{Binding HasProfile}">
+                <VerticalStackLayout Spacing="16">
+                    <Grid ColumnDefinitions="*,150,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout VerticalOptions="Center" Spacing="6">
+                            <HorizontalStackLayout Spacing="10">
+                                <Label Text="&#xE950;" Style="{StaticResource Symbol}" />
+                                <Label Text="Aanbevolen voor deze pc" Style="{StaticResource Caption}" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding Recommendation}" Style="{StaticResource GroupTitle}" ToolTipProperties.Text="{Binding Reason}" />
+                        </VerticalStackLayout>
                         <Picker Grid.Column="1" ItemsSource="{Binding LanguageChoices}" SelectedIndex="{Binding LanguageChoice}"
                                 VerticalOptions="Center" SemanticProperties.Description="Taalvoorkeur voor advies" />
-                        <Grid Grid.Column="2" IsEnabled="{Binding Speech.CanSelectModel}">
+                        <Grid Grid.Column="2" IsEnabled="{Binding Speech.CanSelectModel}" VerticalOptions="Center">
                             <Button Text="Advies toepassen" Style="{StaticResource PrimaryButton}" Padding="14,0"
                                     IsEnabled="{Binding CanChangeAssistant}" Command="{Binding ApplyCommand}" />
                         </Grid>
                     </Grid>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Grid ColumnDefinitions="3*,Auto,3*" ColumnSpacing="24" RowDefinitions="Auto,Auto" RowSpacing="4">
+                        <Label Text="Processor" Style="{StaticResource Caption}"
+                               ToolTipProperties.Text="{Binding Profile.Computer}" />
+                        <Label Grid.Column="1" Text="Geheugen" Style="{StaticResource Caption}" />
+                        <Label Grid.Column="2" Text="Grafische kaart" Style="{StaticResource Caption}" />
+                        <Label Grid.Row="1" Text="{Binding Profile.Processor}" />
+                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Profile.Memory}" />
+                        <Label Grid.Row="1" Grid.Column="2" Text="{Binding Profile.Graphics}" />
+                    </Grid>
                 </VerticalStackLayout>
             </Border>
-            <Border Style="{StaticResource Panel}">
-                <VerticalStackLayout Spacing="9">
-                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
-                        <Label Text="Transcriptie" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
+            <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16">
+                        <Label Text="Transcriptie" Style="{StaticResource SectionTitle}" />
                         <Picker Grid.Column="1" ItemsSource="{Binding Speech.ModelNames}" SelectedIndex="{Binding Speech.SelectedIndex}"
                                 IsEnabled="{Binding Speech.CanSelectModel}" SemanticProperties.Description="Lokaal transcriptiemodel" />
                     </Grid>
-                    <Label Text="{Binding Speech.ModelDetails}" Style="{StaticResource MutedLabel}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="{Binding Speech.Status}" VerticalOptions="Center" ToolTipProperties.Text="{Binding Speech.SelectedModel.License}" />
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="{Binding Speech.Status}" ToolTipProperties.Text="{Binding Speech.SelectedModel.License}" />
+                            <Label Text="{Binding Speech.ModelDetails}" Style="{StaticResource MutedLabel}" />
+                        </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Model downloaden" IsVisible="{Binding Speech.NeedsDownload}" Command="{Binding Speech.DownloadCommand}">
                             <Button.Triggers>
                                 <DataTrigger Binding="{Binding Speech.DownloadCommand.IsRunning}" Value="True" TargetType="Button">
@@ -51,18 +57,28 @@
                         <Button Grid.Column="1" Text="Annuleren" Command="{Binding Speech.CancelDownloadCommand}" IsVisible="{Binding Speech.DownloadCommand.IsRunning}" />
                     </Grid>
                     <Label Text="Vergrendeld tijdens opname" IsVisible="{Binding Speech.SelectionLocked}" Style="{StaticResource MutedLabel}" />
-                    <BoxView Style="{StaticResource Divider}" />
-                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12">
-                        <Label Text="Chat en grammatica" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
+            </VerticalStackLayout>
+            <BoxView Style="{StaticResource Divider}" />
+            <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16">
+                        <Label Text="Chat en grammatica" Style="{StaticResource SectionTitle}" />
                         <Picker Grid.Column="1" ItemsSource="{Binding AssistantNames}" SelectedIndex="{Binding AssistantIndex}"
                                 IsEnabled="{Binding CanChangeAssistant}" SemanticProperties.Description="Lokale assistent" />
                     </Grid>
-                    <Label Text="{Binding AssistantDetails}" Style="{StaticResource MutedLabel}" ToolTipProperties.Text="{Binding AssistantFile}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="{Binding AssistantStatus}" IsVisible="{Binding HasAssistantStatus}" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="{Binding AssistantStatus}" IsVisible="{Binding HasAssistantStatus}" />
+                            <Label Text="{Binding AssistantDetails}" Style="{StaticResource MutedLabel}" ToolTipProperties.Text="{Binding AssistantFile}" />
+                        </VerticalStackLayout>
                         <HorizontalStackLayout Grid.Column="1" Spacing="8">
                             <Button Text="Bestand kiezen" Command="{Binding ChooseFileCommand}" ToolTipProperties.Text="{Binding AssistantFile}" />
-                            <Button Text="Downloaden" IsVisible="{Binding AssistantMissing}" Command="{Binding InstallCommand}" />
+                            <Button Text="Downloaden" IsVisible="{Binding AssistantMissing}" Command="{Binding InstallCommand}">
+                                <Button.Triggers>
+                                    <DataTrigger Binding="{Binding InstallCommand.IsRunning}" Value="True" TargetType="Button">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
                             <Button Text="Annuleren" IsVisible="{Binding InstallCommand.IsRunning}" Command="{Binding CancelInstallCommand}" />
                         </HorizontalStackLayout>
                     </Grid>
@@ -76,12 +92,12 @@
                                 SemanticProperties.Description="Grammatica corrigeren na opname"
                                 ToolTipProperties.Text="Het lokale model past de tekst na het stoppen aan. Je kunt de oorspronkelijke passages terugzetten." />
                     </Grid>
-                    <BoxView Style="{StaticResource Divider}" />
-                    <views:SpeakerSettingsView BindingContext="{Binding Speech.Speakers}" />
-                    <views:InstalledModelsView BindingContext="{Binding InstalledModels}"
-                                               IsVisible="{Binding HasItems, x:DataType=vm:InstalledModelsViewModel}" />
-                </VerticalStackLayout>
+            </VerticalStackLayout>
+            <Border Style="{StaticResource Inset}">
+                <views:SpeakerSettingsView BindingContext="{Binding Speech.Speakers}" />
             </Border>
+            <views:InstalledModelsView BindingContext="{Binding InstalledModels}"
+                                       IsVisible="{Binding HasItems, x:DataType=vm:InstalledModelsViewModel}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentView>

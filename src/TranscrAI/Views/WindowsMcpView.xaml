@@ -4,17 +4,20 @@
              x:Class="TranscrAI.Views.WindowsMcpView" x:DataType="vm:NotebookSharingViewModel">
     <VerticalStackLayout Spacing="12">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <Label Text="MCP" Style="{StaticResource Heading}" FontSize="24" VerticalOptions="Center"
-                   SemanticProperties.HeadingLevel="Level2" />
-            <Button Grid.Column="1" Text="&#xE72C;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                    Style="{StaticResource MenuButton}" ToolTipProperties.Text="Projecten vernieuwen"
+            <Label Text="MCP" Style="{StaticResource SectionTitle}" />
+            <Button Grid.Column="1" Text="&#xE72C;"
+                    Style="{StaticResource IconButton}" ToolTipProperties.Text="Projecten vernieuwen"
                     SemanticProperties.Description="Projecten vernieuwen" Command="{Binding ReloadCommand}" />
             <Button Grid.Column="2" Text="MCP-configuratie kopiëren" Style="{StaticResource SecondaryButton}"
                     Command="{Binding CopyConfigurationCommand}" />
         </Grid>
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="2">
-            <Label Text="Lokale kennisbank · Multilingual E5 Base" FontFamily="OpenSansSemibold" />
-            <Label Grid.Row="1" Text="{Binding Knowledge.Status}" Style="{StaticResource MutedLabel}" />
+        <Border Style="{StaticResource Inset}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Grid ColumnDefinitions="24,*" ColumnSpacing="12">
+                <Label Text="&#xE8F1;" Style="{StaticResource Symbol}" />
+                <Label Grid.Column="1" Text="Lokale kennisbank · Multilingual E5 Base" FontFamily="OpenSansSemibold" />
+            </Grid>
+            <Label Grid.Row="1" Text="{Binding Knowledge.Status}" Margin="36,0,0,0" Style="{StaticResource MutedLabel}" />
             <Button Grid.Column="1" Grid.RowSpan="2" Text="{Binding Knowledge.ActionLabel}"
                     Style="{StaticResource SecondaryButton}" Command="{Binding Knowledge.RefreshCommand}"
                     IsVisible="{Binding Knowledge.Idle}" />
@@ -25,9 +28,15 @@
                     Command="{Binding Knowledge.RemoveCommand}" IsVisible="{Binding Knowledge.HasFiles}"
                     IsEnabled="{Binding Knowledge.Idle}" />
         </Grid>
+        </Border>
         <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />
-        <Label Text="Nog geen projecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" />
-        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Projects}">
+        <Grid ColumnDefinitions="*,184" Margin="4,8,4,0">
+            <Label Text="Projecten" Style="{StaticResource Caption}" />
+            <Label Grid.Column="1" Text="Toegang" Style="{StaticResource Caption}" HorizontalOptions="Center" />
+        </Grid>
+        <BoxView Style="{StaticResource Divider}" />
+        <Label Text="Nog geen projecten" IsVisible="{Binding Empty}" Style="{StaticResource MutedLabel}" Margin="4,0" />
+        <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Projects}">
             <BindableLayout.ItemTemplate>
                 <DataTemplate x:DataType="vm:SharedProjectRow">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

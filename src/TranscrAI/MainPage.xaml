@@ -35,7 +35,7 @@
         <Style TargetType="ActivityIndicator">
             <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </Style>
-        <Style x:Key="SetupStep" TargetType="Label" BasedOn="{StaticResource MutedLabel}">
+        <Style x:Key="SetupStep" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
             <Setter Property="Padding" Value="16,0" />
             <Setter Property="HeightRequest" Value="48" />
             <Setter Property="VerticalTextAlignment" Value="Center" />
@@ -48,9 +48,9 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Grid Padding="12,12,12,16" RowDefinitions="*,Auto" IsVisible="{Binding ShowsNavigation}">
+        <Grid Padding="12,12,12,16" RowDefinitions="*,Auto" RowSpacing="6" IsVisible="{Binding ShowsNavigation}">
         <ScrollView>
-        <VerticalStackLayout Spacing="4">
+        <VerticalStackLayout x:Name="NavigationItems" Spacing="4">
             <Grid Margin="0,0,0,16">
                 <Button Text="Nieuwe notitie" Style="{StaticResource SecondaryButton}" Padding="44,0,4,0" MinimumHeightRequest="44"
                         HandlerChanged="AlignMenuText" Command="{Binding NewNoteCommand}" ToolTipProperties.Text="Nieuwe notitie (Ctrl+N)" />
@@ -78,7 +78,7 @@
                             SemanticProperties.Description="Opname stoppen" Command="{Binding Capture.StopCommand}" />
                 </Grid>
             </VerticalStackLayout>
-            <Label Text="{Binding Teams.Error}" Style="{StaticResource ErrorLabel}" Margin="12,0" />
+            <Label Text="{Binding Teams.Error}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding Teams.HasError}" Margin="12,0" />
             <BoxView Style="{StaticResource Divider}" Margin="12,12,12,8" />
             <Label Text="Beheer" Style="{StaticResource Caption}" Margin="14,8,0,4" />
             <views:WindowsNavigationItem Text="Modellen" Glyph="&#xE950;" Destination="Models" Selected="{Binding ShowsModels}" />
@@ -90,35 +90,19 @@
         </Grid>
 
         <Grid IsVisible="{Binding ShowsWizard}" Padding="12,20">
-            <VerticalStackLayout BindingContext="{Binding Wizard, x:DataType=vm:WorkspaceViewModel}" x:DataType="vm:SetupWizardViewModel" Spacing="6">
-                <Label Text="1   Transcriptie" Style="{StaticResource SetupStep}">
-                    <Label.Triggers>
-                        <DataTrigger Binding="{Binding ShowsSpeech}" Value="True" TargetType="Label">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
-                <Label Text="2   Extra functies" Style="{StaticResource SetupStep}">
-                    <Label.Triggers>
-                        <DataTrigger Binding="{Binding ShowsExtras}" Value="True" TargetType="Label">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
-                <Label Text="3   Audiobronnen" Style="{StaticResource SetupStep}">
-                    <Label.Triggers>
-                        <DataTrigger Binding="{Binding ShowsAudio}" Value="True" TargetType="Label">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
-                <Label Text="4   Installatie" Style="{StaticResource SetupStep}">
-                    <Label.Triggers>
-                        <DataTrigger Binding="{Binding ShowsSummary}" Value="True" TargetType="Label">
-                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
+            <VerticalStackLayout BindingContext="{Binding Wizard, x:DataType=vm:WorkspaceViewModel}" x:DataType="vm:SetupWizardViewModel" Spacing="12">
+                <Label Text="Installatiewizard" Style="{StaticResource Caption}" Margin="16,8,0,0" />
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Border Grid.Row="{Binding Step}" StrokeShape="RoundRectangle 8" StrokeThickness="0"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}" />
+                    <BoxView Grid.Row="{Binding Step}" HorizontalOptions="Start" VerticalOptions="Center"
+                             WidthRequest="3" HeightRequest="20" CornerRadius="2"
+                             Color="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                    <Label Text="1    Transcriptie" Style="{StaticResource SetupStep}" />
+                    <Label Grid.Row="1" Text="2    Extra functies" Style="{StaticResource SetupStep}" />
+                    <Label Grid.Row="2" Text="3    Audiobronnen" Style="{StaticResource SetupStep}" />
+                    <Label Grid.Row="3" Text="4    Installatie" Style="{StaticResource SetupStep}" />
+                </Grid>
                 <Label Text="Automatische Teams-opname gepauzeerd" Margin="12,16,12,0" Style="{StaticResource MutedLabel}"
                        IsVisible="{Binding TeamsPaused}" />
             </VerticalStackLayout>
@@ -216,17 +200,12 @@
             <Grid IsVisible="{Binding ShowsDictionary}">
                 <views:WindowsDictionaryView BindingContext="{Binding Dictionary}" />
             </Grid>
-            <ScrollView IsVisible="{Binding ShowsAccounts}">
-                <VerticalStackLayout MaximumWidthRequest="760" Spacing="24">
-                    <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
-                    <BoxView Style="{StaticResource Divider}" />
-                    <views:WindowsMcpView BindingContext="{Binding Sharing}" />
-                </VerticalStackLayout>
-            </ScrollView>
+            <views:WindowsConnectionsView IsVisible="{Binding ShowsAccounts}" />
             <ScrollView IsVisible="{Binding ShowsSettings}">
-                <VerticalStackLayout Spacing="20" MaximumWidthRequest="760">
-                    <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                    <Button Text="Installatiewizard openen" HorizontalOptions="Start" Command="{Binding OpenWizardCommand}">
+                <VerticalStackLayout Spacing="24" MaximumWidthRequest="840" Padding="0,0,0,16">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <Label Text="Instellingen" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
+                    <Button Grid.Column="1" Text="Installatiewizard openen" Command="{Binding OpenWizardCommand}">
                         <Button.Triggers>
                             <DataTrigger Binding="{Binding Models.Speech.CanSelectModel}" Value="False" TargetType="Button">
                                 <Setter Property="IsEnabled" Value="False" />
@@ -240,52 +219,69 @@
                             <DataTrigger Binding="{Binding Models.Detecting}" Value="True" TargetType="Button">
                                 <Setter Property="IsEnabled" Value="False" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding Capture.IsRecordingOrFinishing}" Value="True" TargetType="Button">
+                                <Setter Property="IsEnabled" Value="False" />
+                            </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <VerticalStackLayout Spacing="8" HorizontalOptions="Start" WidthRequest="360">
-                        <Label Text="Thema" FontFamily="OpenSansSemibold" />
-                        <Picker ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
-                                SemanticProperties.Description="Thema" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Werkruimte" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Inset}">
+                            <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+                                <Label Text="&#xE790;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Column="1" Text="Thema" VerticalOptions="Center" />
+                                <Picker Grid.Column="2" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
+                                        WidthRequest="192" HorizontalOptions="End" SemanticProperties.Description="Thema" />
+                                <BoxView Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
+                                <Label Grid.Row="2" Text="&#xE8A7;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Row="2" Grid.Column="1" Text="Zwevend menu" VerticalOptions="Center" />
+                                <HorizontalStackLayout Grid.Row="2" Grid.Column="2" HorizontalOptions="End" Spacing="16">
+                                    <Button Text="Menu openen" Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
+                                            ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
+                                    <Switch IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
+                                            IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
+                                </HorizontalStackLayout>
+                                <BoxView Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
+                                <Label Grid.Row="4" Text="&#xE921;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Row="4" Grid.Column="1" Text="Bij sluiten minimaliseren naar het systeemvak" VerticalOptions="Center" />
+                                <Switch Grid.Row="4" Grid.Column="2" HorizontalOptions="End" IsToggled="{Binding MinimizeToTray, Mode=TwoWay}"
+                                        SemanticProperties.Description="Bij sluiten minimaliseren naar het systeemvak" />
+                            </Grid>
+                        </Border>
                     </VerticalStackLayout>
-                    <BoxView Style="{StaticResource Divider}" />
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
-                        <Label Text="Zwevend menu" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="Menu openen" Style="{StaticResource SecondaryButton}"
-                                Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
-                                ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
-                        <Switch Grid.Column="2" IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
-                                IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                        <Label Text="Bij sluiten minimaliseren naar het systeemvak" FontFamily="OpenSansSemibold"
-                               VerticalOptions="Center" />
-                        <Switch Grid.Column="1" IsToggled="{Binding MinimizeToTray, Mode=TwoWay}"
-                                SemanticProperties.Description="Bij sluiten minimaliseren naar het systeemvak" />
-                    </Grid>
-                    <BoxView Style="{StaticResource Divider}" />
-                    <VerticalStackLayout Spacing="8">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Opnames" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Inset}">
+                            <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                                <Label Text="&#xE717;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Column="1" Text="Teams-gesprekken automatisch opnemen" VerticalOptions="Center" />
+                                <Switch Grid.Column="2" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
+                                        ToolTipProperties.Text="{StaticResource TeamsHint}" SemanticProperties.Hint="{StaticResource TeamsHint}"
+                                        SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
+                                <Label Grid.Row="1" Grid.Column="1" Text="{Binding Teams.Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding Teams.Enabled}" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="12">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                            <Label Text="Teams-gesprekken automatisch opnemen" FontFamily="OpenSansSemibold"
-                                   VerticalOptions="Center" />
-                            <Switch Grid.Column="1" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
-                                    ToolTipProperties.Text="{StaticResource TeamsHint}" SemanticProperties.Hint="{StaticResource TeamsHint}"
-                                    SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
+                            <Label Text="App-updates" Style="{StaticResource SectionTitle}" />
+                            <Button Grid.Column="1" Text="Controleren op updates" IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
                         </Grid>
-                        <Label Text="{Binding Teams.Status}" IsVisible="{Binding Teams.Enabled}" />
-                    </VerticalStackLayout>
-                    <BoxView Style="{StaticResource Divider}" />
-                    <VerticalStackLayout Spacing="8">
-                        <Label Text="App-updates" FontFamily="OpenSansSemibold" />
-                        <Label Text="{Binding Updates.VersionLabel}" Style="{StaticResource MutedLabel}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding Updates.IsInstalled}">
-                            <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" IsToggled="{Binding Updates.IncludePrereleases, Mode=TwoWay}"
-                                    IsEnabled="{Binding Updates.CanChangeChannel}"
-                                    SemanticProperties.Description="Prereleases ontvangen" />
-                        </Grid>
-                        <Label Text="{Binding Updates.Status}" IsVisible="{Binding Updates.IsInstalled}" />
-                        <Button Text="Controleren op updates" HorizontalOptions="Start"
-                                IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
+                        <Border Style="{StaticResource Inset}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="24,*" ColumnSpacing="16">
+                                    <Label Text="&#xE895;" Style="{StaticResource Symbol}" />
+                                    <Label Grid.Column="1" Text="{Binding Updates.VersionLabel}" VerticalOptions="Center" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding Updates.IsInstalled}" Margin="40,0,0,0">
+                                    <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding Updates.IncludePrereleases, Mode=TwoWay}"
+                                            IsEnabled="{Binding Updates.CanChangeChannel}" SemanticProperties.Description="Prereleases ontvangen" />
+                                </Grid>
+                                <Label Text="{Binding Updates.Status}" Margin="40,0,0,0" Style="{StaticResource MutedLabel}" IsVisible="{Binding Updates.IsInstalled}" />
+                            </VerticalStackLayout>
+                        </Border>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </ScrollView>

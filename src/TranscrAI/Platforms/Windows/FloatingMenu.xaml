@@ -13,6 +13,7 @@
         <SolidColorBrush x:Key="OnAccent" />
         <SolidColorBrush x:Key="Divider" />
         <SolidColorBrush x:Key="Tint" />
+        <SolidColorBrush x:Key="Error" />
         <Style x:Key="Action" TargetType="Button">
             <Setter Property="AllowFocusOnInteraction" Value="False" />
             <Setter Property="FontFamily" Value="ms-appx:///OpenSans-Semibold.ttf#Open Sans" />
@@ -21,31 +22,32 @@
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="MinHeight" Value="40" />
         </Style>
         <Style x:Key="Row" TargetType="Button" BasedOn="{StaticResource Action}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Padding" Value="14,10" />
         </Style>
         <Style x:Key="Round" TargetType="Button" BasedOn="{StaticResource Action}">
-            <Setter Property="CornerRadius" Value="18" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
             <Setter Property="Padding" Value="0" />
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Action}">
             <Setter Property="TabIndex" Value="0" />
             <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
             <Setter Property="Background" Value="{StaticResource Accent}" />
-            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,0" />
         </Style>
         <Style TargetType="FontIcon">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="18" />
         </Style>
         <DataTemplate x:Key="Launcher">
             <Button Background="{StaticResource Surface}" BorderThickness="0"
@@ -63,8 +65,9 @@
 
     <Border x:Name="Sheet" BorderThickness="1" BorderBrush="{StaticResource Divider}" Background="{StaticResource Surface}">
         <Grid>
-            <StackPanel x:Name="Actions" MinWidth="210" Padding="5" TabFocusNavigation="Cycle">
-                <Button x:Name="Listen" Style="{StaticResource Row}" Click="StartListening" Foreground="{StaticResource Accent}"
+            <StackPanel x:Name="Actions" MinWidth="224" Padding="8" Spacing="4" TabFocusNavigation="Cycle">
+                <Button x:Name="Listen" Style="{StaticResource Row}" Click="StartListening"
+                        Foreground="{StaticResource Accent}" Background="{StaticResource Tint}"
                         AutomationProperties.Name="Luisteren">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <FontIcon Glyph="&#xE720;" />
@@ -89,7 +92,7 @@
                         <TextBlock x:Name="RecordingLabel" />
                     </StackPanel>
                 </Button>
-                <Border Background="{StaticResource Divider}" Height="1" Margin="8,4" />
+                <Border Background="{StaticResource Divider}" Height="1" Margin="12,4" />
                 <Button Style="{StaticResource Row}" Foreground="{StaticResource Muted}" Click="HideMenu"
                         AutomationProperties.Name="Menu verbergen">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -99,17 +102,18 @@
                 </Button>
             </StackPanel>
 
-            <StackPanel x:Name="Panel" Visibility="Collapsed" Padding="15,14" Spacing="10" TabFocusNavigation="Cycle">
-                <StackPanel x:Name="Preview" Spacing="6" Margin="4,0">
+            <StackPanel x:Name="Panel" Visibility="Collapsed" Spacing="14" TabFocusNavigation="Cycle">
+                <StackPanel x:Name="Preview" Spacing="12" Margin="4,0">
                     <ScrollViewer x:Name="Scroll" MinHeight="58" MaxHeight="180" HorizontalScrollMode="Disabled"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsTabStop="False"
                                   IsVerticalRailEnabled="True" ZoomMode="Disabled">
                         <TextBlock x:Name="Transcript" TextWrapping="Wrap" Foreground="{StaticResource Ink}" Margin="0,0,10,0"
-                                   FontFamily="ms-appx:///Caladea-Regular.ttf#Caladea" FontSize="20"
+                                   FontFamily="ms-appx:///Caladea-Regular.ttf#Caladea" FontSize="20" LineHeight="28"
                                    VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                     </ScrollViewer>
-                    <TextBlock x:Name="Problem" TextWrapping="Wrap" Foreground="{StaticResource Accent}"
+                    <TextBlock x:Name="Problem" TextWrapping="Wrap" Foreground="{StaticResource Error}"
                                AutomationProperties.LiveSetting="Assertive" />
+                    <Border Background="{StaticResource Divider}" Height="1" />
                 </StackPanel>
                 <Grid x:Name="Controls" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                     <StackPanel x:Name="Signal" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="4,0,0,0">

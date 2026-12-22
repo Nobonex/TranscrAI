@@ -9,6 +9,8 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#972D5D" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#972D5D" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#972D5D" />
                     <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#972D5D" />
                     <SolidColorBrush x:Key="ControlStrongStrokeColorDefaultBrush" Color="#9E7C8D" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#972D5D" />
@@ -19,6 +21,8 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#E6A0C2" />
                     <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#E6A0C2" />
                     <SolidColorBrush x:Key="ControlStrongStrokeColorDefaultBrush" Color="#927B88" />
                     <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#E6A0C2" />

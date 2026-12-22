@@ -33,7 +33,10 @@ public sealed partial class TeamsRecordingViewModel : ObservableObject
     public partial string Status { get; private set; } = "Wachten op het transcriptiemodel…";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
     public partial string? Error { get; private set; }
+
+    public bool HasError => !string.IsNullOrEmpty(Error);
 
     partial void OnEnabledChanged(bool value)
     {

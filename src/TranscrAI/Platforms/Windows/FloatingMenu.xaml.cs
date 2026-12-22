@@ -111,7 +111,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         var app = Application.Current!;
         var dark = app.RequestedTheme == AppTheme.Dark;
         RequestedTheme = _launcher.RequestedTheme = dark ? Xaml.ElementTheme.Dark : Xaml.ElementTheme.Light;
-        foreach (var name in new[] { "Surface", "Ink", "Muted", "Accent", "OnAccent", "Divider", "Tint" })
+        foreach (var name in new[] { "Surface", "Ink", "Muted", "Accent", "OnAccent", "Divider", "Tint", "Error" })
         {
             var key = dark ? "Dark" + name : name == "OnAccent" ? "LightSurface" : "Light" + name;
             var color = (Color)app.Resources[key];
@@ -292,7 +292,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
         else
             ShowDictation(compact);
 
-        var radius = menu ? 10 : 20;
+        var radius = menu ? 14 : 20;
         Sheet.CornerRadius = new Xaml.CornerRadius(radius);
         var available = new Windows.Foundation.Size(_layout.Work.Width / _layout.Scale, _layout.Work.Height / _layout.Scale);
         Sheet.Width = double.NaN;
@@ -314,7 +314,7 @@ public sealed partial class FloatingMenu : Native.UserControl, IDisposable
     {
         var available = Quick.Phase == QuickPhase.Review;
         var hasText = Quick.Text.Length > 0;
-        Panel.Padding = compact ? new Xaml.Thickness(10, 7, 8, 7) : new Xaml.Thickness(15, 14, 15, 14);
+        Panel.Padding = compact ? new Xaml.Thickness(12, 8, 8, 8) : new Xaml.Thickness(18, 16, 18, 16);
         Preview.Visibility = Show(!compact);
         Scroll.Visibility = Show(hasText || !available);
         Transcript.Foreground = Brush(hasText ? "Ink" : "Muted");

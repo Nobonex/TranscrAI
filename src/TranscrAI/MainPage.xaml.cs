@@ -75,6 +75,7 @@ public partial class MainPage : ContentPage
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
+        NavigationItems.Spacing = height < 580 ? 0 : 4;
         LayoutWorkspace(width);
     }
 
@@ -97,7 +98,7 @@ public partial class MainPage : ContentPage
         SessionsColumn.Width = projects ? Math.Clamp(width * .23, 244, 330) : list ? columnWidth : 0;
         ProjectList.IsVisible = projects;
         SessionList.IsVisible = list;
-        WorkspaceContent.Padding = new Thickness(padding, width < 1160 ? 20 : 28);
+        WorkspaceContent.Padding = new Thickness(padding, Height < 580 ? 14 : width < 1160 ? 20 : 28);
     }
 
     private void AddShortcuts(object? sender, EventArgs e)
