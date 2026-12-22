@@ -9,8 +9,18 @@
         <Style TargetType="Switch">
             <Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
         </Style>
+        <Style TargetType="Slider">
+            <Setter Property="MinimumTrackColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+        </Style>
         <Style TargetType="CheckBox">
             <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+            <Setter Property="WidthRequest" Value="32" />
+        </Style>
+        <Style TargetType="Editor">
+            <Setter Property="FontFamily" Value="OpenSans" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
         </Style>
         <Style TargetType="Picker">
             <Setter Property="FontFamily" Value="OpenSans" />
@@ -49,44 +59,44 @@
         </Grid.ColumnDefinitions>
 
         <Grid Padding="12,12,12,16" RowDefinitions="*,Auto" RowSpacing="6" IsVisible="{Binding ShowsNavigation}">
-        <ScrollView>
-        <VerticalStackLayout x:Name="NavigationItems" Spacing="4">
-            <Grid Margin="0,0,0,16">
-                <Button Text="Nieuwe notitie" Style="{StaticResource SecondaryButton}" Padding="44,0,4,0" MinimumHeightRequest="44"
-                        HandlerChanged="AlignMenuText" Command="{Binding NewNoteCommand}" ToolTipProperties.Text="Nieuwe notitie (Ctrl+N)" />
-                <Label Style="{StaticResource Symbol}" Text="&#xE710;" HorizontalOptions="Start" Margin="14,0,0,0" />
-            </Grid>
-            <views:WindowsNavigationItem Text="Sessies" Glyph="&#xE8F1;" Destination="Sessions" Selected="{Binding SessionsSelected}" />
-            <views:WindowsNavigationItem Text="{Binding Capture.RecordingLabel}" Glyph="&#xE720;" Destination="Recording" Selected="{Binding ShowsRecording}" />
-            <views:WindowsNavigationItem Text="Notities" Glyph="&#xE70F;" Destination="Notebook" Selected="{Binding ShowsNotebook}" />
-            <views:WindowsNavigationItem Text="Chat" Glyph="&#xE8BD;" Destination="LibraryChat" Selected="{Binding ShowsLibraryChat}"
-                                         IsVisible="{Binding Models.ChatEnabled}" />
-            <VerticalStackLayout IsVisible="{Binding ShowsRecordingShortcut}" Spacing="4" Margin="0,8,0,0">
-                <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
-                        FontSize="14" Padding="4,0" LineBreakMode="WordWrap" ToolTipProperties.Text="Opname openen"
-                        Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding Capture.HasOpenRecording}" Value="False">
-                            <Setter Property="Text" Value="Transcript afronden…" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding Capture.HasOpenRecording}">
-                    <Button Text="{Binding Capture.TransportLabel}" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="13"
-                            Command="{Binding Capture.TogglePauseCommand}" IsVisible="{Binding Capture.ShowsResume}" />
-                    <Button Grid.Column="1" Text="Stoppen" Style="{StaticResource PrimaryButton}" Padding="4,0" FontSize="13"
-                            SemanticProperties.Description="Opname stoppen" Command="{Binding Capture.StopCommand}" />
-                </Grid>
-            </VerticalStackLayout>
-            <Label Text="{Binding Teams.Error}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding Teams.HasError}" Margin="12,0" />
-            <BoxView Style="{StaticResource Divider}" Margin="12,12,12,8" />
-            <Label Text="Beheer" Style="{StaticResource Caption}" Margin="14,8,0,4" />
-            <views:WindowsNavigationItem Text="Modellen" Glyph="&#xE950;" Destination="Models" Selected="{Binding ShowsModels}" />
-            <views:WindowsNavigationItem Text="Woordenboek" Glyph="&#xE82D;" Destination="Dictionary" Selected="{Binding ShowsDictionary}" />
-            <views:WindowsNavigationItem Text="Koppelingen" Glyph="&#xE71B;" Destination="Accounts" Selected="{Binding ShowsAccounts}" />
-        </VerticalStackLayout>
-        </ScrollView>
-        <views:WindowsNavigationItem Grid.Row="1" Text="Instellingen" Glyph="&#xE713;" Destination="Settings" Selected="{Binding ShowsSettings}" />
+            <ScrollView>
+                <VerticalStackLayout x:Name="NavigationItems" Spacing="4">
+                    <Grid Margin="0,0,0,16">
+                        <Button Text="Nieuwe notitie" Style="{StaticResource SecondaryButton}" Padding="44,0,4,0" MinimumHeightRequest="44"
+                                HandlerChanged="AlignMenuText" Command="{Binding NewNoteCommand}" ToolTipProperties.Text="Nieuwe notitie (Ctrl+N)" />
+                        <Label Style="{StaticResource Symbol}" Text="&#xE710;" HorizontalOptions="Start" Margin="14,0,0,0" />
+                    </Grid>
+                    <views:WindowsNavigationItem Text="Sessies" Glyph="&#xE8F1;" Destination="Sessions" Selected="{Binding SessionsSelected}" />
+                    <views:WindowsNavigationItem Text="{Binding Capture.RecordingLabel}" Glyph="&#xE720;" Destination="Recording" Selected="{Binding ShowsRecording}" />
+                    <views:WindowsNavigationItem Text="Notities" Glyph="&#xE70F;" Destination="Notebook" Selected="{Binding ShowsNotebook}" />
+                    <views:WindowsNavigationItem Text="Chat" Glyph="&#xE8BD;" Destination="LibraryChat" Selected="{Binding ShowsLibraryChat}"
+                                                 IsVisible="{Binding Models.ChatEnabled}" />
+                    <VerticalStackLayout IsVisible="{Binding ShowsRecordingShortcut}" Spacing="4" Margin="0,8,0,0">
+                        <Button Text="{Binding Capture.Status}" Style="{StaticResource MenuButton}" HandlerChanged="AlignMenuText"
+                                FontSize="14" Padding="4,0" LineBreakMode="WordWrap" ToolTipProperties.Text="Opname openen"
+                                Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:WorkspaceSection.Recording}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding Capture.HasOpenRecording}" Value="False">
+                                    <Setter Property="Text" Value="Transcript afronden…" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding Capture.HasOpenRecording}">
+                            <Button Text="{Binding Capture.TransportLabel}" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="13"
+                                    Command="{Binding Capture.TogglePauseCommand}" IsVisible="{Binding Capture.ShowsResume}" />
+                            <Button Grid.Column="1" Text="Stoppen" Style="{StaticResource PrimaryButton}" Padding="4,0" FontSize="13"
+                                    SemanticProperties.Description="Opname stoppen" Command="{Binding Capture.StopCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding Teams.Error}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding Teams.HasError}" Margin="12,0" />
+                    <BoxView Style="{StaticResource Divider}" Margin="12,12,12,8" />
+                    <Label Text="Beheer" Style="{StaticResource Caption}" Margin="14,8,0,4" />
+                    <views:WindowsNavigationItem Text="Modellen" Glyph="&#xE950;" Destination="Models" Selected="{Binding ShowsModels}" />
+                    <views:WindowsNavigationItem Text="Woordenboek" Glyph="&#xE82D;" Destination="Dictionary" Selected="{Binding ShowsDictionary}" />
+                    <views:WindowsNavigationItem Text="Koppelingen" Glyph="&#xE71B;" Destination="Accounts" Selected="{Binding ShowsAccounts}" />
+                </VerticalStackLayout>
+            </ScrollView>
+            <views:WindowsNavigationItem Grid.Row="1" Text="Instellingen" Glyph="&#xE713;" Destination="Settings" Selected="{Binding ShowsSettings}" />
         </Grid>
 
         <Grid IsVisible="{Binding ShowsWizard}" Padding="12,20">
@@ -110,183 +120,183 @@
         <Border Grid.Column="1" StrokeShape="RoundRectangle 16,0,0,0" Margin="0,0,-1,-1"
                 BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}"
                 Stroke="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SessionsColumn" Width="0" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-        <views:WindowsSessionList x:Name="SessionList" IsVisible="False" />
-        <views:WindowsNotebookTree x:Name="ProjectList" IsVisible="False" />
-        <Grid x:Name="WorkspaceContent" Grid.Column="1" Padding="40,32">
-            <views:WindowsNotebookPage IsVisible="{Binding ShowsNotebook}" MaximumWidthRequest="1104" />
-            <Grid IsVisible="{Binding ShowsWizard}">
-                <views:WindowsSetupView BindingContext="{Binding Wizard}" />
-            </Grid>
-            <views:WindowsSessionsView IsVisible="{Binding ShowsSessions}" />
-            <Grid IsVisible="{Binding ShowsRecording}">
-                <views:WindowsRecordingView BindingContext="{Binding Capture}" />
-            </Grid>
-            <Grid IsVisible="{Binding ShowsDetail}" MaximumWidthRequest="1104" RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="4" IsVisible="{Binding Detail.ShowsTranscript}">
-                    <Grid IsVisible="{Binding Detail.Notes.IsStandalone}">
-                        <Grid.Triggers>
-                            <DataTrigger TargetType="Grid" Binding="{Binding Switching}" Value="True">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                        </Grid.Triggers>
-                        <Entry Text="{Binding Detail.Notes.Title}" Placeholder="Naamloze notitie" SemanticProperties.Description="Notitietitel"
-                               IsReadOnly="{Binding Detail.Notes.Unreadable}" HandlerChanged="StyleTitle" Completed="NoteTitleCompleted" FontSize="32"
-                               FontFamily="CaladeaBold" BackgroundColor="Transparent"
-                               TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
-                               PlaceholderColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="SessionsColumn" Width="0" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <views:WindowsSessionList x:Name="SessionList" IsVisible="False" />
+                <views:WindowsNotebookTree x:Name="ProjectList" IsVisible="False" />
+                <Grid x:Name="WorkspaceContent" Grid.Column="1" Padding="40,32">
+                    <views:WindowsNotebookPage IsVisible="{Binding ShowsNotebook}" MaximumWidthRequest="1104" />
+                    <Grid IsVisible="{Binding ShowsWizard}">
+                        <views:WindowsSetupView BindingContext="{Binding Wizard}" />
                     </Grid>
-                    <VerticalStackLayout Spacing="4" IsVisible="{Binding Detail.Notes.HasTranscriptPage}">
-                        <Entry Text="{Binding Detail.Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Sessietitel"
-                               IsReadOnly="{Binding Detail.TranscriptReadOnly}" HandlerChanged="StyleTitle" FontSize="32"
-                               FontFamily="CaladeaBold" BackgroundColor="Transparent"
-                               TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}">
-                            <Entry.Triggers>
-                                <DataTrigger TargetType="Entry" Binding="{Binding Detail.HasTranscript}" Value="False">
-                                    <Setter Property="IsReadOnly" Value="True" />
-                                </DataTrigger>
-                            </Entry.Triggers>
-                        </Entry>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Text="{Binding Sessions.ProjectLabel}" Command="{Binding ChooseRecordingProjectCommand}"
-                                    HorizontalOptions="Start" LineBreakMode="TailTruncation" Style="{StaticResource MenuButton}"
-                                    ToolTipProperties.Text="{Binding Sessions.ProjectLabel}" SemanticProperties.Description="Project van opname wijzigen" />
-                        </Grid>
-                    </VerticalStackLayout>
-                    <Button Grid.Column="1" Text="&#xE8BD;" Style="{StaticResource IconButton}" VerticalOptions="Start" Margin="0,6,0,0"
-                            IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"
-                            Command="{Binding OpenChatCommand}" ToolTipProperties.Text="Chat over opname" SemanticProperties.Description="Chat over opname">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding Models.ChatEnabled}" Value="False">
-                                <Setter Property="IsVisible" Value="False" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button Grid.Column="2" Text="&#xE8B7;" Style="{StaticResource IconButton}"
-                            VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.HasTranscriptPage}"
-                            Command="{Binding Sessions.OpenFolderCommand}" CommandParameter="{Binding Sessions.Selected}"
-                            SemanticProperties.Description="Map openen" ToolTipProperties.Text="Map openen" />
-                    <Button Grid.Column="3" Text="&#xE70F;" Style="{StaticResource IconButton}"
-                            VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.InNotebook}"
-                            Command="{Binding OpenInNotebookCommand}" SemanticProperties.Description="Openen in Notities"
-                            ToolTipProperties.Text="Openen in Notities" />
-                    <Button Grid.Column="4" Text="&#xE74D;" Style="{StaticResource IconButton}"
-                            VerticalOptions="Start" Margin="0,6,0,0" IsEnabled="{Binding Detail.CanEdit}"
-                            Command="{Binding DeleteSessionCommand}" SemanticProperties.Description="Sessie verwijderen"
-                            ToolTipProperties.Text="Sessie verwijderen">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding Detail.Notes.IsStandalone}" Value="True">
-                                <Setter Property="SemanticProperties.Description" Value="Notitie verwijderen" />
-                                <Setter Property="ToolTipProperties.Text" Value="Notitie verwijderen" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </Grid>
-                <views:WindowsNotebookView Grid.Row="1" x:Name="DetailBook" BindingContext="{Binding Detail.Notes}">
-                    <views:WindowsNotebookView.TranscriptContent>
-                        <views:SessionDetailView x:Name="DetailView" BindingContext="{x:Null}" />
-                    </views:WindowsNotebookView.TranscriptContent>
-                </views:WindowsNotebookView>
-            </Grid>
-            <Grid IsVisible="{Binding ShowsChat}">
-                <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding ActiveChat}" />
-            </Grid>
-            <views:WindowsModelsView IsVisible="{Binding ShowsModels, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" BindingContext="{Binding Models}" />
-            <Grid IsVisible="{Binding ShowsDictionary}">
-                <views:WindowsDictionaryView BindingContext="{Binding Dictionary}" />
-            </Grid>
-            <views:WindowsConnectionsView IsVisible="{Binding ShowsAccounts}" />
-            <ScrollView IsVisible="{Binding ShowsSettings}">
-                <VerticalStackLayout Spacing="24" MaximumWidthRequest="840" Padding="0,0,0,16">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <Label Text="Instellingen" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
-                    <Button Grid.Column="1" Text="Installatiewizard openen" Command="{Binding OpenWizardCommand}">
-                        <Button.Triggers>
-                            <DataTrigger Binding="{Binding Models.Speech.CanSelectModel}" Value="False" TargetType="Button">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Models.AssistantBusy}" Value="True" TargetType="Button">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Models.Speech.Speakers.InstallCommand.IsRunning}" Value="True" TargetType="Button">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Models.Detecting}" Value="True" TargetType="Button">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Capture.IsRecordingOrFinishing}" Value="True" TargetType="Button">
-                                <Setter Property="IsEnabled" Value="False" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
+                    <views:WindowsSessionsView IsVisible="{Binding ShowsSessions}" />
+                    <Grid IsVisible="{Binding ShowsRecording}">
+                        <views:WindowsRecordingView BindingContext="{Binding Capture}" />
                     </Grid>
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="Werkruimte" Style="{StaticResource SectionTitle}" />
-                        <Border Style="{StaticResource Inset}">
-                            <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
-                                <Label Text="&#xE790;" Style="{StaticResource Symbol}" />
-                                <Label Grid.Column="1" Text="Thema" VerticalOptions="Center" />
-                                <Picker Grid.Column="2" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
-                                        WidthRequest="192" HorizontalOptions="End" SemanticProperties.Description="Thema" />
-                                <BoxView Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
-                                <Label Grid.Row="2" Text="&#xE8A7;" Style="{StaticResource Symbol}" />
-                                <Label Grid.Row="2" Grid.Column="1" Text="Zwevend menu" VerticalOptions="Center" />
-                                <HorizontalStackLayout Grid.Row="2" Grid.Column="2" HorizontalOptions="End" Spacing="16">
-                                    <Button Text="Menu openen" Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
-                                            ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
-                                    <Switch IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
-                                            IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
-                                </HorizontalStackLayout>
-                                <BoxView Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
-                                <Label Grid.Row="4" Text="&#xE921;" Style="{StaticResource Symbol}" />
-                                <Label Grid.Row="4" Grid.Column="1" Text="Bij sluiten minimaliseren naar het systeemvak" VerticalOptions="Center" />
-                                <Switch Grid.Row="4" Grid.Column="2" HorizontalOptions="End" IsToggled="{Binding MinimizeToTray, Mode=TwoWay}"
-                                        SemanticProperties.Description="Bij sluiten minimaliseren naar het systeemvak" />
+                    <Grid IsVisible="{Binding ShowsDetail}" MaximumWidthRequest="1104" RowDefinitions="Auto,*">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,12" ColumnSpacing="4" IsVisible="{Binding Detail.ShowsTranscript}">
+                            <Grid IsVisible="{Binding Detail.Notes.IsStandalone}">
+                                <Grid.Triggers>
+                                    <DataTrigger TargetType="Grid" Binding="{Binding Switching}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Grid.Triggers>
+                                <Entry Text="{Binding Detail.Notes.Title}" Placeholder="Naamloze notitie" SemanticProperties.Description="Notitietitel"
+                                       IsReadOnly="{Binding Detail.Notes.Unreadable}" HandlerChanged="StyleTitle" Completed="NoteTitleCompleted" FontSize="32"
+                                       FontFamily="CaladeaBold" BackgroundColor="Transparent"
+                                       TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
                             </Grid>
-                        </Border>
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="Opnames" Style="{StaticResource SectionTitle}" />
-                        <Border Style="{StaticResource Inset}">
-                            <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                                <Label Text="&#xE717;" Style="{StaticResource Symbol}" />
-                                <Label Grid.Column="1" Text="Teams-gesprekken automatisch opnemen" VerticalOptions="Center" />
-                                <Switch Grid.Column="2" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
-                                        ToolTipProperties.Text="{StaticResource TeamsHint}" SemanticProperties.Hint="{StaticResource TeamsHint}"
-                                        SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
-                                <Label Grid.Row="1" Grid.Column="1" Text="{Binding Teams.Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding Teams.Enabled}" />
-                            </Grid>
-                        </Border>
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                            <Label Text="App-updates" Style="{StaticResource SectionTitle}" />
-                            <Button Grid.Column="1" Text="Controleren op updates" IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
-                        </Grid>
-                        <Border Style="{StaticResource Inset}">
-                            <VerticalStackLayout Spacing="8">
-                                <Grid ColumnDefinitions="24,*" ColumnSpacing="16">
-                                    <Label Text="&#xE895;" Style="{StaticResource Symbol}" />
-                                    <Label Grid.Column="1" Text="{Binding Updates.VersionLabel}" VerticalOptions="Center" />
+                            <VerticalStackLayout Spacing="4" IsVisible="{Binding Detail.Notes.HasTranscriptPage}">
+                                <Entry Text="{Binding Detail.Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Sessietitel"
+                                       IsReadOnly="{Binding Detail.TranscriptReadOnly}" HandlerChanged="StyleTitle" FontSize="32"
+                                       FontFamily="CaladeaBold" BackgroundColor="Transparent"
+                                       TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}">
+                                    <Entry.Triggers>
+                                        <DataTrigger TargetType="Entry" Binding="{Binding Detail.HasTranscript}" Value="False">
+                                            <Setter Property="IsReadOnly" Value="True" />
+                                        </DataTrigger>
+                                    </Entry.Triggers>
+                                </Entry>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Label Text="{Binding Detail.SessionDate}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                                    <Button Grid.Column="1" Text="{Binding Sessions.ProjectLabel}" Command="{Binding ChooseRecordingProjectCommand}"
+                                            HorizontalOptions="Start" LineBreakMode="TailTruncation" Style="{StaticResource MenuButton}"
+                                            ToolTipProperties.Text="{Binding Sessions.ProjectLabel}" SemanticProperties.Description="Project van opname wijzigen" />
                                 </Grid>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding Updates.IsInstalled}" Margin="40,0,0,0">
-                                    <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
-                                    <Switch Grid.Column="1" IsToggled="{Binding Updates.IncludePrereleases, Mode=TwoWay}"
-                                            IsEnabled="{Binding Updates.CanChangeChannel}" SemanticProperties.Description="Prereleases ontvangen" />
-                                </Grid>
-                                <Label Text="{Binding Updates.Status}" Margin="40,0,0,0" Style="{StaticResource MutedLabel}" IsVisible="{Binding Updates.IsInstalled}" />
                             </VerticalStackLayout>
-                        </Border>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </ScrollView>
-        </Grid>
-        </Grid>
+                            <Button Grid.Column="1" Text="&#xE8BD;" Style="{StaticResource IconButton}" VerticalOptions="Start" Margin="0,6,0,0"
+                                    IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"
+                                    Command="{Binding OpenChatCommand}" ToolTipProperties.Text="Chat over opname" SemanticProperties.Description="Chat over opname">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding Models.ChatEnabled}" Value="False">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button Grid.Column="2" Text="&#xE8B7;" Style="{StaticResource IconButton}"
+                                    VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.HasTranscriptPage}"
+                                    Command="{Binding Sessions.OpenFolderCommand}" CommandParameter="{Binding Sessions.Selected}"
+                                    SemanticProperties.Description="Map openen" ToolTipProperties.Text="Map openen" />
+                            <Button Grid.Column="3" Text="&#xE70F;" Style="{StaticResource IconButton}"
+                                    VerticalOptions="Start" Margin="0,6,0,0" IsVisible="{Binding Detail.Notes.InNotebook}"
+                                    Command="{Binding OpenInNotebookCommand}" SemanticProperties.Description="Openen in Notities"
+                                    ToolTipProperties.Text="Openen in Notities" />
+                            <Button Grid.Column="4" Text="&#xE74D;" Style="{StaticResource IconButton}"
+                                    VerticalOptions="Start" Margin="0,6,0,0" IsEnabled="{Binding Detail.CanEdit}"
+                                    Command="{Binding DeleteSessionCommand}" SemanticProperties.Description="Sessie verwijderen"
+                                    ToolTipProperties.Text="Sessie verwijderen">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding Detail.Notes.IsStandalone}" Value="True">
+                                        <Setter Property="SemanticProperties.Description" Value="Notitie verwijderen" />
+                                        <Setter Property="ToolTipProperties.Text" Value="Notitie verwijderen" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </Grid>
+                        <views:WindowsNotebookView Grid.Row="1" x:Name="DetailBook" BindingContext="{Binding Detail.Notes}">
+                            <views:WindowsNotebookView.TranscriptContent>
+                                <views:SessionDetailView x:Name="DetailView" BindingContext="{x:Null}" />
+                            </views:WindowsNotebookView.TranscriptContent>
+                        </views:WindowsNotebookView>
+                    </Grid>
+                    <Grid IsVisible="{Binding ShowsChat}">
+                        <views:WindowsChatView x:Name="RecordingChat" BindingContext="{Binding ActiveChat}" />
+                    </Grid>
+                    <views:WindowsModelsView IsVisible="{Binding ShowsModels, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" BindingContext="{Binding Models}" />
+                    <Grid IsVisible="{Binding ShowsDictionary}">
+                        <views:WindowsDictionaryView BindingContext="{Binding Dictionary}" />
+                    </Grid>
+                    <views:WindowsConnectionsView IsVisible="{Binding ShowsAccounts}" />
+                    <ScrollView IsVisible="{Binding ShowsSettings}">
+                        <VerticalStackLayout Spacing="24" MaximumWidthRequest="840" Padding="0,0,0,16">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <Label Text="Instellingen" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
+                                <Button Grid.Column="1" Text="Installatiewizard openen" Command="{Binding OpenWizardCommand}">
+                                    <Button.Triggers>
+                                        <DataTrigger Binding="{Binding Models.Speech.CanSelectModel}" Value="False" TargetType="Button">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Models.AssistantBusy}" Value="True" TargetType="Button">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Models.Speech.Speakers.InstallCommand.IsRunning}" Value="True" TargetType="Button">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Models.Detecting}" Value="True" TargetType="Button">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Capture.IsRecordingOrFinishing}" Value="True" TargetType="Button">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </Grid>
+                            <VerticalStackLayout Spacing="12">
+                                <Label Text="Werkruimte" Style="{StaticResource SectionTitle}" />
+                                <Border Style="{StaticResource Inset}">
+                                    <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+                                        <Label Text="&#xE790;" Style="{StaticResource Symbol}" />
+                                        <Label Grid.Column="1" Text="Thema" VerticalOptions="Center" />
+                                        <Picker Grid.Column="2" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex}"
+                                                WidthRequest="192" HorizontalOptions="End" SemanticProperties.Description="Thema" />
+                                        <BoxView Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
+                                        <Label Grid.Row="2" Text="&#xE8A7;" Style="{StaticResource Symbol}" />
+                                        <Label Grid.Row="2" Grid.Column="1" Text="Zwevend menu" VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Row="2" Grid.Column="2" HorizontalOptions="End" Spacing="16">
+                                            <Button Text="Menu openen" Clicked="OpenFloatingMenu" IsVisible="{Binding FloatingMenuEnabled}"
+                                                    ToolTipProperties.Text="Zwevend menu openen (Ctrl+Shift+D)" />
+                                            <Switch IsToggled="{Binding FloatingMenuEnabled, Mode=TwoWay}"
+                                                    IsEnabled="{Binding Capture.Quick.CanHide}" SemanticProperties.Description="Zwevend menu" />
+                                        </HorizontalStackLayout>
+                                        <BoxView Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
+                                        <Label Grid.Row="4" Text="&#xE921;" Style="{StaticResource Symbol}" />
+                                        <Label Grid.Row="4" Grid.Column="1" Text="Bij sluiten minimaliseren naar het systeemvak" VerticalOptions="Center" />
+                                        <Switch Grid.Row="4" Grid.Column="2" HorizontalOptions="End" IsToggled="{Binding MinimizeToTray, Mode=TwoWay}"
+                                                SemanticProperties.Description="Bij sluiten minimaliseren naar het systeemvak" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="12">
+                                <Label Text="Opnames" Style="{StaticResource SectionTitle}" />
+                                <Border Style="{StaticResource Inset}">
+                                    <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                                        <Label Text="&#xE717;" Style="{StaticResource Symbol}" />
+                                        <Label Grid.Column="1" Text="Teams-gesprekken automatisch opnemen" VerticalOptions="Center" />
+                                        <Switch Grid.Column="2" IsToggled="{Binding Teams.Enabled, Mode=TwoWay}"
+                                                ToolTipProperties.Text="{StaticResource TeamsHint}" SemanticProperties.Hint="{StaticResource TeamsHint}"
+                                                SemanticProperties.Description="Teams-gesprekken automatisch opnemen" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Teams.Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding Teams.Enabled}" />
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                    <Label Text="App-updates" Style="{StaticResource SectionTitle}" />
+                                    <Button Grid.Column="1" Text="Controleren op updates" IsVisible="{Binding Updates.IsInstalled}" Command="{Binding Updates.CheckCommand}" />
+                                </Grid>
+                                <Border Style="{StaticResource Inset}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Grid ColumnDefinitions="24,*" ColumnSpacing="16">
+                                            <Label Text="&#xE895;" Style="{StaticResource Symbol}" />
+                                            <Label Grid.Column="1" Text="{Binding Updates.VersionLabel}" VerticalOptions="Center" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding Updates.IsInstalled}" Margin="40,0,0,0">
+                                            <Label Text="Prereleases ontvangen" VerticalOptions="Center" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding Updates.IncludePrereleases, Mode=TwoWay}"
+                                                    IsEnabled="{Binding Updates.CanChangeChannel}" SemanticProperties.Description="Prereleases ontvangen" />
+                                        </Grid>
+                                        <Label Text="{Binding Updates.Status}" Margin="40,0,0,0" Style="{StaticResource MutedLabel}" IsVisible="{Binding Updates.IsInstalled}" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                </Grid>
+            </Grid>
         </Border>
     </Grid>
 </ContentPage>

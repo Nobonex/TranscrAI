@@ -3,53 +3,68 @@
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              xmlns:services="clr-namespace:TranscrAI.Services"
              x:Class="TranscrAI.Views.WindowsChatView" x:DataType="vm:RecordingChatViewModel">
-    <Grid MaximumWidthRequest="780" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="14">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Button Text="← Transcript" Style="{StaticResource MenuButton}" IsVisible="{Binding IsRecording}"
+    <ContentView.Resources>
+        <Style x:Key="Example" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="Command" Value="{Binding SuggestCommand}" />
+            <Setter Property="CommandParameter" Value="{Binding Text, Source={RelativeSource Self}, x:DataType=Button}" />
+        </Style>
+    </ContentView.Resources>
+    <Grid MaximumWidthRequest="840" RowDefinitions="Auto,*,Auto" RowSpacing="16">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" RowDefinitions="Auto,1" RowSpacing="16">
+            <Label Text="Chat" IsVisible="{Binding IsLibrary}" Style="{StaticResource Heading}" VerticalOptions="Center" />
+            <Button Text="← Transcript" Style="{StaticResource MenuButton}" Padding="4,0,12,0" IsVisible="{Binding IsRecording}"
                     Command="{Binding NavigateCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}"
                     CommandParameter="{x:Static vm:WorkspaceSection.SessionDetail}" />
-            <Button Text="{Binding ScopeLabel, StringFormat='{0}  ⌄'}" Style="{StaticResource MenuButton}" MaximumWidthRequest="260"
-                    IsVisible="{Binding IsLibrary}" IsEnabled="{Binding Idle}" Command="{Binding ChooseScopeCommand}"
-                    LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding ScopeLabel}"
-                    SemanticProperties.Description="{Binding ScopeLabel, StringFormat='Bronnen kiezen: {0}'}" />
-            <Label Grid.Column="1" Text="{Binding Models.Assistant.Name}" IsVisible="{Binding Models.AssistantReady}"
-                   Style="{StaticResource MutedLabel}" HorizontalOptions="Center" VerticalOptions="Center" LineBreakMode="TailTruncation" />
-            <Button Grid.Column="2" Text="Chat wissen" Style="{StaticResource MenuButton}"
-                    Command="{Binding ClearCommand}" IsEnabled="{Binding Idle}" IsVisible="{Binding HasAnswers}" />
+            <Grid Grid.Column="1" IsVisible="{Binding IsLibrary}" HorizontalOptions="Start" MaximumWidthRequest="280">
+                <Button Text="{Binding ScopeLabel}" IsEnabled="{Binding Idle}" Command="{Binding ChooseScopeCommand}"
+                        LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding ScopeLabel}" Padding="14,0,36,0"
+                        SemanticProperties.Description="{Binding ScopeLabel, StringFormat='Bronnen kiezen: {0}'}" />
+                <Label Text="&#xE70D;" FontSize="12" Style="{StaticResource Symbol}" HorizontalOptions="End" Margin="0,0,12,0" />
+            </Grid>
+            <Label Grid.Column="2" Text="{Binding Models.Assistant.Name}" IsVisible="{Binding Models.AssistantReady}"
+                   Style="{StaticResource Caption}" LineBreakMode="TailTruncation" MaximumWidthRequest="156" />
+            <Button Grid.Column="3" Text="&#xE74D;" Style="{StaticResource IconButton}" ToolTipProperties.Text="Chat wissen"
+                    SemanticProperties.Description="Chat wissen" Command="{Binding ClearCommand}" IsEnabled="{Binding Idle}" IsVisible="{Binding HasAnswers}" />
+            <BoxView Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Divider}" />
         </Grid>
         <ScrollView x:Name="Conversation" Grid.Row="1">
-            <VerticalStackLayout Spacing="22" Padding="4,8" SizeChanged="OnConversationSizeChanged">
-                <VerticalStackLayout IsVisible="{Binding ShowExamples}" Spacing="14" Margin="0,24,0,0">
-                    <VerticalStackLayout.Triggers>
-                        <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Models.AssistantMissing}" Value="True">
-                            <Setter Property="Margin" Value="0" />
-                            <Setter Property="Spacing" Value="8" />
-                        </DataTrigger>
-                    </VerticalStackLayout.Triggers>
-                    <Label Text="{Binding Title}" Style="{StaticResource Heading}"
-                           HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level1" />
-                    <VerticalStackLayout Spacing="8" MaximumWidthRequest="420" IsVisible="{Binding HasContent}">
-                        <Button Text="Wat zijn de belangrijkste punten?" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding SuggestCommand}" CommandParameter="Wat zijn de belangrijkste punten?" />
-                        <Button Text="Wie doet wat en wanneer?" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding SuggestCommand}" CommandParameter="Wie doet wat en wanneer?" />
-                        <Button Text="Welke vragen staan nog open?" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding SuggestCommand}" CommandParameter="Welke vragen staan nog open?" />
+            <VerticalStackLayout Spacing="24" Padding="4,8" SizeChanged="OnConversationSizeChanged">
+                <VerticalStackLayout.Triggers>
+                    <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding ShowExamples}" Value="True">
+                        <Setter Property="VerticalOptions" Value="Center" />
+                    </DataTrigger>
+                </VerticalStackLayout.Triggers>
+                <VerticalStackLayout IsVisible="{Binding ShowExamples}" Spacing="20" MaximumWidthRequest="600">
+                    <Label Text="&#xE8BD;" Style="{StaticResource Symbol}" FontSize="36" />
+                    <Label Text="{Binding Title}" Style="{StaticResource Heading}" HorizontalTextAlignment="Center"
+                           MaxLines="2" LineBreakMode="TailTruncation" ToolTipProperties.Text="{Binding Title}" SemanticProperties.HeadingLevel="Level1" />
+                    <VerticalStackLayout Spacing="10" MaximumWidthRequest="396" IsVisible="{Binding HasContent}">
+                        <VerticalStackLayout.Triggers>
+                            <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Models.AssistantMissing}" Value="True">
+                                <Setter Property="IsVisible" Value="False" />
+                            </DataTrigger>
+                        </VerticalStackLayout.Triggers>
+                        <Button Text="Wat zijn de belangrijkste punten?" Style="{StaticResource Example}" />
+                        <Button Text="Wie doet wat en wanneer?" Style="{StaticResource Example}" />
+                        <Button Text="Welke vragen staan nog open?" Style="{StaticResource Example}" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
-                <VerticalStackLayout Spacing="26" BindableLayout.ItemsSource="{Binding Turns}">
+                <VerticalStackLayout Spacing="32" IsVisible="{Binding HasAnswers}" BindableLayout.ItemsSource="{Binding Turns}">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="services:RecordingAnswer">
-                            <VerticalStackLayout Spacing="12">
-                                <Border HorizontalOptions="End" Padding="16,10" StrokeThickness="0" StrokeShape="RoundRectangle 14"
+                            <VerticalStackLayout Spacing="16" Padding="0,0,12,4">
+                                <Border HorizontalOptions="End" Padding="18,12" StrokeThickness="0" StrokeShape="RoundRectangle 16,16,16,4"
+                                        Margin="64,0,0,0"
                                         BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}">
-                                    <Label Text="{Binding Question}" TextType="Text" />
+                                    <Label Text="{Binding Question}" TextType="Text" FontSize="15" LineHeight="1.25" />
                                 </Border>
-                                <Label Text="{Binding Answer}" TextType="Text" FontSize="16" LineHeight="1.25" />
+                                <Label Text="{Binding Answer}" TextType="Text" FontSize="16" LineHeight="1.4" Margin="0,0,32,0" />
                                 <FlexLayout Wrap="Wrap" BindableLayout.ItemsSource="{Binding Sources}">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="services:RecordingSourceLink">
-                                            <Button Text="{Binding Label}" Margin="0,0,8,4" Clicked="OnSourceClicked" LineBreakMode="TailTruncation"
+                                            <Button Text="{Binding Label}" Margin="0,0,8,4" Clicked="OnSourceClicked" LineBreakMode="TailTruncation" FontSize="13"
+                                                    MaximumWidthRequest="360" TextColor="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}"
                                                     ToolTipProperties.Text="{Binding Text}"
                                                     SemanticProperties.Description="{Binding Label, StringFormat='Open bron {0}'}" />
                                         </DataTemplate>
@@ -57,41 +72,40 @@
                                 </FlexLayout>
                                 <Label Text="Gebaseerd op een selectie van de tekst"
                                        Style="{StaticResource MutedLabel}" IsVisible="{Binding Partial}" />
-                                <BoxView Style="{StaticResource Divider}" />
                             </VerticalStackLayout>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
+                <Border Style="{StaticResource Inset}" IsVisible="{Binding Models.AssistantMissing}" MaximumWidthRequest="600" Padding="24,20">
+                    <VerticalStackLayout Spacing="16">
+                        <Grid ColumnDefinitions="*,3*" ColumnSpacing="16">
+                            <Label Text="Chatmodel" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding Models.AssistantNames}" SelectedIndex="{Binding Models.AssistantIndex}"
+                                    IsEnabled="{Binding Models.CanChangeAssistant}" SemanticProperties.Description="Chatmodel" />
+                        </Grid>
+                        <Label Text="{Binding Models.AssistantStatus}" IsVisible="{Binding Models.HasAssistantStatus}" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding Models.AssistantDetails}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Bestand kiezen" Command="{Binding Models.ChooseFileCommand}" ToolTipProperties.Text="{Binding Models.AssistantFile}" />
+                            <Button Grid.Column="2" Text="Downloaden" Command="{Binding Models.InstallCommand}" Style="{StaticResource PrimaryButton}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding Models.InstallCommand.IsRunning}" Value="True">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                            <Button Grid.Column="2" Text="Annuleren" Command="{Binding Models.CancelInstallCommand}" IsVisible="{Binding Models.InstallCommand.IsRunning}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <Border Grid.Row="2" Style="{StaticResource Panel}" IsVisible="{Binding Models.AssistantMissing}">
-            <VerticalStackLayout Spacing="8">
-                <Grid ColumnDefinitions="*,248" ColumnSpacing="12">
-                    <Label Text="Chatmodel" Style="{StaticResource GroupTitle}" VerticalOptions="Center" />
-                    <Picker Grid.Column="1" ItemsSource="{Binding Models.AssistantNames}" SelectedIndex="{Binding Models.AssistantIndex}"
-                            IsEnabled="{Binding Models.CanChangeAssistant}" SemanticProperties.Description="Chatmodel" />
-                </Grid>
-                <Label Text="{Binding Models.AssistantStatus}" IsVisible="{Binding Models.HasAssistantStatus}" Style="{StaticResource MutedLabel}" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <Label Text="{Binding Models.AssistantDetails}" VerticalOptions="Center" />
-                    <Button Grid.Column="1" Text="Bestand kiezen" Command="{Binding Models.ChooseFileCommand}" ToolTipProperties.Text="{Binding Models.AssistantFile}" />
-                    <Button Grid.Column="2" Text="Downloaden" Command="{Binding Models.InstallCommand}" Style="{StaticResource PrimaryButton}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding Models.InstallCommand.IsRunning}" Value="True">
-                                <Setter Property="IsVisible" Value="False" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <Button Grid.Column="2" Text="Annuleren" Command="{Binding Models.CancelInstallCommand}" IsVisible="{Binding Models.InstallCommand.IsRunning}" />
-                </Grid>
-            </VerticalStackLayout>
-        </Border>
-        <VerticalStackLayout Grid.Row="3" Spacing="10">
-            <HorizontalStackLayout Spacing="10" IsVisible="{Binding HasStatus}">
+        <VerticalStackLayout Grid.Row="2" Spacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding HasStatus}">
                 <ActivityIndicator IsVisible="{Binding Busy}" IsRunning="{Binding Busy}" WidthRequest="22" HeightRequest="22" />
-                <Label Text="{Binding Status}" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-            <Border Style="{StaticResource Panel}" Padding="12,10" IsVisible="{Binding Models.AssistantReady}" IsEnabled="{Binding HasContent}">
+                <Label Grid.Column="1" Text="{Binding Status}" VerticalOptions="Center" />
+            </Grid>
+            <Border Style="{StaticResource Inset}" Padding="14" IsVisible="{Binding Models.AssistantReady}" IsEnabled="{Binding HasContent}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <Entry Text="{Binding Question}" Placeholder="{Binding Placeholder}"
                            MaxLength="1200" IsReadOnly="{Binding Busy}" ReturnType="Send" ReturnCommand="{Binding AskCommand}"
