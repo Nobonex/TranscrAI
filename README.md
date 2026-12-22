@@ -206,7 +206,9 @@ Schakel **Chat over notities en opnames** in via de wizard of onder **Modellen**
 
 ### Lokale kennisbank voor MCP en chat (Windows)
 
-Onder **Koppelingen → MCP** kun je [Multilingual E5 Base inschakelen](docs/mcp.md#lokale-kennisbank) (1,13 GB). Zo vindt TranscrAI ook passages die andere woorden gebruiken dan je vraag. De globale chat gebruikt deze zoekresultaten naast de bestaande bronselectie. MCP-clients krijgen via `search_knowledge` en `get_context` alleen fragmenten uit gedeelde projecten. De lokale index omvat ook privébronnen. Je kunt de index en het model samen verwijderen met behoud van de notities en opnames.
+Onder **Koppelingen → MCP → Lokale kennisbank** kies je [Multilingual E5 Small (487 MB) of Base (1,13 GB)](docs/mcp.md#lokale-kennisbank). Small vraagt minder geheugen. De app geeft advies voor je pc en behoudt je geïnstalleerde model bij updates. Met **Model wisselen** bouw je de index opnieuw op.
+
+Zo vindt TranscrAI ook passages die andere woorden gebruiken dan je vraag. De globale chat gebruikt deze zoekresultaten naast de bestaande bronselectie. MCP-clients krijgen via `search_knowledge` en `get_context` alleen fragmenten uit gedeelde projecten. De lokale index omvat ook privébronnen. Je kunt de index en de modellen samen verwijderen met behoud van de notities en opnames.
 
 ### Nederlands en meerdere sprekers
 

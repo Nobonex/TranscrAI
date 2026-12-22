@@ -15,15 +15,23 @@
 #:include ../src/TranscrAI/Platforms/Windows/NotebookSources.cs
 #:include ../src/TranscrAI/Platforms/Windows/NotebookMcp.cs
 
+using System.Diagnostics;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using TranscrAI.Services;
 
+if (args is ["--serve-e5", var modelRoot])
+{
+    using (var pid = new StreamWriter(File.Open(Path.Combine(modelRoot, "server.pid"), FileMode.CreateNew)))
+        pid.Write(Environment.ProcessId);
+    await NotebookMcp.RunAsync(new NotebookStore(modelRoot));
+    return;
+}
 if (args is ["--serve-test", var directory])
 {
     var host = new NotebookStore(directory);
-    await NotebookMcp.RunAsync(host, knowledge: new KnowledgeBase(host, _ => new TestEmbedding()));
+    await NotebookMcp.RunAsync(host, knowledge: new KnowledgeBase(host, (_, _) => new TestEmbedding()));
     return;
 }
 
@@ -67,7 +75,7 @@ try
     StdioClientTransport Transport() => new(new()
     {
         Command = "dotnet",
-        Arguments = [typeof(NotebookMcp).Assembly.Location, "--serve-test", root],
+        Arguments = [typeof(NotebookMcp).Assembly.Location, args.Length == 2 ? "--serve-e5" : "--serve-test", root],
         EnvironmentVariables = new Dictionary<string, string?>
         {
             ["PATH"] = dotnet + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH")
@@ -116,9 +124,33 @@ try
         (await SessionNote.ReadAsync(store.Folder(privateId)))?.Text == "Vertrouwelijk" &&
         (await SessionNote.ReadAsync(store.Folder(loose)))?.Text == "Losse inhoud",
         "PrivateNotesStayHidden");
-    var knowledge = new KnowledgeBase(store, _ => new TestEmbedding());
+    var knowledge = new KnowledgeBase(store, (_, _) => new TestEmbedding());
     Check(!(await Call("get_index_status")).GetProperty("enabled").GetBoolean(), "IndexIsOptIn");
     await Call("search_knowledge", new { query = "overleg" }, "disabled");
+    if (args is [var baseFolder, var smallFolder])
+    {
+        // Keep a single stdio server alive as the app replaces the index.
+        string Folder(E5Model profile) => Path.Combine(root, "Models", profile.Option.Subfolder!);
+        using var cache = new E5Cache(Folder);
+        var app = new KnowledgeBase(store, cache.Rent);
+        using var server = Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(root, "server.pid"))));
+        using var appProcess = Process.GetCurrentProcess();
+        foreach (var (profile, source) in new[] { (E5Model.Base, baseFolder), (E5Model.Small, smallFolder) })
+        {
+            Directory.CreateDirectory(Folder(profile));
+            foreach (var file in profile.Option.Files)
+                File.Copy(Path.Combine(source, file.Name), Path.Combine(Folder(profile), file.Name));
+            await app.RebuildAsync(profile, null, timeout.Token);
+            var matches = await Call("search_knowledge", new { query = "vergadering", mode = "semantic" });
+            Check(matches.GetArrayLength() == 1 && matches[0].GetProperty("pageId").GetGuid() == meeting,
+                $"LiveMcpSwitch_{profile.Option.Id}");
+            appProcess.Refresh();
+            server.Refresh();
+            Console.WriteLine($"Private memory (MiB): app test {appProcess.PrivateMemorySize64 / 1048576}, MCP {server.PrivateMemorySize64 / 1048576}");
+        }
+        Console.WriteLine($"Passed: {passed}, Failed: 0, Skipped: 0");
+        return;
+    }
     var built = await knowledge.RefreshAsync(true, null, default);
     Check(built.Indexed == 3 && (await Call("get_index_status")).GetProperty("indexed").GetInt32() == 1,
         "IndexStatusHidesPrivateAndLooseSources");
@@ -320,7 +352,7 @@ try
     Check(onlyNotes.EnumerateArray().All(hit => hit.GetProperty("sourceType").GetString() == "note") &&
         (await Call("search_knowledge", new { query = "Beknopt", mode = "keyword" })).GetArrayLength() == 0,
         "ChangedPagesAndIndependentTypeFilter");
-    var revoke = new KnowledgeBase(store, _ => new TestEmbedding(() =>
+    var revoke = new KnowledgeBase(store, (_, _) => new TestEmbedding(() =>
         store.SaveProjectAsync(shared.Id, shared.Title, NotebookAccess.Private).GetAwaiter().GetResult()));
     try
     {

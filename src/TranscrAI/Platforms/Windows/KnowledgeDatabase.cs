@@ -12,7 +12,29 @@ internal sealed class KnowledgeDatabase : IDisposable
     private readonly SqliteConnection _db;
     private readonly SqliteCommand _allow;
 
-    internal KnowledgeDatabase(string path, bool create)
+    internal E5Model Model { get; }
+
+    internal static E5Model ReadModel(string path)
+    {
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path, Pooling = false, Mode = SqliteOpenMode.ReadOnly, DefaultTimeout = 1
+        }.ToString());
+        db.Open();
+        return ReadModel(db);
+    }
+
+    private static E5Model ReadModel(SqliteConnection db)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version";
+        var version = (long)cmd.ExecuteScalar()!;
+        if (version == E5Model.Base.IndexVersion) return E5Model.Base;
+        if (version == E5Model.Small.IndexVersion) return E5Model.Small;
+        throw new InvalidDataException("Onbekende kennisbankversie.");
+    }
+
+    internal KnowledgeDatabase(string path, bool create, E5Model? newModel = null)
     {
         _db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -23,11 +45,20 @@ internal sealed class KnowledgeDatabase : IDisposable
         {
             _db.Open();
             using var setup = _db.CreateCommand();
-            setup.CommandText = """
+            if (newModel is not null)
+            {
+                setup.CommandText = $"PRAGMA user_version = {newModel.IndexVersion}";
+                setup.ExecuteNonQuery();
+            }
+            Model = ReadModel(_db);
+            // An older, still-running MCP process may have Base in memory.
+            // Keep its INSERT OR IGNORE from adding Base vectors to a Small index.
+            var sizeCheck = newModel is null ? "" : $"CHECK(length(embedding) = {newModel.Dimensions * sizeof(float)})";
+            setup.CommandText = $"""
                 PRAGMA secure_delete = ON;
                 PRAGMA temp_store = MEMORY;
                 CREATE TABLE IF NOT EXISTS chunks (
-                    id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, tokens INTEGER NOT NULL, embedding BLOB NOT NULL
+                    id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, tokens INTEGER NOT NULL, embedding BLOB NOT NULL {sizeCheck}
                 );
                 CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(body, content='', contentless_delete=1);
                 INSERT INTO terms(terms, rank) VALUES('secure-delete', 1);
@@ -57,7 +88,7 @@ internal sealed class KnowledgeDatabase : IDisposable
         using var cmd = _db.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = """
-            INSERT OR IGNORE INTO chunks(digest, tokens, embedding) VALUES ($digest, $tokens, $embedding);
+            INSERT INTO chunks(digest, tokens, embedding) VALUES ($digest, $tokens, $embedding) ON CONFLICT(digest) DO NOTHING;
             INSERT INTO terms(rowid, body) SELECT last_insert_rowid(), $body WHERE changes() = 1;
             """;
         cmd.Parameters.AddWithValue("$digest", digest);

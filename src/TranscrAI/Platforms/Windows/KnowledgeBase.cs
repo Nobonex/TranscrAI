@@ -7,12 +7,14 @@ internal sealed record KnowledgeStatus(bool Enabled, int Indexed, int Total, int
 
 // The Windows app creates the cache after an explicit download. A stdio server
 // can only open an existing cache and never needs the UI or a network client.
-internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken, IEmbedding> load)
+internal sealed class KnowledgeBase(NotebookStore store, Func<E5Model, CancellationToken, IEmbedding> load)
 {
     private string Database => Path.Combine(store.AppData, "knowledge.db");
     private string Journal => Database + "-journal";
+    private string Staging => Database + ".next";
     internal bool Enabled => File.Exists(Database);
-    internal bool HasFiles => Enabled || File.Exists(Journal);
+    internal bool HasFiles => Enabled || File.Exists(Journal) || File.Exists(Staging) || File.Exists(Staging + "-journal");
+    internal E5Model? ActiveModel => Enabled ? KnowledgeDatabase.ReadModel(Database) : null;
 
     internal static bool IsUnavailable(Exception ex) =>
         NotebookStore.IsStorageError(ex) || ex is SqliteException or OnnxRuntimeException or DllNotFoundException
@@ -23,6 +25,43 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
     {
         File.Delete(Database);
         File.Delete(Journal);
+        DeleteStaging();
+    }
+
+    // Cover installation through cleanup, including the model files. Queries
+    // and ordinary incremental updates do not need this lock.
+    internal FileStream LockInstallation()
+    {
+        Directory.CreateDirectory(store.AppData);
+        return new(Database + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
+    private void DeleteStaging()
+    {
+        File.Delete(Staging);
+        File.Delete(Staging + "-journal");
+    }
+
+    // Keep serving the old database until the entire replacement is ready.
+    // On Windows an open SQLite connection prevents replacement during a query.
+    internal async Task<KnowledgeStatus> RebuildAsync(E5Model profile, IProgress<string>? progress, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        DeleteStaging();
+        try
+        {
+            KnowledgeStatus status;
+            using (var db = new KnowledgeDatabase(Staging, create: true, profile))
+            using (var encoder = load(profile, token))
+                status = (await ScanAsync(db, new(SharedOnly: false), new Lazy<IEmbedding>(encoder), progress, token)).Status;
+            token.ThrowIfCancellationRequested();
+            if (!Enabled) File.Delete(Journal);
+            else if (File.Exists(Journal))
+                throw new IOException("De kennisbank is in gebruik.");
+            File.Move(Staging, Database, overwrite: true);
+            return status;
+        }
+        finally { DeleteStaging(); }
     }
 
     private sealed class Scan
@@ -82,7 +121,7 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
     internal async Task<KnowledgeStatus> RefreshAsync(bool create, IProgress<string>? progress, CancellationToken token)
     {
         using var db = new KnowledgeDatabase(Database, create);
-        var model = new Lazy<IEmbedding>(() => load(token));
+        var model = new Lazy<IEmbedding>(() => load(db.Model, token));
         try
         {
             var scan = await ScanAsync(db, new(SharedOnly: false), model, progress, token);
@@ -96,7 +135,7 @@ internal sealed class KnowledgeBase(NotebookStore store, Func<CancellationToken,
         string mode, int maxTokens, CancellationToken token)
     {
         using var db = new KnowledgeDatabase(Database, create: false);
-        var model = new Lazy<IEmbedding>(() => load(token));
+        var model = new Lazy<IEmbedding>(() => load(db.Model, token));
         try
         {
             var scan = await ScanAsync(db, scope, model, null, token);
