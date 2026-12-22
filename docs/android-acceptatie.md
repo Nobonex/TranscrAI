@@ -1,6 +1,6 @@
 # Android-acceptatie
 
-De app is gebouwd in .NET 11 MAUI op basis van het [goedgekeurde Leesblad-ontwerp](../design/ANDROID.md). De installatie- en bouwinstructies staan in de [README](../README.md#android-bouwen-en-installeren).
+De app is gebouwd in .NET 11 MAUI op basis van het [goedgekeurde Leesblad-ontwerp](../design/ANDROID.md). Zie [Android installeren](installation.md#android) en [Android bouwen](development.md#build-for-android) voor de Engelstalige instructies.
 
 ## Uitgevoerd
 
