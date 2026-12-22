@@ -7,14 +7,15 @@ namespace TranscrAI.ViewModels;
 public partial class WorkspaceViewModel(
     ThemePreferences theme, RecordingCaptureViewModel capture, SessionsViewModel sessions,
 #if WINDOWS
-    IPreferences preferences, RecordingSetupViewModel setupDraft, LocalSpeechModel files,
+    IPreferences preferences, RecordingSetupViewModel setupDraft, LocalSpeechModel files, ISecureStorage storage,
 #elif ANDROID
-    AndroidUpdateViewModel updates,
+    AndroidUpdateViewModel updates, PhoneTransferViewModel transfer,
 #endif
     SessionDetailViewModel detail) : ObservableObject
 {
     public RecordingCaptureViewModel Capture { get; } = capture;
 #if WINDOWS
+    public WindowsTransferViewModel Transfer { get; } = new(storage);
     public TeamsRecordingViewModel Teams { get; } = new(capture, preferences, WindowsTeamsMonitor.WatchAsync);
     public WindowsUpdateViewModel Updates { get; } = new(preferences, Velopack.Locators.VelopackLocator.Current);
     public ModelsViewModel Models => Capture.Models;
@@ -104,6 +105,8 @@ public partial class WorkspaceViewModel(
 
     partial void OnSectionChanged(WorkspaceSection oldValue, WorkspaceSection newValue)
     {
+        if (oldValue == WorkspaceSection.Accounts)
+            Transfer.CancelInvite();
         if (oldValue == WorkspaceSection.Chat)
             Chat.Cancel();
         if (oldValue == WorkspaceSection.LibraryChat)
@@ -177,6 +180,19 @@ public partial class WorkspaceViewModel(
     internal Task InitializeSessionsAsync() => ShowsSessions
         ? SwitchAsync(ShowSessionsAsync) : ReloadSessionsAsync();
 
+    [RelayCommand]
+    private Task OpenReceivedSessionAsync() => SwitchAsync(async () =>
+    {
+        if (Transfer.ReceivedFolder is not { } folder)
+            return;
+        Sessions.Search = null;
+        await ReloadSessionsAsync();
+        if (Sessions.VisibleSessions.FirstOrDefault(row => row.Recording.Folder == folder) is { } received)
+            await LoadSessionCoreAsync(received.Recording);
+        else if (Transfer.ReceivedFolder == folder)
+            Transfer.ClearReceipt("Sessie niet gevonden. Verstuur of importeer de sessie opnieuw.");
+    });
+
     private async Task ShowSessionsAsync()
     {
         Section = WorkspaceSection.Sessions;
@@ -187,6 +203,7 @@ public partial class WorkspaceViewModel(
     }
 #elif ANDROID
     public AndroidUpdateViewModel Updates { get; } = updates;
+    public PhoneTransferViewModel Transfer { get; } = transfer;
 #endif
     public SessionsViewModel Sessions { get; } = sessions;
     public SessionDetailViewModel Detail { get; } = detail;
@@ -372,6 +389,8 @@ public partial class WorkspaceViewModel(
         {
             // The folder has already been deleted. Do not autosave edits to it.
 #if WINDOWS
+            if (Detail.Notes?.Folder == Transfer.ReceivedFolder && Transfer.CanOpenReceived)
+                Transfer.ClearReceipt();
             await ShowSessionsAsync();
 #else
             Section = WorkspaceSection.Sessions;

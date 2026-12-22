@@ -279,6 +279,26 @@
             </Grid>
             <ScrollView IsVisible="{Binding ShowsAccounts}">
                 <VerticalStackLayout MaximumWidthRequest="760" Spacing="24">
+                    <VerticalStackLayout Spacing="10" BindingContext="{Binding Transfer, x:DataType=vm:WorkspaceViewModel}"
+                                         x:DataType="vm:WindowsTransferViewModel">
+                        <Label Text="Van telefoon" Style="{StaticResource Heading}" FontSize="24" />
+                        <FlexLayout Wrap="Wrap">
+                            <Button Text="Telefoon koppelen" Command="{Binding InviteCommand}" IsVisible="{Binding CanInvite}" Margin="0,0,8,4" />
+                            <Button Text="Telefoon ontkoppelen" Command="{Binding UnlinkCommand}" IsVisible="{Binding Paired}" Margin="0,0,8,4" />
+                            <Button Text="Koppelen annuleren" Command="{Binding CancelInviteCommand}" IsVisible="{Binding Inviting}" Margin="0,0,8,4" />
+                            <Button Text="Sessie importeren" Command="{Binding ImportCommand}" Margin="0,0,8,4" />
+                            <Button Text="Import annuleren" Command="{Binding CancelImportCommand}" IsVisible="{Binding ImportCommand.IsRunning}" />
+                        </FlexLayout>
+                        <Image Source="{Binding Code}" IsVisible="{Binding Inviting}" WidthRequest="252" HeightRequest="252"
+                               SemanticProperties.Description="QR-code voor TranscrAI op Android" HorizontalOptions="Start" />
+                        <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding LastImport}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Sessie openen" IsVisible="{Binding CanOpenReceived}"
+                                    Command="{Binding OpenReceivedSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                    <BoxView Style="{StaticResource Divider}" />
                     <views:OpenAiSettingsView BindingContext="{Binding Connections}" />
                     <BoxView Style="{StaticResource Divider}" />
                     <views:WindowsMcpView BindingContext="{Binding Sharing}" />

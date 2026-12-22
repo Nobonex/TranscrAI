@@ -31,8 +31,16 @@
                                         SemanticProperties.Description="Sessie verwijderen"
                                         Command="{Binding DeleteSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
                             </Grid>
-                            <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
-                                   SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
+                                <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
+                                       SemanticProperties.Description="Sessietitel" />
+                                <Button Grid.Column="1" Text="Naar pc" Command="{Binding TransferCommand}"
+                                        IsEnabled="{Binding CanEdit}" />
+                            </Grid>
+                            <Label Text="{Binding TransferStatus}" Style="{StaticResource MutedLabel}"
+                                   IsVisible="{Binding HasTransferStatus}" FontSize="14" />
+                            <Button Text="Overdracht annuleren" IsVisible="{Binding TransferCommand.IsRunning}"
+                                    Command="{Binding CancelTransferCommand}" />
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}"

@@ -94,6 +94,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 #if WINDOWS
     PersonalDictionary vocabulary,
     ModelsViewModel models,
+#elif ANDROID
+    PhoneTransferViewModel transfer,
 #endif
     IPreferences preferences) : ObservableObject
 {
@@ -151,6 +153,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         $"{item.Model.Name} · {item.Language switch { "en" => "Engels", "auto" => "Automatisch", _ => "Nederlands" }}").ToArray();
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTransferStatus))]
+    public partial string? TransferStatus { get; private set; }
+    public bool HasTransferStatus => !string.IsNullOrEmpty(TransferStatus);
+
+#if ANDROID
+    internal void RefreshTransfer() => TransferStatus = !HasEdits && _saved is { } document
+        ? transfer.ProgressFor(document.Revision) : null;
+#endif
 #if WINDOWS
     public DictionaryViewModel Dictionary { get; } = new(vocabulary);
 
@@ -207,6 +218,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (HasTranscript && !Busy && !HasEdits)
         {
             HasEdits = true;
+            TransferStatus = null;
             Status = "Gewijzigd · wordt bewaard bij het verlaten van het transcript.";
         }
     }
@@ -302,6 +314,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         foreach (var segment in _saved?.Segments ?? [])
             Passages.Add(new EditablePassage(segment, MarkEdited));
         HasEdits = false;
+#if ANDROID
+        RefreshTransfer();
+#endif
         LoadAudioFiles();
         NotifyTranscript();
         if (HasInterruptions && (_manifest is not null || HasAudio))
@@ -495,6 +510,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 { SpeechModelId = option.Id };
             await recordings.SaveTranscriptAsync(folder, transcript);
             _saved = transcript;
+            TransferStatus = null;
             SearchText = null;
             Passages.Clear();
             foreach (var segment in transcript.Segments)
@@ -631,6 +647,65 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private bool CanExportAudio() => ShowsAudioExport && !Busy;
 
     [RelayCommand]
+    private void CancelTransfer() => TransferCommand.Cancel();
+
+    [RelayCommand]
+    private async Task TransferAsync(CancellationToken token)
+    {
+#if ANDROID
+        if (!CanSave() || _session is not { } session || (HasEdits && !await TrySaveAsync()))
+            return;
+        Busy = true;
+        try
+        {
+            var page = Application.Current!.Windows.First().Page!;
+            const string text = "Alleen transcript", withAudio = "Transcript en audio", file = "Sessie als bestand opslaan";
+            var destination = transfer.Paired
+                ? await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null,
+                    HasAudio ? new[] { text, withAudio, file } : new[] { text, file })
+                : await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null, "Pc koppelen", file);
+            if (destination == "Pc koppelen")
+            {
+                await transfer.PairCommand.ExecuteAsync(null);
+                if (!transfer.Paired)
+                {
+                    Status = transfer.Status;
+                    return;
+                }
+                destination = await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null,
+                    HasAudio ? new[] { text, withAudio } : new[] { text });
+            }
+            if (destination == file)
+            {
+                var selection = HasAudio
+                    ? await page.DisplayActionSheetAsync("Sessiebestand · onversleuteld", "Annuleren", null, text, withAudio)
+                    : await page.DisplayAlertAsync("Sessiebestand opslaan?", "Het bestand bevat het onversleutelde transcript.",
+                        "Opslaan", "Annuleren") ? text : null;
+                if (selection is not (text or withAudio))
+                    return;
+                var name = FormattableString.Invariant($"TranscrAI-{session.CreatedAt:yyyyMMdd-HHmmss}.transcrai");
+                var revision = _saved!.Revision;
+                var saved = await AndroidAudioExport.SaveAsync(name, "application/octet-stream",
+                    (stream, ct) => SessionPackage.WriteAsync(session.Folder, revision, selection == withAudio, stream, ct), token);
+                if (saved is not null)
+                    Status = $"Opgeslagen: {saved}";
+                return;
+            }
+            if (destination is not (text or withAudio))
+                return;
+            token.ThrowIfCancellationRequested();
+            await transfer.QueueAsync(session.Folder, _saved!.Revision, destination == withAudio);
+        }
+        catch (OperationCanceledException) { Status = "Overdracht geannuleerd."; }
+        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (Exception) { Status = "Overdracht mislukt. Controleer de sessie en probeer opnieuw."; }
+        finally { Busy = false; }
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
+    [RelayCommand]
     private void CancelAudioExport() => ExportAudioCommand.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanExportAudio))]
@@ -729,12 +804,19 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_session is null || Busy || !HasAudio)
             return;
         var page = Application.Current!.Windows.First().Page!;
-        if (!await page.DisplayAlertAsync("Audio verwijderen?", "Terugluisteren en opnieuw transcriberen zijn daarna niet mogelijk.",
-                "Audio verwijderen", "Annuleren"))
+        var message = "Terugluisteren en opnieuw transcriberen zijn daarna niet mogelijk.";
+#if ANDROID
+        if (transfer.Pending)
+            message += " Wachtende overdrachten met deze audio vervallen.";
+#endif
+        if (!await page.DisplayAlertAsync("Audio verwijderen?", message, "Audio verwijderen", "Annuleren"))
             return;
         ClosePlayback();
         try
         {
+#if ANDROID
+            await transfer.ForgetAsync(_session.Folder, audioOnly: true);
+#endif
             recordings.RemoveTemporaryAudio(_session.Folder);
             LoadAudioFiles();
             Status = "Audio verwijderd.";
@@ -748,7 +830,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             SessionUpdated?.Invoke();
 #endif
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { Status = "Audio kon niet volledig worden verwijderd."; }
     }
 
@@ -767,6 +849,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         }
         else
             message = "De lokale audio, het transcript, je notities en de concepten worden verwijderd. Subpagina’s en geëxporteerde bestanden buiten de sessiemap blijven staan.";
+#elif ANDROID
+        if (transfer.Pending)
+            message += " Wachtende overdrachten van deze sessie vervallen.";
 #endif
         if (!await page.DisplayAlertAsync(title, message, "Verwijderen", "Annuleren"))
             return false;
@@ -783,6 +868,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             var store = NotebookStore.ForFolder(_session.Folder);
             await store.DeleteAsync(NotebookStore.Id(_session.Folder), Notes?.LastSaved, recordings.DeleteSession);
 #else
+            await transfer.ForgetAsync(_session.Folder);
             recordings.DeleteSession(_session.Folder);
 #endif
             return true;
