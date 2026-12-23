@@ -30,7 +30,7 @@ if grep -Eiq '\.(jks|jceks|keystore|pfx|p12|key|pk8|p8|dpapi)(\.|$)|(^|/)(key|ke
     exit 1
 fi
 for abi in arm64-v8a x86_64; do
-    for lib in libassembly-store libcoreclr libwhisper libsherpa-onnx-c-api libonnxruntime; do
+    for lib in libassembly-store libcoreclr libwhisper libsherpa-onnx-c-api libonnxruntime libtranscribe; do
         grep -Fxq "lib/$abi/$lib.so" "$workdir/entries.txt" ||
             { echo "Missing $lib.so for $abi." >&2; exit 1; }
     done

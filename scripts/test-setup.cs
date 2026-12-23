@@ -297,6 +297,27 @@ try
     Check(reopened.SelectedModel == SpeechModelCatalog.ParakeetUltra && reopened.Language == "auto", "RememberUltraSelection");
     reopened.LanguageIndex = 1;
     Check(reopened.SelectedModel == SpeechModelCatalog.Medium && reopened.Language == "en", "UltraKeepsPreviousWhisper");
+
+    // Exercise the shared recording picker directly, outside the Windows wizard.
+    var pickerSettings = new IPreferences();
+    SpeechModelViewModel OpenPicker() => new(files, new LocalTranscription(files), pickerSettings);
+    var picker = OpenPicker();
+    Check(picker.SelectedModel == SpeechModelCatalog.Small && picker.Language == "nl", "DefaultRecordingModel");
+    foreach (var option in SpeechModelCatalog.Options)
+    {
+        picker.SelectedIndex = SpeechModelCatalog.IndexOf(option);
+        Check(picker.SelectedModel == option && picker.NeedsDownload && picker.DownloadCommand.CanExecute(null),
+            $"DownloadSelectedModel-{option.Id}");
+        picker.LanguageIndex = 2;
+        picker = OpenPicker();
+        Check(picker.SelectedModel == option && picker.Language == "auto", $"KeepAutomaticModel-{option.Id}");
+    }
+    picker.LanguageIndex = 1;
+    Check(picker.SelectedModel == SpeechModelCatalog.Large && picker.Language == "en", "RestoreLastWhisper");
+    picker.SelectionLocked = true;
+    picker.LanguageIndex = 2;
+    picker.SelectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.ParakeetUltra);
+    Check(picker.SelectedModel == SpeechModelCatalog.Large && picker.Language == "en", "LockRecordingModel");
 }
 finally { Directory.Delete(root, recursive: true); }
 
@@ -381,7 +402,7 @@ public static class WindowsAudioDevices
 
 internal static class SpeakerDiarization
 {
-    public static IReadOnlyList<SpeechModelOption> Models => throw new NotSupportedException();
+    public static IReadOnlyList<SpeechModelOption> Models => [];
 }
 
 public sealed class LocalTranscription(LocalSpeechModel files)
@@ -393,7 +414,7 @@ public sealed class LocalTranscription(LocalSpeechModel files)
     }
 
     public Task<bool> PrepareAsync(SpeechModelOption model, IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        CancellationToken cancellationToken = default) => files.CheckAsync(model, cancellationToken);
 }
 
 public sealed class TeamsRecordingViewModel

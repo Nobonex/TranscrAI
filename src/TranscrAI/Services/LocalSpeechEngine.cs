@@ -8,7 +8,7 @@ internal abstract class LocalSpeechEngine : IDisposable
 
     public static LocalSpeechEngine Load(SpeechModelOption option, string folder, CancellationToken token)
     {
-#if WINDOWS
+#if WINDOWS || ANDROID
         if (option == SpeechModelCatalog.Voxtral)
             return new VoxtralEngine(Path.Combine(folder, option.Files[0].Name), token);
 #endif
@@ -17,7 +17,7 @@ internal abstract class LocalSpeechEngine : IDisposable
 
     public static void CheckRuntime(SpeechModelOption option)
     {
-#if WINDOWS
+#if WINDOWS || ANDROID
         if (option == SpeechModelCatalog.Voxtral)
         {
             VoxtralEngine.CheckRuntime();

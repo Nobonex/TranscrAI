@@ -38,8 +38,8 @@ public static class SpeechModelCatalog
         "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
 
     private static SpeechModelOption Whisper(string name, string size, string quantization, long bytes, string hash) =>
-        new($"whisper-{size}", $"Whisper {name}", OperatingSystem.IsAndroid() ? "Nederlands en Engels" :
-            "Nederlands, Engels en automatisch", "OpenAI Whisper · MIT", null, WhisperSource,
+        new($"whisper-{size}", $"Whisper {name}", "Nederlands, Engels en automatisch",
+            "OpenAI Whisper · MIT", null, WhisperSource,
             new SpeechModelFile($"ggml-{size}-{quantization}.bin", bytes, hash));
 
     public static SpeechModelOption Tiny { get; } = Whisper("Tiny", "tiny", "q5_1", 32_152_673,
@@ -90,8 +90,8 @@ public static class SpeechModelCatalog
         new SpeechModelFile("Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf", 2_830_493_984,
             "39DC1F65539373A406EDEA7490505822D77C12EDFF521744678717EEF4DA4723"));
 
-    private static readonly SpeechModelOption[] Available = OperatingSystem.IsAndroid()
-        ? [Small, Large, Parakeet] : [Tiny, Base, Small, Medium, Turbo, Large, Parakeet, ParakeetUltra, Voxtral];
+    private static readonly SpeechModelOption[] Available =
+        [Tiny, Base, Small, Medium, Turbo, Large, Parakeet, ParakeetUltra, Voxtral];
     public static IReadOnlyList<SpeechModelOption> Options { get; } = Array.AsReadOnly(Available);
 
     public static SpeechModelOption? Find(string? id) =>
@@ -100,8 +100,7 @@ public static class SpeechModelCatalog
     internal static int IndexOf(SpeechModelOption model) => Array.IndexOf(Available, model);
 
     internal static (SpeechModelOption Model, string Language)[] RecoveryOptions { get; } =
-        Options.SelectMany(model => (model.AutomaticOnly ? new[] { "auto" } :
-            OperatingSystem.IsAndroid() ? new[] { "nl", "en" } : new[] { "nl", "en", "auto" })
+        Options.SelectMany(model => (model.AutomaticOnly ? new[] { "auto" } : new[] { "nl", "en", "auto" })
             .Select(language => (model, language))).ToArray();
 
     internal static int RecoveryIndex(string? modelId, string? language)

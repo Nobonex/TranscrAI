@@ -79,6 +79,7 @@
 		<Content Include="@(EditorOutput)" Link="NoteEditor\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
 	<Import Project="Platforms\Windows\Voxtral.targets" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+	<Import Project="Platforms\Android\Voxtral.targets" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	<Target Name="RestoreNoteEditor" Condition="'@(EditorPackages)' != '' and '$(DesignTimeBuild)' != 'true'"
 	        Inputs="@(EditorPackages)" Outputs="..\NoteEditor\node_modules\.restored">
 		<Exec WorkingDirectory="..\NoteEditor" Command="npm ci --include=dev --ignore-scripts --no-fund --no-audit" />
