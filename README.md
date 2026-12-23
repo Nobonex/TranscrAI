@@ -256,6 +256,26 @@ TranscrAI zoekt via Windows UI Automation naar de ingeschakelde ophangknop in de
 
 De logica is zonder Teams te testen met `dotnet run --file scripts/test-teams.cs`. Test op een interactief Windows-bureaublad ook de knopdetectie met `powershell -NoProfile -STA -File scripts/test-teams-window.ps1`. Controleer daarnaast een echt gesprek met een hoofdtelefoon, inclusief beide stemmen, dempen, zelf stoppen en opnieuw deelnemen.
 
+## Van Android naar Windows
+
+De overdracht werkt rechtstreeks via het lokale netwerk, zonder account, cloudopslag of internetverbinding. Houd TranscrAI op de pc open, eventueel in het systeemvak. Sluit beide apparaten aan op hetzelfde lokale IPv4-netwerk.
+
+1. Open op Windows **Koppelingen → Telefoon koppelen**. De QR-code is twee minuten geldig en kan één keer worden gebruikt.
+2. Kies op Android **Instellingen → Naar pc → QR-code scannen**. Geef zo nodig toegang tot de camera en het lokale netwerk. Met **QR-code uit afbeelding** kun je ook een lokaal opgeslagen afbeelding kiezen.
+3. Open een transcript en kies **Naar pc → Alleen transcript**. Met **Transcript en audio** stuur je ook de bewaarde WAV-fragmenten mee. Voor meerdere transcripties tegelijk kies je **Naar pc** in de sessielijst. Die selectie bevat geen audio.
+
+**Opgeslagen op pc** verschijnt na bevestiging door Windows. Open de laatst ontvangen sessie direct via **Koppelingen → Sessie openen**. Alle ontvangen transcripties staan onder **Sessies** met de oorspronkelijke datum, tijdmarkeringen, sprekerlabels en correcties. Concepten, accountgegevens en projecttoegang gaan niet mee. De telefoon behoudt het origineel. Hetzelfde pakket opnieuw versturen laat pc-bewerkingen intact. Een nieuwe versie of een pakket met een andere audiokeuze verschijnt apart.
+
+Onder **Instellingen → Naar pc** kun je nieuwe transcripties automatisch laten versturen. Dit staat standaard uit en verstuurt alleen tekst met sessiegegevens. Bij **Wacht op pc** blijft de opdracht op de telefoon staan. Android bepaalt wanneer de achtergrondtaak mag draaien. Terugkeren naar TranscrAI of **Opnieuw proberen** start ook een poging. Bewerk je intussen de sessie, verstuur de bijgewerkte versie dan opnieuw. **Wachtrij wissen** annuleert wachtende opdrachten en laat de sessies staan.
+
+De app koppelt één telefoon aan één pc. Het certificaat voor de versleutelde verbinding wordt gecontroleerd aan de hand van de QR-code. **Telefoon ontkoppelen** op Windows trekt de toegang in en stopt de ontvanger. **Pc ontkoppelen** op Android verwijdert de lokale koppeling en de wachtrij. Ontkoppel aan beide kanten voordat je opnieuw koppelt.
+
+**Geen verbinding?** Controleer of de apparaten elkaar mogen bereiken. Gastnetwerken blokkeren dit vaak. Sta TranscrAI alleen op een vertrouwd privénetwerk toe in de Windows-firewall (TCP 45731 voor overdracht, UDP 45731 voor terugvinden na een adreswijziging).
+
+**Via USB:** kies op Android in het transcript **Naar pc → Sessie als bestand opslaan**. Bewaar het bestand lokaal, kopieer het naar de pc en kies **Koppelingen → Sessie importeren**. Hiervoor is geen koppeling nodig. Het `.transcrai`-bestand is **onversleuteld** en bevat ook de audio als je die kiest.
+
+Test de overdracht met `dotnet run --file scripts/test-local-transfer.cs`. Zie [Android-acceptatie](docs/android-acceptatie.md) voor de toestelproeven.
+
 ## Android bouwen en installeren
 
 Vereist de .NET 11 SDK, de `maui-android`-workload naast de Windows-workload, Android SDK 37 en JDK 21. De app ondersteunt Android 10 en nieuwer op ARM64 en x64.

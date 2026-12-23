@@ -124,12 +124,18 @@
             <Grid x:Name="Sessions" RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,Auto" RowSpacing="10" IsVisible="{Binding ShowsSessions}">
                 <VerticalStackLayout Grid.ColumnSpan="2" Spacing="6">
                     <Label x:Name="SessionsHeading" Text="Sessies" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+                    <Button Text="{Binding Transfer.Status}" Clicked="OpenTransferSettings" IsVisible="{Binding Transfer.ShowNotice}" />
                     <Button Text="{Binding Updates.Notice}" IsVisible="{Binding Updates.Available}" Clicked="OpenUpdateSettings" />
                 </VerticalStackLayout>
-                <Border Grid.Row="1" Style="{StaticResource Field}" Padding="0" IsVisible="{Binding Sessions.CanSearch}">
-                    <SearchBar Text="{Binding Sessions.Search}" Placeholder="Titel, datum of status"
-                               SemanticProperties.Description="Zoek op titel, datum of status" />
-                </Border>
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Sessions.CanSearch}">
+                    <Border Style="{StaticResource Field}" Padding="0">
+                        <SearchBar Text="{Binding Sessions.Search}" Placeholder="Titel, datum of status"
+                                   SemanticProperties.Description="Zoek op titel, datum of status" />
+                    </Border>
+                    <Button Grid.Column="1" Text="Naar pc" IsVisible="{Binding Transfer.Paired}"
+                            Command="{Binding Transfer.SendSelectionCommand}" CommandParameter="{Binding Sessions}"
+                            SemanticProperties.Description="Transcripties voor de pc selecteren" />
+                </Grid>
                 <ScrollView Grid.Row="2" Grid.ColumnSpan="2">
                     <ScrollView.Triggers>
                         <DataTrigger TargetType="ScrollView" Binding="{Binding Sessions.HasResults}" Value="True">
@@ -384,7 +390,26 @@
             <ScrollView x:Name="Settings" IsVisible="{Binding ShowsSettings}">
                 <VerticalStackLayout Spacing="16">
                     <Label Text="Instellingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-                    <VerticalStackLayout Spacing="6" x:DataType="local:AndroidUpdateViewModel"
+                    <VerticalStackLayout x:Name="TransferSettings" Spacing="8" x:DataType="vm:PhoneTransferViewModel"
+                                         BindingContext="{Binding Transfer, x:DataType=vm:WorkspaceViewModel}">
+                        <Label Text="Naar pc" Style="{StaticResource GroupTitle}" />
+                        <Label Text="{Binding Status}" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout IsVisible="{Binding NotPaired}" Spacing="6">
+                            <Button Text="QR-code scannen" Command="{Binding PairCommand}" />
+                            <Button Text="QR-code uit afbeelding" Command="{Binding PairCommand}" CommandParameter="image" />
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Paired}">
+                            <Label Text="Nieuwe transcripties automatisch versturen zonder audio" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" IsToggled="{Binding Automatic}" SemanticProperties.Description="Nieuwe transcripties automatisch versturen zonder audio" />
+                        </Grid>
+                        <VerticalStackLayout IsVisible="{Binding Pending}" Spacing="6">
+                            <Button Text="Opnieuw proberen" Command="{Binding RetryCommand}" />
+                            <Button Text="Wachtrij wissen" Command="{Binding ClearCommand}" />
+                        </VerticalStackLayout>
+                        <Button Text="Pc ontkoppelen" Command="{Binding UnlinkCommand}" IsVisible="{Binding Paired}" />
+                    </VerticalStackLayout>
+                    <BoxView Style="{StaticResource Divider}" />
+                    <VerticalStackLayout x:Name="UpdateSettings" Spacing="6" x:DataType="local:AndroidUpdateViewModel"
                                          BindingContext="{Binding Updates, x:DataType=vm:WorkspaceViewModel}">
                         <Label Text="App-updates" Style="{StaticResource GroupTitle}" />
                         <Label Text="{Binding VersionLabel}" Style="{StaticResource Caption}" />

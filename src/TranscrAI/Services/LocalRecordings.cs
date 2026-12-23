@@ -22,7 +22,7 @@ public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, Time
 
 public sealed class LocalRecordings
 {
-    private static string Root => Path.Combine(FileSystem.AppDataDirectory, "Opnames");
+    internal static string Root => Path.Combine(FileSystem.AppDataDirectory, "Opnames");
 
     public string NewFolder() => Path.Combine(Root, Guid.NewGuid().ToString("N"));
 

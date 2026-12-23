@@ -39,6 +39,9 @@ public partial class RecordingCaptureViewModel : ObservableObject
         TranscriptStatus = "Analyse stoppen…";
     }
     private bool _canOpenFolder;
+#if ANDROID
+    private readonly PhoneTransferViewModel _transfer;
+#endif
     private bool _keepAudio;
     private bool _startedByTeams;
     private long _lastCheck;
@@ -49,7 +52,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
 #if WINDOWS
         ModelsViewModel models, RecordingSetupViewModel callSetup)
 #else
-        SpeechModelViewModel speechModel)
+        SpeechModelViewModel speechModel, PhoneTransferViewModel transfer)
 #endif
     {
         _analysis = analysis;
@@ -63,6 +66,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         CallSetup = callSetup;
         ObserveSetup(callSetup);
 #else
+        _transfer = transfer;
         Model = speechModel;
         Setup = setup;
 #endif
@@ -611,6 +615,10 @@ public partial class RecordingCaptureViewModel : ObservableObject
 #endif
                         TranscriptSaved = true;
                         _segments.ApplyFinal(final);
+#if ANDROID
+                        if (_transfer.Automatic && manifestSaved)
+                            await _transfer.QueueAsync(Folder, document.Revision, audio: false, automatic: true);
+#endif
                         if (final.Any(s => s.CheckLanguage))
                             TranscriptStatus += " Controleer de gemarkeerde Engelse passages.";
                         if (!_keepAudio && manifestSaved && _intervals.All(interval => interval.Error is null))

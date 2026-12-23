@@ -6,16 +6,20 @@ namespace TranscrAI.Services;
 
 internal static class AndroidAudioExport
 {
-    internal static async Task<string?> SaveAsync(AudioExport export, CancellationToken token)
+    internal static Task<string?> SaveAsync(AudioExport export, CancellationToken token) =>
+        SaveAsync(export.FileName, export.IsArchive ? "application/zip" :
+            MimeTypeMap.Singleton?.GetMimeTypeFromExtension("wav") ?? "audio/wav", export.WriteAsync, token);
+
+    internal static async Task<string?> SaveAsync(string fileName, string mimeType,
+        Func<Stream, CancellationToken, Task> write, CancellationToken token)
     {
         if (Platform.CurrentActivity is not MainActivity activity)
-            throw new InvalidOperationException("Open de opname opnieuw om audio te exporteren.");
+            throw new InvalidOperationException("Open de opname opnieuw om te exporteren.");
 
         using var request = new Intent(Intent.ActionCreateDocument);
         request.AddCategory(Intent.CategoryOpenable!);
-        request.SetType(export.IsArchive ? "application/zip" :
-            MimeTypeMap.Singleton?.GetMimeTypeFromExtension("wav") ?? "audio/wav");
-        request.PutExtra(Intent.ExtraTitle, export.FileName);
+        request.SetType(mimeType);
+        request.PutExtra(Intent.ExtraTitle, fileName);
         using var result = await activity.RequestAsync(request);
         using var document = result?.Data;
         if (document is null)
@@ -59,7 +63,7 @@ internal static class AndroidAudioExport
                 await using var target = resolver.OpenOutputStream(document, "wt") ?? throw new IOException();
                 try
                 {
-                    await export.WriteAsync(target, token);
+                    await write(target, token);
                     await target.FlushAsync(token);
                 }
                 catch
@@ -69,13 +73,13 @@ internal static class AndroidAudioExport
                     deleted = TryDelete();
                     throw;
                 }
-                return name ?? export.FileName;
+                return name ?? fileName;
             }
             catch
             {
                 // Other providers may require a closed stream before allowing deletion.
                 if (!deleted && !TryDelete())
-                    throw new InvalidOperationException($"Export afgebroken. Controleer het bestand {name ?? export.FileName}.");
+                    throw new InvalidOperationException($"Export afgebroken. Controleer het bestand {name ?? fileName}.");
                 throw;
             }
         });
