@@ -1,0 +1,39 @@
+<Project>
+  <PropertyGroup>
+    <!-- transcribe.cpp v0.6.0, including its pinned ggml sources. -->
+    <VoxtralCommit>fcdf11ce393741db1bf7a84c9d3b6d74c6684866</VoxtralCommit>
+    <VoxtralCache>$(BaseIntermediateOutputPath)$(Configuration)/voxtral-0.6.0</VoxtralCache>
+    <VoxtralProject>$(MSBuildThisFileDirectory)Voxtral</VoxtralProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <VoxtralAbi Include="arm64-v8a" Condition="'$(RuntimeIdentifier)' != 'android-x64'" />
+    <VoxtralAbi Include="x86_64" Condition="'$(RuntimeIdentifier)' != 'android-arm64'" />
+    <AndroidNativeLibrary Include="@(VoxtralAbi->'$(VoxtralCache)/%(Identity)/libtranscribe.so')" />
+  </ItemGroup>
+
+  <Target Name="RestoreAndroidVoxtral" Inputs="$(MSBuildThisFileFullPath)" Outputs="$(VoxtralCache)/source/CMakeLists.txt">
+    <DownloadFile SourceUrl="https://codeload.github.com/handy-computer/transcribe.cpp/tar.gz/$(VoxtralCommit)"
+                  DestinationFolder="$(VoxtralCache)" DestinationFileName="source.tar.gz" />
+    <VerifyFileHash File="$(VoxtralCache)/source.tar.gz" Algorithm="SHA256"
+                    Hash="2549F11A50447B95DB742844B0C1F7C9EB4A9FA9408AA23FF800E34AA7A1A8A2" />
+    <MakeDir Directories="$(VoxtralCache)/source" />
+    <Exec Command="tar -xmf source.tar.gz -C source --strip-components=1" WorkingDirectory="$(VoxtralCache)" />
+  </Target>
+
+  <Target Name="BuildAndroidVoxtral" BeforeTargets="PrepareForBuild" DependsOnTargets="_ResolveSdks;RestoreAndroidVoxtral"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(MSBuildThisFileFullPath);$(VoxtralProject)/CMakeLists.txt;$(VoxtralCache)/source/CMakeLists.txt"
+          Outputs="$(VoxtralCache)/%(VoxtralAbi.Identity)/libtranscribe.so">
+    <PropertyGroup>
+      <VoxtralTools>$(AndroidSdkDirectory)/cmake/3.31.6/bin</VoxtralTools>
+      <VoxtralExe Condition="'$(OS)' == 'Windows_NT'">.exe</VoxtralExe>
+      <VoxtralSource>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(VoxtralCache)', 'source'))</VoxtralSource>
+      <VoxtralToolchain>$(AndroidSdkDirectory)/ndk/28.2.13676358/build/cmake/android.toolchain.cmake</VoxtralToolchain>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(VoxtralToolchain)') Or !Exists('$(VoxtralTools)')"
+           Text="Installeer met sdkmanager de pakketten ndk;28.2.13676358 en cmake;3.31.6 voor Voxtral." />
+    <Exec WorkingDirectory="$(VoxtralCache)"
+          Command="&quot;$(VoxtralTools)/cmake$(VoxtralExe)&quot; -S &quot;$(VoxtralProject)&quot; -B %(VoxtralAbi.Identity) -G Ninja -DCMAKE_MAKE_PROGRAM:FILEPATH=&quot;$(VoxtralTools)/ninja$(VoxtralExe)&quot; -DCMAKE_TOOLCHAIN_FILE:FILEPATH=&quot;$(VoxtralToolchain)&quot; -DTRANSCRIBE_SOURCE:PATH=&quot;$(VoxtralSource)&quot; -DANDROID_ABI=%(VoxtralAbi.Identity) -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release" />
+    <Exec WorkingDirectory="$(VoxtralCache)" Command="&quot;$(VoxtralTools)/cmake$(VoxtralExe)&quot; --build %(VoxtralAbi.Identity) --target voxtral --parallel 4" />
+  </Target>
+</Project>

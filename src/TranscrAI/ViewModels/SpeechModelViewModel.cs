@@ -17,7 +17,7 @@ public partial class SpeechModelViewModel : ObservableObject
 #if ANDROID
     public InstalledModelsViewModel InstalledModels { get; }
 #endif
-    public string[] Languages { get; } = ["Nederlands", "Engels", OperatingSystem.IsAndroid() ? "Automatisch (Parakeet)" : "Automatisch"];
+    public string[] Languages { get; } = ["Nederlands", "Engels", "Automatisch"];
     public string Language => LanguageIndex switch { 1 => "en", 2 => "auto", _ => "nl" };
     public int LanguageIndex
     {
@@ -26,20 +26,14 @@ public partial class SpeechModelViewModel : ObservableObject
         {
             if (!CanSelectModel || value is < 0 or > 2 || value == LanguageIndex)
                 return;
-            if (value == 2 && OperatingSystem.IsAndroid())
-                SelectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Parakeet);
+            _whisperLanguage = value;
+            _preferences.Set("whisper-language", value);
+            if (SelectedModel.AutomaticOnly)
+                SelectedIndex = _whisperModel;
             else
-            {
-                _whisperLanguage = value;
-                _preferences.Set("whisper-language", value);
-                if (SelectedModel.AutomaticOnly)
-                    SelectedIndex = _whisperModel;
-                else
-                    OnPropertyChanged();
-            }
+                OnPropertyChanged();
         }
     }
-
 
     public SpeechModelViewModel(LocalSpeechModel model, LocalTranscription transcription, IPreferences preferences)
     {
@@ -47,7 +41,7 @@ public partial class SpeechModelViewModel : ObservableObject
         _model = model;
         _transcription = transcription;
         _preferences = preferences;
-        _whisperLanguage = Math.Clamp(preferences.Get("whisper-language", 0), 0, OperatingSystem.IsAndroid() ? 1 : 2);
+        _whisperLanguage = Math.Clamp(preferences.Get("whisper-language", 0), 0, 2);
         var saved = preferences.Get(PreferenceKey, SpeechModelCatalog.Small.Id);
         _selectedIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Find(saved) ?? SpeechModelCatalog.Small);
         var previous = SpeechModelCatalog.Find(preferences.Get("whisper-model", ""));
@@ -82,7 +76,8 @@ public partial class SpeechModelViewModel : ObservableObject
     public SpeechModelOption SelectedModel => SpeechModelCatalog.Options[SelectedIndex];
     public string ModelDetails => OperatingSystem.IsAndroid()
         ? $"{SelectedModel.DownloadSize} · {SelectedModel.Languages}" +
-          (SelectedModel == SpeechModelCatalog.Large ? " · Live tekst kan flink achterlopen." : "")
+          (SelectedModel == SpeechModelCatalog.Large || SelectedModel == SpeechModelCatalog.Voxtral
+              ? " · Live tekst kan flink achterlopen." : "")
         : SelectedModel.Languages;
 
     public int SelectedIndex

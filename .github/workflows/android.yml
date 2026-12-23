@@ -24,6 +24,8 @@ on:
       - scripts/*android*.sh
       - scripts/test-android-updates.cs
       - scripts/test-audio-export.cs
+      - scripts/test-setup.cs
+      - scripts/test-model-advice.cs
       - src/TranscrAI/Platforms/Android/**
 
 permissions:
@@ -59,16 +61,18 @@ jobs:
         run: dotnet run --file scripts/test-android-updates.cs
       - name: Test lossless WAV and ZIP export
         run: dotnet run --file scripts/test-audio-export.cs
+      - name: Test model selection and recovery
+        run: |
+          dotnet run --file scripts/test-model-advice.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --file scripts/test-setup.cs
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android --version (dotnet --version)
       - name: Ensure Android SDK platform and build tools
         run: |
-          $androidJar = "$env:ANDROID_HOME/platforms/android-37.0/android.jar"
-          $apkSigner = "$env:ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar"
-          if (-not (Test-Path -LiteralPath $androidJar) -or -not (Test-Path -LiteralPath $apkSigner)) {
-            & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" `
-              "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0'
-          }
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" `
+            "--sdk_root=$env:ANDROID_HOME" 'platforms;android-37.0' 'build-tools;37.0.0' `
+            'ndk;28.2.13676358' 'cmake;3.31.6'
       - name: Publish universal Release APK
         env:
           NUGET_PACKAGES: "${{ runner.temp }}\\nuget"
