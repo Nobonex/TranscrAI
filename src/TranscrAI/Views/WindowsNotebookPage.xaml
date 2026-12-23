@@ -4,13 +4,15 @@
              xmlns:views="clr-namespace:TranscrAI.Views"
              x:Class="TranscrAI.Views.WindowsNotebookPage" x:DataType="vm:WorkspaceViewModel">
     <Grid>
-        <VerticalStackLayout IsVisible="{Binding Book.IsEmpty}" Spacing="16" HorizontalOptions="Start">
-            <Label Text="Notities" Style="{StaticResource Heading}" FontSize="32" SemanticProperties.HeadingLevel="Level1" />
-            <Button Text="Nieuwe pagina" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start"
-                    Command="{Binding NewNoteCommand}" />
-        </VerticalStackLayout>
-        <Grid IsVisible="{Binding Book.HasPage}" RowDefinitions="Auto,*" RowSpacing="12">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <Grid IsVisible="{Binding Book.IsEmpty}" RowDefinitions="Auto,*">
+            <Label Text="Notities" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+            <VerticalStackLayout Grid.Row="1" Spacing="16" HorizontalOptions="Center" VerticalOptions="Center">
+                <Label Text="&#xE70F;" Style="{StaticResource Symbol}" FontSize="36" />
+                <Button Text="Nieuwe pagina" Style="{StaticResource PrimaryButton}" Command="{Binding NewNoteCommand}" />
+            </VerticalStackLayout>
+        </Grid>
+        <Grid IsVisible="{Binding Book.HasPage}" RowDefinitions="Auto,*" RowSpacing="4">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                 <Entry x:Name="PageTitle" Text="{Binding Book.Current.Title}" Placeholder="Naamloze notitie" SemanticProperties.Description="Notitietitel"
                        IsReadOnly="{Binding Book.Current.ReadOnly}" HandlerChanged="StyleTitle" Completed="TitleCompleted" FontSize="32"
                        FontFamily="CaladeaBold" BackgroundColor="Transparent" MaximumHeightRequest="96" ToolTipProperties.Text="{Binding Book.Current.Title}"
@@ -22,10 +24,10 @@
                         </DataTrigger>
                     </Entry.Triggers>
                 </Entry>
-                <Button Grid.Column="1" Text="&#xE720;" FontFamily="Segoe Fluent Icons" FontSize="17" Style="{StaticResource MenuButton}"
+                <Button Grid.Column="1" Text="&#xE720;" Style="{StaticResource IconButton}"
                         IsVisible="{Binding Book.HasRecording}" Command="{Binding OpenRecordingCommand}" VerticalOptions="Center"
                         ToolTipProperties.Text="Opname openen" SemanticProperties.Description="Opname openen" />
-                <Button Grid.Column="2" Text="&#xE712;" FontFamily="Segoe Fluent Icons" FontSize="17" Style="{StaticResource MenuButton}"
+                <Button Grid.Column="2" Text="&#xE712;" Style="{StaticResource IconButton}"
                         Clicked="Options" VerticalOptions="Center" ToolTipProperties.Text="Paginaopties" SemanticProperties.Description="Paginaopties" />
             </Grid>
             <views:WindowsNotebookView x:Name="PageBook" Grid.Row="1" BindingContext="{Binding Book.Current}" />

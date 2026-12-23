@@ -15,6 +15,13 @@ public partial class WindowsRecordingView : ContentView
 
     public WindowsRecordingView() => InitializeComponent();
 
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        SetupFields.Spacing = height < 560 ? 12 : 24;
+        SetupActions.Spacing = height < 560 ? 6 : 12;
+    }
+
     protected override void OnBindingContextChanged()
     {
         base.OnBindingContextChanged();

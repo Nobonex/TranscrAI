@@ -2,7 +2,7 @@
           xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
           xmlns:vm="clr-namespace:TranscrAI.ViewModels"
           x:Class="TranscrAI.Views.WindowsTitleBar" x:DataType="vm:WorkspaceViewModel"
-          HeightRequest="48" BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}">
+          HeightRequest="56" BackgroundColor="{AppThemeBinding Light={StaticResource LightRail}, Dark={StaticResource DarkRail}}">
     <TitleBar.ControlTemplate>
         <ControlTemplate>
             <ContentView x:DataType="TitleBar" Content="{TemplateBinding Content}" />
@@ -17,9 +17,14 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="23" Padding="24,0" VerticalTextAlignment="Center"
-                   BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
-            <BoxView Grid.Column="1" Color="{AppThemeBinding Light={StaticResource LightDivider}, Dark={StaticResource DarkDivider}}" />
+            <HorizontalStackLayout Spacing="10" Margin="22,0" VerticalOptions="Center" InputTransparent="True">
+                <Border StrokeThickness="0" StrokeShape="RoundRectangle 8" HeightRequest="32" WidthRequest="32">
+                    <Image Source="appiconLogo.png" />
+                </Border>
+                <Label Text="TranscrAI" FontFamily="CaladeaBold" FontSize="24" VerticalTextAlignment="Center" />
+            </HorizontalStackLayout>
+            <BoxView Grid.Column="1" HeightRequest="20" VerticalOptions="Center"
+                     Color="{AppThemeBinding Light={StaticResource LightControlLine}, Dark={StaticResource DarkControlLine}}" />
             <Grid Grid.Column="2" VerticalOptions="Center" Margin="24,0,12,0">
                 <Grid.Resources>
                     <Style TargetType="Label" BasedOn="{StaticResource MutedLabel}">
@@ -31,7 +36,7 @@
                 <Label Text="{Binding Capture.RecordingBreadcrumb}" IsVisible="{Binding ShowsRecording}" />
                 <Label Text="Instellingen" IsVisible="{Binding ShowsSettings}" />
                 <Label Text="TranscrAI instellen" IsVisible="{Binding ShowsWizard}" />
-                <Label Text="Modellen / Lokaal" IsVisible="{Binding ShowsModels}" />
+                <Label Text="Modellen" IsVisible="{Binding ShowsModels}" />
                 <Label Text="Woordenboek" IsVisible="{Binding ShowsDictionary}" />
                 <Label Text="Koppelingen" IsVisible="{Binding ShowsAccounts}" />
                 <Label Text="{Binding Detail.Breadcrumb}" IsVisible="{Binding ShowsDetail}" />
@@ -52,21 +57,7 @@
                         Style="{StaticResource MenuButton}" WidthRequest="40" Padding="0" BorderWidth="0" BorderColor="Transparent"
                         IsVisible="{Binding ShowsNotebook}" Command="{Binding ToggleProjectsCommand}"
                         SemanticProperties.Description="{Binding ProjectsLabel}" ToolTipProperties.Text="{Binding ProjectsLabel}" />
-                <Grid IsVisible="{Binding ShowsDetail}">
-                    <Button Text="Chat over opname" Style="{StaticResource PrimaryButton}" Padding="12,0"
-                            IsVisible="{Binding Detail.HasTranscript}" IsEnabled="{Binding Detail.CanEdit}"
-                            Command="{Binding OpenChatCommand}" VerticalOptions="Center">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding Detail.ShowsDocuments}" Value="True">
-                                <Setter Property="IsVisible" Value="False" />
-                            </DataTrigger>
-                            <DataTrigger TargetType="Button" Binding="{Binding Models.ChatEnabled}" Value="False">
-                                <Setter Property="IsVisible" Value="False" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                </Grid>
-                <ImageButton Padding="8" HeightRequest="40" WidthRequest="40"
+                <ImageButton Padding="10" HeightRequest="44" WidthRequest="44"
                              VerticalOptions="Center" BackgroundColor="Transparent" BorderWidth="0"
                              Source="{AppThemeBinding Light=moon.png, Dark=sun.png}"
                              SemanticProperties.Description="{AppThemeBinding Light='Donker thema inschakelen', Dark='Licht thema inschakelen'}"

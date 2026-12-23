@@ -8,8 +8,24 @@ public partial class DocumentView : ContentView
 
     private void PreviewSizeChanged(object? sender, EventArgs e)
     {
-        if (BindingContext is DocumentViewModel model)
-            model.ResizePreview(PageList.Width, PageList.Height);
+        if (BindingContext is not DocumentViewModel model)
+            return;
+#if WINDOWS
+        var index = model.PageIndex;
+        var pages = model.PreviewPages;
+        var height = model.PageHeight;
+#endif
+        model.ResizePreview(PageList.Width, PageList.Height);
+#if WINDOWS
+        // WinUI retains the old pixel offset when the side panel changes width.
+        // Bring the selected page back into view after the images have resized.
+        if (index > 0 && height != model.PageHeight)
+            Dispatcher.Dispatch(() =>
+            {
+                if (PageList.IsLoaded && model.ShowsPrintPage && model.PreviewPages == pages)
+                    JumpTo(index);
+            });
+#endif
     }
 
     private void TogglePageSize(object? sender, EventArgs e)
@@ -66,5 +82,28 @@ public partial class DocumentView : ContentView
         SetupFields.SetColumn(ConnectionFields, compact ? 0 : 1);
         SetupFields.SetRow(ConnectionFields, compact ? 1 : 0);
         SetupFields.RowSpacing = compact ? 20 : 0;
+#if WINDOWS
+        ResizeEditor(width);
+#endif
     }
+
+#if WINDOWS
+    protected override void OnBindingContextChanged()
+    {
+        base.OnBindingContextChanged();
+        ResizeEditor(Width);
+    }
+
+    private void ResizeEditor(double width)
+    {
+        if (width <= 0 || EditPanel is null || BindingContext is not DocumentViewModel model)
+            return;
+
+        model.CanSplitEditor = width >= 800;
+        PageWorkspace.SetColumn(EditPanel, model.CanSplitEditor ? 1 : 0);
+        PageWorkspace.SetColumnSpan(EditPanel, model.CanSplitEditor ? 1 : 2);
+        EditPanel.Margin = new Thickness(model.CanSplitEditor ? 20 : 0, 0, 0, 0);
+        EditPanel.WidthRequest = model.CanSplitEditor ? Math.Clamp(width * 0.43, 360, 460) : -1;
+    }
+#endif
 }

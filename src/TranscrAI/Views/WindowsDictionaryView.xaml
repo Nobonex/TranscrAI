@@ -3,51 +3,59 @@
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              xmlns:services="clr-namespace:TranscrAI.Services"
              x:Class="TranscrAI.Views.WindowsDictionaryView" x:DataType="vm:DictionaryViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12" MaximumWidthRequest="800">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-            <Label Text="Woordenboek" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
-            <Button Grid.Column="1" Text="{Binding Scope}" Style="{StaticResource MenuButton}" HorizontalOptions="End"
-                    Command="{Binding ChooseScopeCommand}" ToolTipProperties.Text="Woordenboek kiezen"
-                    SemanticProperties.Description="{Binding Scope, StringFormat='Woordenboek kiezen: {0}'}" />
-        </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <SearchBar Text="{Binding Search}" Placeholder="Zoek op woord of herkenning"
-                       SemanticProperties.Description="Zoek in woordenboek" />
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" MaximumWidthRequest="1104">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,24">
+            <Label Text="Woordenboek" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
             <Button Grid.Column="1" Text="Woord toevoegen" Style="{StaticResource PrimaryButton}" Clicked="AddWord" />
         </Grid>
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasError}">
-            <Label Text="{Binding Error}" VerticalOptions="Center" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,20">
+            <SearchBar Text="{Binding Search}" Placeholder="Zoek op woord of herkenning"
+                       SemanticProperties.Description="Zoek in woordenboek" />
+            <Button Grid.Column="1" Text="{Binding Scope, StringFormat='{0}  ›'}" Command="{Binding ChooseScopeCommand}"
+                    MaximumWidthRequest="240" LineBreakMode="TailTruncation"
+                    ToolTipProperties.Text="{Binding Scope, StringFormat='Woordenboek kiezen: {0}'}"
+                    SemanticProperties.Description="{Binding Scope, StringFormat='Woordenboek kiezen: {0}'}" />
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasError}" Margin="0,0,0,12">
+            <Label Text="{Binding Error}" Style="{StaticResource ErrorLabel}" VerticalOptions="Center" />
             <Button Grid.Column="1" Text="Opnieuw laden" Command="{Binding LoadCommand}" />
         </Grid>
-        <Grid Grid.Row="3" Padding="8,0" ColumnDefinitions="*,*,96" ColumnSpacing="16">
-            <Label Text="Schrijfwijze" Style="{StaticResource MutedLabel}" />
-            <Label Grid.Column="1" Text="Herkend als" Style="{StaticResource MutedLabel}" />
-        </Grid>
-        <CollectionView Grid.Row="4" ItemsSource="{Binding VisibleEntries}" EmptyView="{Binding EmptyText}">
-            <CollectionView.EmptyViewTemplate>
-                <DataTemplate x:DataType="x:String">
-                    <Label Text="{Binding .}" Style="{StaticResource MutedLabel}" Margin="8,12" />
-                </DataTemplate>
-            </CollectionView.EmptyViewTemplate>
+        <Border Grid.Row="3" Style="{StaticResource TableHeading}">
+            <Grid ColumnDefinitions="*,*,96" ColumnSpacing="16">
+                <Label Text="Schrijfwijze" Style="{StaticResource Caption}" />
+                <Label Grid.Column="1" Text="Herkend als" Style="{StaticResource Caption}" />
+            </Grid>
+        </Border>
+        <CollectionView Grid.Row="4" ItemsSource="{Binding VisibleEntries}" SelectionMode="None">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="services:VocabularyEntry">
-                    <Grid RowDefinitions="1,Auto" ColumnDefinitions="*,*,96" Padding="8,0" ColumnSpacing="16">
-                        <BoxView Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
-                        <Label Grid.Row="1" Text="{Binding Word}" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding HeardAs}" VerticalOptions="Center" />
-                        <Grid Grid.Row="1" Grid.Column="2" ColumnDefinitions="*,*" Margin="0,6" ColumnSpacing="6">
-                            <Button Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0"
-                                    Style="{StaticResource MenuButton}" Clicked="EditWord" ToolTipProperties.Text="Bewerken"
+                    <Grid RowDefinitions="Auto,1" ColumnDefinitions="*,*,96" Padding="16,0" ColumnSpacing="16">
+                        <Label Text="{Binding Word}" FontFamily="OpenSansSemibold" FontSize="15" VerticalOptions="Center" Margin="0,8" />
+                        <Label Grid.Column="1" Text="{Binding HeardAs}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" Margin="0,8" />
+                        <Grid Grid.Column="2" ColumnDefinitions="*,*" Margin="0,8" ColumnSpacing="8">
+                            <Button Text="&#xE70F;" Style="{StaticResource IconButton}" Clicked="EditWord" ToolTipProperties.Text="Bewerken"
                                     SemanticProperties.Description="{Binding Word, StringFormat='Bewerk {0}'}" />
-                            <Button Grid.Column="1" Text="&#xE74D;" FontFamily="Segoe Fluent Icons" FontSize="16" Padding="0"
-                                    Style="{StaticResource MenuButton}" ToolTipProperties.Text="Verwijderen"
+                            <Button Grid.Column="1" Text="&#xE74D;" Style="{StaticResource IconButton}" ToolTipProperties.Text="Verwijderen"
                                     SemanticProperties.Description="{Binding Word, StringFormat='Verwijder {0}'}"
                                     Command="{Binding RemoveCommand, Source={RelativeSource AncestorType={x:Type vm:DictionaryViewModel}}, x:DataType=vm:DictionaryViewModel}"
                                     CommandParameter="{Binding .}" />
                         </Grid>
+                        <BoxView Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource Divider}" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+        <VerticalStackLayout Grid.Row="4" HorizontalOptions="Center" VerticalOptions="Center" Spacing="16" IsVisible="False">
+            <VerticalStackLayout.Triggers>
+                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding VisibleEntries.Length}" Value="0">
+                    <Setter Property="IsVisible" Value="True" />
+                </DataTrigger>
+                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding HasError}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </VerticalStackLayout.Triggers>
+            <Label Text="&#xE82D;" Style="{StaticResource Symbol}" FontSize="36" />
+            <Label Text="{Binding EmptyText}" Style="{StaticResource SectionTitle}" />
+        </VerticalStackLayout>
     </Grid>
 </ContentView>

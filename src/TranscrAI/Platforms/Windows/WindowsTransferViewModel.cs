@@ -24,10 +24,14 @@ public sealed partial class WindowsTransferViewModel(ISecureStorage storage) : O
     public partial ImageSource? Code { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string? Status { get; private set; }
+    public bool HasStatus => !string.IsNullOrEmpty(Status);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImportStatus))]
     public partial string? LastImport { get; private set; }
+    public bool HasImportStatus => !string.IsNullOrEmpty(LastImport);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanOpenReceived))]

@@ -42,7 +42,8 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public bool ShowsChatGptConnection => Route == OpenAiRoute.ChatGpt && !RouteConnected;
     public bool ShowsKeyConnection => Route == OpenAiRoute.ApiKey && !RouteConnected;
     public bool ShowsChatGptUsage => Route == OpenAiRoute.ChatGpt && RouteConnected;
-    private bool RouteConnected => Route == OpenAiRoute.ChatGpt ? Settings.Account?.Connected == true : Settings.HasKey;
+    public bool RouteConnected => Route == OpenAiRoute.ChatGpt ? Settings.Account?.Connected == true : Settings.HasKey;
+    public bool HasModels => Models is { Length: > 0 };
     public OpenAiRoute Route => RouteIndex == 1 ? OpenAiRoute.ApiKey : OpenAiRoute.ChatGpt;
     public bool ShowsReasoningChoices => ReasoningChoices.Length > 0;
     public bool CanChooseReasoning => !Busy && ShowsReasoningChoices;
@@ -57,7 +58,8 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public bool ShowsPreview => HasDraft && !Editing && !ShowsExport;
     public bool ShowsDraftActions => ShowsPreview && (!OperatingSystem.IsAndroid() || !ShowsChartSources);
     public bool ShowsPage => HasDraft && !ShowsExport;
-    public bool ShowsPrintPage => ShowsPage && (!OperatingSystem.IsAndroid() || (!Editing && !ShowsChartSources));
+    public bool ShowsPrintPage => ShowsPage && (OperatingSystem.IsAndroid() ? !Editing && !ShowsChartSources : !Editing || CanSplitEditor);
+    public bool IsApproved => Draft?.Approved == true && !IsOlderTranscript;
     public bool ShowsMobileEvidence => OperatingSystem.IsAndroid() && ShowsPreview && ShowsChartSources;
     public bool ShowsDesktopEvidence => !OperatingSystem.IsAndroid() && ShowsPreview && (IsOlderTranscript || ShowsChartSources);
     public bool HasSavedDrafts => Drafts is { Length: > 0 };
@@ -96,7 +98,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         sources?.ElementAtOrDefault(index) is { Length: > 0 } source ? source : "Geen geldige bron voor deze waarde.";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RouteLabel), nameof(ShowsChatGptConnection), nameof(ShowsKeyConnection), nameof(ShowsChatGptUsage))]
+    [NotifyPropertyChangedFor(nameof(RouteLabel), nameof(RouteConnected), nameof(ShowsChatGptConnection), nameof(ShowsKeyConnection), nameof(ShowsChatGptUsage))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(LoadModelsCommand))]
     public partial int RouteIndex { get; set; }
 
@@ -108,6 +110,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial WorkflowChoice? SelectedWorkflow { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasModels))]
     public partial OpenAiModel[]? Models { get; private set; }
 
     [ObservableProperty]
@@ -130,7 +133,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial DocumentDraft? SelectedDraft { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDraft), nameof(RequiresChartReview), nameof(HasVisualizations), nameof(Evidence), nameof(IsOlderTranscript),
+    [NotifyPropertyChangedFor(nameof(HasDraft), nameof(IsApproved), nameof(RequiresChartReview), nameof(HasVisualizations), nameof(Evidence), nameof(IsOlderTranscript),
         nameof(ShowsSetup), nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPage), nameof(ShowsPrintPage),
         nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence), nameof(HasDraftReasoning), nameof(DraftReasoningLabel))]
     [NotifyCanExecuteChangedFor(nameof(ApproveCommand), nameof(ExportCommand), nameof(RemoveChartCommand), nameof(ShowExportCommand))]
@@ -167,6 +170,10 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     public partial bool EnlargedPage { get; private set; } = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPrintPage))]
+    public partial bool CanSplitEditor { get; internal set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(ShowsDraftActions), nameof(ShowsPrintPage),
         nameof(ShowsMobileEvidence), nameof(ShowsDesktopEvidence))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ShowExportCommand), nameof(ApproveCommand))]
@@ -188,7 +195,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     [NotifyPropertyChangedFor(nameof(ShowsStatus))]
     public partial string? Status { get; private set; }
 
-    public bool ShowsStatus => !OperatingSystem.IsAndroid() || !string.IsNullOrWhiteSpace(Status);
+    public bool ShowsStatus => !string.IsNullOrWhiteSpace(Status);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanOpenFolder))]
@@ -279,6 +286,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             return;
         ClearModels();
         OnPropertyChanged(nameof(RouteLabel));
+        OnPropertyChanged(nameof(RouteConnected));
         OnPropertyChanged(nameof(ShowsChatGptConnection));
         OnPropertyChanged(nameof(ShowsKeyConnection));
         OnPropertyChanged(nameof(ShowsChatGptUsage));
@@ -429,7 +437,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
     private Task OpenDraftAsync() => RunAsync(async token =>
     {
         await SetDraftAsync(SelectedDraft!, token);
-        Status = Draft?.Approved == true && !IsOlderTranscript ? "Goedgekeurd. Je kunt het document nu exporteren."
+        Status = OperatingSystem.IsWindows() ? null : IsApproved ? "Goedgekeurd. Je kunt het document nu exporteren."
             : "Controleer het concept en keur het goed om te exporteren.";
     }, default);
 
@@ -439,6 +447,8 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
         if (Draft is null || Busy)
             return;
         FillEditors(Draft);
+        if (OperatingSystem.IsWindows())
+            Status = null;
         Editing = true;
         ExportCommand.NotifyCanExecuteChanged();
     }
@@ -495,7 +505,7 @@ public partial class DocumentViewModel(DocumentWorkflow workflow, DocumentExport
             throw new InvalidOperationException("Bronwaarden zijn gewijzigd. Verwijder de grafiek of maak een nieuw concept.");
         var draft = current with { Approved = true, ReviewedAgainstRevision = transcript.Revision };
         await StoreAndOpenAsync(draft, token);
-        Status = "Goedgekeurd. Je kunt het document nu exporteren.";
+        Status = OperatingSystem.IsWindows() ? null : "Goedgekeurd. Je kunt het document nu exporteren.";
     }, default);
 
     [RelayCommand]

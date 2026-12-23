@@ -3,93 +3,127 @@
              xmlns:services="clr-namespace:TranscrAI.Services"
              xmlns:vm="clr-namespace:TranscrAI.ViewModels"
              x:Class="TranscrAI.Views.DocumentView" x:DataType="vm:DocumentViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{OnPlatform Android=4, Default=12}">
-        <Label Text="Document maken" Style="{StaticResource Heading}">
-            <Label.Triggers>
-                <DataTrigger TargetType="Label" Binding="{Binding HasDraft}" Value="True">
-                    <Setter Property="Text" Value="Document controleren" />
-                </DataTrigger>
-                <DataTrigger TargetType="Label" Binding="{Binding ShowsExport}" Value="True">
-                    <Setter Property="IsVisible" Value="{OnPlatform Android=False, Default=True}" />
-                </DataTrigger>
-            </Label.Triggers>
-        </Label>
-        <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsStatus}" />
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{OnPlatform Android=4, Default=0}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="{OnPlatform WinUI='0,0,0,16', Default=0}">
+            <Button Text="&#xE72B;" Style="{StaticResource IconButton}" Margin="0,0,8,0" IsVisible="{OnPlatform WinUI=True, Default=False}"
+                    Command="{Binding OpenTranscriptCommand, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}"
+                    ToolTipProperties.Text="Terug naar transcript" SemanticProperties.Description="Terug naar transcript" />
+            <Label Grid.Column="1" Text="Document maken" Style="{StaticResource Heading}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding HasDraft}" Value="True">
+                        <Setter Property="Text" Value="Document controleren" />
+                    </DataTrigger>
+                    <DataTrigger TargetType="Label" Binding="{Binding Editing}" Value="True">
+                        <Setter Property="Text" Value="{OnPlatform WinUI='Document bewerken', Default='Document controleren'}" />
+                    </DataTrigger>
+                    <DataTrigger TargetType="Label" Binding="{Binding ShowsExport}" Value="True">
+                        <Setter Property="Text" Value="Exporteren" />
+                        <Setter Property="IsVisible" Value="{OnPlatform Android=False, Default=True}" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <ActivityIndicator Grid.Column="2" WidthRequest="22" HeightRequest="22"
+                               IsRunning="{Binding Busy}" IsVisible="{OnPlatform WinUI={Binding Busy}, Default=False}" />
+            <Border Grid.Column="3" Style="{StaticResource TableHeading}" Padding="12,6" Margin="12,0,0,0"
+                    IsVisible="{OnPlatform WinUI={Binding ShowsPreview}, Default=False}" VerticalOptions="Center">
+                <Label Text="Concept" Style="{StaticResource Caption}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsApproved}" Value="True">
+                            <Setter Property="Text" Value="Goedgekeurd" />
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightAccent}, Dark={StaticResource DarkAccent}}" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+            </Border>
+        </Grid>
+        <Label Grid.Row="1" Text="{Binding Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding ShowsStatus}"
+               Margin="{OnPlatform WinUI='0,0,0,12', Default=0}" />
         <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding ShowsSetup}">
-        <ScrollView>
-            <VerticalStackLayout Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasSavedDrafts}">
-                    <Picker ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
-                            SemanticProperties.Description="Opgeslagen concepten" />
-                    <Button Grid.Column="1" Text="Concept openen" Command="{Binding OpenDraftCommand}" />
-                </Grid>
-                <Grid x:Name="SetupFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
-                    <VerticalStackLayout x:Name="WorkflowFields" Spacing="8">
-                        <Label Text="Soort document" Style="{StaticResource Heading}" FontSize="24" />
-                        <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Workflows}"
-                                             RadioButtonGroup.GroupName="Documentworkflow"
-                                             RadioButtonGroup.SelectedValue="{Binding SelectedWorkflow, Mode=TwoWay}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="services:WorkflowChoice">
-                                    <VerticalStackLayout Spacing="0" Margin="0,0,0,6">
-                                        <RadioButton Value="{Binding .}" Content="{Binding Title}"
-                                                     TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
-                                                     FontFamily="OpenSansSemibold" FontSize="16"
-                                                     SemanticProperties.Description="{Binding Title}" />
-                                        <Label Text="{Binding Description}" Style="{StaticResource MutedLabel}"
-                                               FontSize="14" Margin="32,0,0,0" />
-                                    </VerticalStackLayout>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
+            <ScrollView>
+                <VerticalStackLayout Spacing="{OnPlatform WinUI=20, Default=16}" Padding="{OnPlatform WinUI='0,0,12,8', Default=0}">
+                    <Grid ColumnDefinitions="{OnPlatform WinUI='Auto,*,Auto', Default='*,Auto'}" ColumnSpacing="12" IsVisible="{Binding HasSavedDrafts}">
+                        <Label Text="Opgeslagen concepten" Style="{StaticResource GroupTitle}" VerticalOptions="Center" IsVisible="{OnPlatform WinUI=True, Default=False}" />
+                        <Picker Grid.Column="{OnPlatform WinUI=1, Default=0}" ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft}"
+                                SemanticProperties.Description="Opgeslagen concepten" />
+                        <Button Grid.Column="{OnPlatform WinUI=2, Default=1}" Text="Concept openen" Command="{Binding OpenDraftCommand}" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" IsVisible="{OnPlatform WinUI={Binding HasSavedDrafts}, Default=False}" />
+                    <Grid x:Name="SetupFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="{OnPlatform WinUI=32, Default=16}">
+                        <VerticalStackLayout x:Name="WorkflowFields" Spacing="{OnPlatform WinUI=12, Default=8}">
+                            <Label Text="Soort document" Style="{StaticResource Heading}" FontSize="24" />
+                            <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Workflows}"
+                                                 RadioButtonGroup.GroupName="Documentworkflow"
+                                                 RadioButtonGroup.SelectedValue="{Binding SelectedWorkflow, Mode=TwoWay}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="services:WorkflowChoice">
+                                        <VerticalStackLayout Spacing="0" Margin="0,0,0,6">
+                                            <RadioButton Value="{Binding .}" Content="{Binding Title}"
+                                                         TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}"
+                                                         FontFamily="OpenSansSemibold" FontSize="16"
+                                                         SemanticProperties.Description="{Binding Title}" />
+                                            <Label Text="{Binding Description}" Style="{StaticResource MutedLabel}"
+                                                   FontSize="14" Margin="32,0,0,0" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="Uitvoertaal" FontFamily="OpenSansSemibold" />
+                            <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
+                                    SemanticProperties.Description="Uitvoertaal" />
                         </VerticalStackLayout>
-                        <Label Text="Uitvoertaal" FontFamily="OpenSansSemibold" />
-                        <Picker ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"
-                                SemanticProperties.Description="Uitvoertaal" />
+                        <Border x:Name="ConnectionFields" Grid.Column="1" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                                VerticalOptions="Start" Padding="{OnPlatform WinUI='20,16', Default=0}"
+                                BackgroundColor="{OnPlatform WinUI={AppThemeBinding Light={StaticResource LightSubtle}, Dark={StaticResource DarkSubtle}}, Default=Transparent}">
+                            <VerticalStackLayout Spacing="{OnPlatform WinUI=12, Default=8}">
+                                <Label Text="AI voor dit document" FontFamily="{OnPlatform WinUI=CaladeaBold, Default=OpenSansSemibold}"
+                                       FontSize="{OnPlatform WinUI=24, Default=16}" />
+                                <Picker ItemsSource="{Binding ConnectionTypes}" SelectedIndex="{Binding RouteIndex}"
+                                        SemanticProperties.Description="Betaalroute" />
+                                <Label Text="{Binding RouteLabel}" Style="{OnPlatform WinUI={StaticResource MutedLabel}, Default={StaticResource BodyLabel}}" />
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsChatGptConnection}">
+                                    <Button Text="{Binding Settings.AddOrReconnectLabel}" Command="{Binding Settings.AddOrReconnectCommand}" />
+                                    <Button Text="Aanmeldadres plakken" Command="{Binding Settings.PasteSignInAddressCommand}"
+                                            IsVisible="{Binding Settings.ShowsSignInAddress}" />
+                                    <Label Text="{Binding Settings.Message}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsKeyConnection}">
+                                    <Entry Text="{Binding Settings.KeyInput}" IsPassword="True" Placeholder="Eigen OpenAI API-sleutel" />
+                                    <Button Text="Sleutel controleren en opslaan" Command="{Binding Settings.SaveKeyCommand}" />
+                                    <Label Text="{Binding Settings.Message}" />
+                                </VerticalStackLayout>
+                                <Button Text="Koppelen annuleren" Command="{Binding Settings.CancelConnectionCommand}"
+                                        IsVisible="{Binding Settings.Busy}" />
+                                <Button Text="Beschikbare modellen laden" Command="{Binding LoadModelsCommand}"
+                                        IsVisible="{OnPlatform WinUI={Binding RouteConnected}, Default=True}" />
+                                <Picker Title="Model van deze koppeling" ItemsSource="{Binding Models}" SelectedItem="{Binding Model}"
+                                        IsVisible="{OnPlatform WinUI={Binding HasModels}, Default=True}" SemanticProperties.Description="OpenAI-model" />
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsReasoningChoices}">
+                                    <Label Text="Redeneerniveau" FontFamily="OpenSansSemibold" />
+                                    <Picker Title="Standaard van het model" ItemsSource="{Binding ReasoningChoices}"
+                                            SelectedItem="{Binding SelectedReasoning}" IsEnabled="{Binding CanChooseReasoning}"
+                                            SemanticProperties.Description="Redeneerniveau" />
+                                </VerticalStackLayout>
+                                <Button Text="Gebruik beheren" Command="{Binding Settings.ManageUsageCommand}"
+                                        IsVisible="{Binding ShowsChatGptUsage}" HorizontalOptions="Start" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                    <VerticalStackLayout Spacing="10" IsVisible="{OnPlatform Android=False, Default=True}">
+                        <Label Text="Te versturen transcript" Style="{StaticResource SectionTitle}" />
+                        <Editor Text="{Binding SourceText, Mode=OneWay}" IsReadOnly="True" HeightRequest="144"
+                                FontSize="16" FontFamily="OpenSans" SemanticProperties.Description="Te versturen transcript"
+                                TextColor="{AppThemeBinding Light={StaticResource LightInk}, Dark={StaticResource DarkInk}}" />
                     </VerticalStackLayout>
-                    <VerticalStackLayout x:Name="ConnectionFields" Grid.Column="1" Spacing="8">
-                        <Label Text="AI voor dit document" FontFamily="OpenSansSemibold" />
-                        <Picker ItemsSource="{Binding ConnectionTypes}" SelectedIndex="{Binding RouteIndex}"
-                                SemanticProperties.Description="Betaalroute" />
-                        <Label Text="{Binding RouteLabel}" />
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsChatGptConnection}">
-                            <Button Text="{Binding Settings.AddOrReconnectLabel}" Command="{Binding Settings.AddOrReconnectCommand}" />
-                            <Button Text="Aanmeldadres plakken" Command="{Binding Settings.PasteSignInAddressCommand}"
-                                    IsVisible="{Binding Settings.ShowsSignInAddress}" />
-                            <Label Text="{Binding Settings.Message}" />
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsKeyConnection}">
-                            <Entry Text="{Binding Settings.KeyInput}" IsPassword="True" Placeholder="Eigen OpenAI API-sleutel" />
-                            <Button Text="Sleutel controleren en opslaan" Command="{Binding Settings.SaveKeyCommand}" />
-                            <Label Text="{Binding Settings.Message}" />
-                        </VerticalStackLayout>
-                        <Button Text="Koppelen annuleren" Command="{Binding Settings.CancelConnectionCommand}"
-                                IsVisible="{Binding Settings.Busy}" />
-                        <Button Text="Beschikbare modellen laden" Command="{Binding LoadModelsCommand}" />
-                        <Picker Title="Model van deze koppeling" ItemsSource="{Binding Models}" SelectedItem="{Binding Model}"
-                                SemanticProperties.Description="OpenAI-model" />
-                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowsReasoningChoices}">
-                            <Label Text="Redeneerniveau" FontFamily="OpenSansSemibold" />
-                            <Picker Title="Standaard van het model" ItemsSource="{Binding ReasoningChoices}"
-                                    SelectedItem="{Binding SelectedReasoning}" IsEnabled="{Binding CanChooseReasoning}"
-                                    SemanticProperties.Description="Redeneerniveau" />
-                        </VerticalStackLayout>
-                        <Button Text="Gebruik beheren" Command="{Binding Settings.ManageUsageCommand}"
-                                IsVisible="{Binding ShowsChatGptUsage}" HorizontalOptions="Start" />
-                    </VerticalStackLayout>
-                </Grid>
-                <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" IsVisible="{OnPlatform Android=False, Default=True}" />
-                <Editor Text="{Binding SourceText, Mode=OneWay}" IsReadOnly="True" HeightRequest="128"
-                        SemanticProperties.Description="Te versturen transcript" IsVisible="{OnPlatform Android=False, Default=True}" />
-            </VerticalStackLayout>
-        </ScrollView>
-        <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="{OnPlatform Android=NoWrap, Default=Wrap}"
-                    Direction="{OnPlatform Android=Column, Default=Row}">
-            <Button Text="Te versturen tekst bekijken" Command="{Binding ToggleSourceTextCommand}"
-                    IsVisible="{OnPlatform Android=True, Default=False}" Margin="0,0,0,6" />
-            <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
-                    IsVisible="{Binding GenerateCommand.IsRunning}" Margin="0,0,8,4" />
-            <Button Text="Concept genereren" Command="{Binding GenerateCommand}" Style="{StaticResource PrimaryButton}" />
-        </FlexLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+            <FlexLayout Grid.Row="1" JustifyContent="End" Wrap="{OnPlatform Android=NoWrap, Default=Wrap}"
+                        Direction="{OnPlatform Android=Column, Default=Row}">
+                <Button Text="Te versturen tekst bekijken" Command="{Binding ToggleSourceTextCommand}"
+                        IsVisible="{OnPlatform Android=True, Default=False}" Margin="0,0,0,6" />
+                <Button Text="Annuleren" Command="{Binding CancelGenerationCommand}"
+                        IsVisible="{Binding GenerateCommand.IsRunning}" Margin="0,0,8,4" />
+                <Button Text="Concept genereren" Command="{Binding GenerateCommand}" Style="{StaticResource PrimaryButton}" />
+            </FlexLayout>
         </Grid>
         <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="10" IsVisible="{Binding ShowsSourceText}">
             <Label Text="Te versturen transcript" FontFamily="OpenSansSemibold" />
@@ -99,145 +133,184 @@
             <Button Grid.Row="2" Text="Terug naar document" Command="{Binding ToggleSourceTextCommand}" />
         </Grid>
 
-        <Grid Grid.Row="2" RowDefinitions="{OnPlatform Android='*,Auto', Default='Auto,*,Auto'}"
-              RowSpacing="8" IsVisible="{Binding HasDraft}">
-            <FlexLayout Grid.Row="{OnPlatform Android=1, Default=0}" Wrap="Wrap" IsVisible="{Binding ShowsDraftActions}">
-                <Button Text="Terug naar documenten"
+        <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="{OnPlatform WinUI=12, Default=8}" IsVisible="{Binding HasDraft}">
+            <FlexLayout Grid.Row="1" Wrap="Wrap" IsVisible="{Binding ShowsDraftActions}" AlignItems="{OnPlatform WinUI=Center, Default=Stretch}">
+                <Button Text="{OnPlatform WinUI='← Documenten', Default='Terug naar documenten'}"
+                        Style="{OnPlatform WinUI={StaticResource MenuButton}, Default={StaticResource SecondaryButton}}"
+                        SemanticProperties.Description="Terug naar documenten"
                         Command="{Binding BackToDocumentsCommand}" Margin="0,0,8,4" />
+                <BoxView FlexLayout.Grow="1" WidthRequest="0" HeightRequest="0" IsVisible="{OnPlatform WinUI=True, Default=False}" />
                 <Button Text="Tekst bewerken" Command="{Binding EditCommand}" Margin="0,0,8,4" />
-                <Button Text="Goedkeuren" Command="{Binding ApproveCommand}" Margin="0,0,8,4" />
-                <Button Text="Exporteren" Command="{Binding ShowExportCommand}" Margin="0,0,8,4" />
+                <Button Text="Goedkeuren" Command="{Binding ApproveCommand}" Margin="{OnPlatform WinUI='0,0,0,4', Default='0,0,8,4'}"
+                        Style="{OnPlatform WinUI={StaticResource PrimaryButton}, Default={StaticResource SecondaryButton}}"
+                        ToolTipProperties.Text="Na goedkeuring kun je het document exporteren">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding IsApproved}" Value="True">
+                            <Setter Property="IsVisible" Value="{OnPlatform WinUI=False, Default=True}" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                </Button>
+                <Button Text="Exporteren" Command="{Binding ShowExportCommand}" Margin="{OnPlatform WinUI='0,0,0,4', Default='0,0,8,4'}"
+                        Style="{OnPlatform WinUI={StaticResource PrimaryButton}, Default={StaticResource SecondaryButton}}"
+                        IsVisible="{OnPlatform WinUI={Binding IsApproved}, Default=True}" />
             </FlexLayout>
-            <Grid Grid.Row="{OnPlatform Android=0, Default=1}"
-                  ColumnDefinitions="{OnPlatform Android='*', Default='*,Auto'}"
-                  ColumnSpacing="12" IsVisible="{Binding ShowsPage}">
-                 <Grid RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowsPrintPage}">
-                     <VerticalStackLayout Spacing="8">
-                         <FlexLayout Wrap="Wrap" AlignItems="Center">
-                             <HorizontalStackLayout Spacing="6" IsVisible="{Binding HasSeveralPages}" Margin="0,0,8,4">
-                                 <Button Text="‹" SemanticProperties.Description="Vorige pagina" Clicked="PreviousPage"
-                                         IsEnabled="{Binding CanGoBack}" MinimumWidthRequest="44" FontSize="24" />
-                                 <Picker Title="Pagina" SemanticProperties.Description="Naar pagina"
-                                         ItemsSource="{Binding PreviewPages}" SelectedIndex="{Binding PageIndex, Mode=OneWay}"
-                                         SelectedIndexChanged="PageSelected" WidthRequest="160" />
-                                 <Button Text="›" SemanticProperties.Description="Volgende pagina" Clicked="NextPage"
-                                         IsEnabled="{Binding CanGoForward}" MinimumWidthRequest="44" FontSize="24" />
-                             </HorizontalStackLayout>
-                             <Button Text="Voorbeeld opnieuw laden" Command="{Binding RetryPreviewCommand}"
-                                     IsVisible="{Binding PreviewFailed}" Margin="0,0,8,4" />
-                             <Button Text="Paginabreedte" Clicked="TogglePageSize" Margin="0,0,8,4">
-                                 <Button.Triggers>
-                                     <DataTrigger TargetType="Button" Binding="{Binding EnlargedPage}" Value="True">
-                                         <Setter Property="Text" Value="Pagina passend" />
-                                     </DataTrigger>
-                                 </Button.Triggers>
-                             </Button>
-                             <Button Text="Bronnen bekijken" Command="{Binding ToggleChartSourcesCommand}" Margin="8,0,0,0"
-                                     IsVisible="{Binding HasVisualizations}">
-                                 <Button.Triggers>
-                                     <DataTrigger TargetType="Button" Binding="{Binding ShowsChartSources}" Value="True">
-                                         <Setter Property="Text" Value="Bronnen sluiten" />
-                                     </DataTrigger>
-                                 </Button.Triggers>
-                             </Button>
-                         </FlexLayout>
-                         <Label Text="{Binding DraftReasoningLabel}" IsVisible="{Binding HasDraftReasoning}"
-                                Style="{StaticResource MutedLabel}" />
-                     </VerticalStackLayout>
-                    <CollectionView x:Name="PageList" Grid.Row="1" ItemsSource="{Binding PreviewPages}"
-                                    Scrolled="PagesScrolled" SizeChanged="PreviewSizeChanged"
-                                    VerticalScrollBarVisibility="Always" SelectionMode="None">
-                        <CollectionView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:DocumentPreviewPage">
-                                <Grid Padding="0,0,0,12">
-                                    <Image Source="{Binding Image}" Aspect="AspectFit" SemanticProperties.Description="{Binding Label}"
-                                           HeightRequest="{Binding PageHeight, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}" />
-                                </Grid>
-                            </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
-                </Grid>
-                 <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}" WidthRequest="224"
-                             IsVisible="{Binding ShowsDesktopEvidence}">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
-                               IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
-                        <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowsChartSources}">
-                            <Label Text="Waarden en bronfragmenten" FontFamily="OpenSansSemibold" />
-                            <Label Text="{Binding Evidence}" FontSize="14" />
-                            <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}" IsVisible="{Binding RequiresChartReview}" />
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-                 </ScrollView>
-             <Grid RowDefinitions="*,Auto" RowSpacing="8" IsVisible="{Binding ShowsMobileEvidence}">
-                 <ScrollView>
-                     <VerticalStackLayout Spacing="12">
-                         <Label Text="Waarden en bronfragmenten" FontFamily="OpenSansSemibold" />
-                         <Image Source="{Binding PreviewPage}" HeightRequest="230" Aspect="AspectFit"
-                                SemanticProperties.Description="Volledige pagina bij de bronwaarden" />
-                         <Label Text="{Binding Evidence}" />
-                         <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
-                                IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
-                     </VerticalStackLayout>
-                 </ScrollView>
-                 <FlexLayout Grid.Row="1" Wrap="Wrap">
-                     <Button Text="Bronnen sluiten" Command="{Binding ToggleChartSourcesCommand}" Margin="0,0,8,4" />
-                     <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}"
-                             IsVisible="{Binding RequiresChartReview}" Margin="0,0,8,4" />
-                 </FlexLayout>
-             </Grid>
-             <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}"
-                         WidthRequest="{OnPlatform Android=-1, Default=340}" IsVisible="{Binding Editing}">
-                <VerticalStackLayout Spacing="12">
-                    <Label Text="Document bewerken" Style="{StaticResource Heading}" FontSize="24" />
-                    <Entry Text="{Binding EditTitle}" SemanticProperties.Description="Documenttitel" />
-                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Sections}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EditableSection">
-                                <VerticalStackLayout Spacing="4">
-                                    <Entry Text="{Binding Heading}" SemanticProperties.Description="Sectiekop" />
-                                    <Editor Text="{Binding Text}" MinimumHeightRequest="80" AutoSize="TextChanges"
-                                            SemanticProperties.Description="Sectietekst" />
-                                </VerticalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                    <Label Text="Actiepunten" FontFamily="OpenSansSemibold" />
-                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Actions}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EditableAction">
-                                 <Grid ColumnDefinitions="{OnPlatform Android='*', Default='3*,2*,2*,Auto'}"
-                                       RowDefinitions="{OnPlatform Android='Auto,Auto,Auto,Auto', Default='Auto'}" ColumnSpacing="8">
-                                     <Entry Text="{Binding Text}" Placeholder="Actie" />
-                                     <Entry Grid.Row="{OnPlatform Android=1, Default=0}" Grid.Column="{OnPlatform Android=0, Default=1}"
-                                            Text="{Binding Owner}" Placeholder="Verantwoordelijke" />
-                                     <Entry Grid.Row="{OnPlatform Android=2, Default=0}" Grid.Column="{OnPlatform Android=0, Default=2}"
-                                            Text="{Binding Deadline}" Placeholder="Deadline" />
-                                     <Button Grid.Row="{OnPlatform Android=3, Default=0}" Grid.Column="{OnPlatform Android=0, Default=3}"
-                                             Text="Verwijderen"
-                                            Command="{Binding RemoveActionCommand, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}"
-                                            CommandParameter="{Binding .}" />
-                                 </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                    <FlexLayout Wrap="Wrap">
-                        <Button Text="Actiepunt toevoegen" Command="{Binding AddActionCommand}" Margin="0,0,8,4" />
-                        <Button Text="Annuleren" Command="{Binding CancelEditCommand}" Margin="0,0,8,4" />
-                        <Button Text="Wijzigingen opslaan" Command="{Binding SaveEditsCommand}" Style="{StaticResource PrimaryButton}" />
+            <HorizontalStackLayout Grid.Row="1" Spacing="8" HorizontalOptions="End" IsVisible="{OnPlatform WinUI={Binding Editing}, Default=False}">
+                <Button Text="Annuleren" Command="{Binding CancelEditCommand}" />
+                <Button Text="Wijzigingen opslaan" Command="{Binding SaveEditsCommand}" Style="{StaticResource PrimaryButton}" />
+            </HorizontalStackLayout>
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding ShowsPage}">
+                <VerticalStackLayout Spacing="8" Margin="0,0,0,8" IsVisible="{Binding ShowsPrintPage}">
+                    <FlexLayout Wrap="Wrap" AlignItems="Center">
+                        <HorizontalStackLayout Spacing="4" IsVisible="{Binding HasSeveralPages}" Margin="0,0,8,4">
+                            <Button Text="{OnPlatform WinUI=&#xE76B;, Default=‹}" SemanticProperties.Description="Vorige pagina"
+                                    ToolTipProperties.Text="Vorige pagina" Clicked="PreviousPage" IsEnabled="{Binding CanGoBack}"
+                                    Style="{OnPlatform WinUI={StaticResource IconButton}, Default={StaticResource SecondaryButton}}"
+                                    MinimumWidthRequest="{OnPlatform WinUI=40, Default=44}" FontSize="{OnPlatform WinUI=14, Default=24}" />
+                            <Picker Title="{OnPlatform WinUI={x:Null}, Default=Pagina}" SemanticProperties.Description="Naar pagina"
+                                    ItemsSource="{Binding PreviewPages}" SelectedIndex="{Binding PageIndex, Mode=OneWay}"
+                                    SelectedIndexChanged="PageSelected" WidthRequest="{OnPlatform WinUI=148, Default=160}" />
+                            <Button Text="{OnPlatform WinUI=&#xE76C;, Default=›}" SemanticProperties.Description="Volgende pagina"
+                                    ToolTipProperties.Text="Volgende pagina" Clicked="NextPage" IsEnabled="{Binding CanGoForward}"
+                                    Style="{OnPlatform WinUI={StaticResource IconButton}, Default={StaticResource SecondaryButton}}"
+                                    MinimumWidthRequest="{OnPlatform WinUI=40, Default=44}" FontSize="{OnPlatform WinUI=14, Default=24}" />
+                        </HorizontalStackLayout>
+                        <Button Text="Voorbeeld opnieuw laden" Command="{Binding RetryPreviewCommand}"
+                                IsVisible="{Binding PreviewFailed}" Margin="0,0,8,4" />
+                        <Button Text="Paginabreedte" Clicked="TogglePageSize" Margin="0,0,8,4">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding EnlargedPage}" Value="True">
+                                    <Setter Property="Text" Value="Pagina passend" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Text="Bronnen bekijken" Command="{Binding ToggleChartSourcesCommand}" Margin="{OnPlatform WinUI='0,0,0,4', Default='8,0,0,0'}"
+                                IsVisible="{Binding HasVisualizations}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding Editing}" Value="True">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Button" Binding="{Binding ShowsChartSources}" Value="True">
+                                    <Setter Property="Text" Value="Bronnen sluiten" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
                     </FlexLayout>
+                    <Label Text="{Binding DraftReasoningLabel}" IsVisible="{Binding HasDraftReasoning}"
+                           Style="{StaticResource MutedLabel}" />
                 </VerticalStackLayout>
-            </ScrollView>
+                <Grid x:Name="PageWorkspace" Grid.Row="1" ColumnDefinitions="{OnPlatform Android='*', Default='*,Auto'}">
+                    <Border IsVisible="{Binding ShowsPrintPage}" StrokeThickness="0" Padding="{OnPlatform WinUI='16,16,16,4', Default=0}"
+                            StrokeShape="{OnPlatform WinUI='RoundRectangle 12', Default=Rectangle}"
+                            BackgroundColor="{OnPlatform WinUI={AppThemeBinding Light={StaticResource LightRail}, Dark={StaticResource DarkBackground}}, Default=Transparent}">
+                        <CollectionView x:Name="PageList" ItemsSource="{Binding PreviewPages}"
+                                        Scrolled="PagesScrolled" SizeChanged="PreviewSizeChanged"
+                                        VerticalScrollBarVisibility="Always" SelectionMode="None">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DocumentPreviewPage">
+                                    <Grid Padding="0,0,0,12">
+                                        <Image Source="{Binding Image}" Aspect="AspectFit" SemanticProperties.Description="{Binding Label}"
+                                               HeightRequest="{Binding PageHeight, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </Border>
+                    <ScrollView Grid.Column="{OnPlatform Android=0, Default=1}" WidthRequest="264" Margin="20,0,0,0"
+                                IsVisible="{Binding ShowsDesktopEvidence}">
+                        <VerticalStackLayout Spacing="16" Padding="0,0,12,8">
+                            <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
+                                   IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
+                            <VerticalStackLayout Spacing="12" IsVisible="{Binding ShowsChartSources}">
+                                <Label Text="Waarden en bronfragmenten" Style="{StaticResource SectionTitle}" />
+                                <Label Text="{Binding Evidence}" FontSize="14" LineHeight="1.35" />
+                                <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}" IsVisible="{Binding RequiresChartReview}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <Grid RowDefinitions="*,Auto" RowSpacing="8" IsVisible="{Binding ShowsMobileEvidence}">
+                        <ScrollView>
+                            <VerticalStackLayout Spacing="12">
+                                <Label Text="Waarden en bronfragmenten" FontFamily="OpenSansSemibold" />
+                                <Image Source="{Binding PreviewPage}" HeightRequest="230" Aspect="AspectFit"
+                                       SemanticProperties.Description="Volledige pagina bij de bronwaarden" />
+                                <Label Text="{Binding Evidence}" />
+                                <Label Text="Gebaseerd op een oudere transcriptversie. Controleer het concept opnieuw of maak een nieuw concept."
+                                       IsVisible="{Binding IsOlderTranscript}" Style="{StaticResource MutedLabel}" />
+                            </VerticalStackLayout>
+                        </ScrollView>
+                        <FlexLayout Grid.Row="1" Wrap="Wrap">
+                            <Button Text="Bronnen sluiten" Command="{Binding ToggleChartSourcesCommand}" Margin="0,0,8,4" />
+                            <Button Text="Grafiek verwijderen" Command="{Binding RemoveChartCommand}"
+                                    IsVisible="{Binding RequiresChartReview}" Margin="0,0,8,4" />
+                        </FlexLayout>
+                    </Grid>
+                    <ScrollView x:Name="EditPanel" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                WidthRequest="{OnPlatform Android=-1, Default=340}" IsVisible="{Binding Editing}">
+                        <VerticalStackLayout Spacing="{OnPlatform WinUI=16, Default=12}" Padding="{OnPlatform WinUI='0,0,12,8', Default=0}">
+                            <Label Text="Document bewerken" Style="{StaticResource Heading}" FontSize="24" IsVisible="{OnPlatform WinUI=False, Default=True}" />
+                            <Entry Text="{Binding EditTitle}" SemanticProperties.Description="Documenttitel"
+                                   FontFamily="{OnPlatform WinUI=CaladeaBold, Default=OpenSans}" FontSize="{OnPlatform WinUI=24, Default=16}" />
+                            <VerticalStackLayout Spacing="{OnPlatform WinUI=16, Default=8}" BindableLayout.ItemsSource="{Binding Sections}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EditableSection">
+                                        <VerticalStackLayout Spacing="{OnPlatform WinUI=8, Default=4}">
+                                            <Entry Text="{Binding Heading}" SemanticProperties.Description="Sectiekop"
+                                                   FontFamily="{OnPlatform WinUI=OpenSansSemibold, Default=OpenSans}" />
+                                            <Editor Text="{Binding Text}" MinimumHeightRequest="{OnPlatform WinUI=96, Default=80}" AutoSize="TextChanges"
+                                                    SemanticProperties.Description="Sectietekst" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="Actiepunten" FontFamily="OpenSansSemibold" />
+                            <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Actions}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:EditableAction">
+                                        <Grid ColumnDefinitions="{OnPlatform Android='*', Default='3*,2*,Auto'}"
+                                              RowDefinitions="{OnPlatform Android='Auto,Auto,Auto,Auto', Default='Auto,Auto'}"
+                                              ColumnSpacing="8" RowSpacing="{OnPlatform WinUI=8, Default=0}">
+                                            <Entry Grid.ColumnSpan="{OnPlatform WinUI=2, Default=1}" Text="{Binding Text}" Placeholder="Actie" />
+                                            <Entry Grid.Row="1"
+                                                   Text="{Binding Owner}" Placeholder="Verantwoordelijke" />
+                                            <Entry Grid.Row="{OnPlatform Android=2, Default=1}" Grid.Column="{OnPlatform Android=0, Default=1}"
+                                                   Text="{Binding Deadline}" Placeholder="Deadline" />
+                                            <Button Grid.Row="{OnPlatform Android=3, Default=0}" Grid.Column="{OnPlatform Android=0, Default=2}"
+                                                    Text="{OnPlatform WinUI=&#xE74D;, Default=Verwijderen}" SemanticProperties.Description="Actiepunt verwijderen"
+                                                    ToolTipProperties.Text="Actiepunt verwijderen"
+                                                    Style="{OnPlatform WinUI={StaticResource IconButton}, Default={StaticResource SecondaryButton}}"
+                                                    Command="{Binding RemoveActionCommand, Source={RelativeSource AncestorType={x:Type vm:DocumentViewModel}}, x:DataType=vm:DocumentViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <FlexLayout Wrap="Wrap">
+                                <Button Text="Actiepunt toevoegen" Command="{Binding AddActionCommand}" Margin="0,0,8,4" />
+                                <Button Text="Annuleren" Command="{Binding CancelEditCommand}" Margin="0,0,8,4" IsVisible="{OnPlatform WinUI=False, Default=True}" />
+                                <Button Text="Wijzigingen opslaan" Command="{Binding SaveEditsCommand}" Style="{StaticResource PrimaryButton}" IsVisible="{OnPlatform WinUI=False, Default=True}" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                </Grid>
             </Grid>
-            <ScrollView Grid.RowSpan="3" IsVisible="{Binding ShowsExport}">
-                <VerticalStackLayout Spacing="16">
-                    <Label Text="Exporteren" Style="{StaticResource Heading}" FontSize="24" />
+            <ScrollView Grid.RowSpan="{OnPlatform Android=2, Default=1}" IsVisible="{Binding ShowsExport}">
+                <VerticalStackLayout Spacing="16" MaximumWidthRequest="{OnPlatform WinUI=720, Default=-1}">
+                    <Label Text="Exporteren" Style="{StaticResource Heading}" FontSize="24" IsVisible="{OnPlatform WinUI=False, Default=True}" />
+                    <Label Text="Bestandsnaam" Style="{StaticResource GroupTitle}" IsVisible="{OnPlatform WinUI=True, Default=False}" />
                     <Entry Text="{Binding ExportName}" Placeholder="Bestandsnaam" SemanticProperties.Description="Bestandsnaam" />
-                    <Label Text="{Binding ExportFolder}" />
-                    <Button Text="Doelmap kiezen" Command="{Binding ChooseFolderCommand}" HorizontalOptions="Start" />
+                    <Label Text="{Binding ExportFolder}" IsVisible="{OnPlatform Android=True, Default=False}" />
+                    <Button Text="Doelmap kiezen" Command="{Binding ChooseFolderCommand}" HorizontalOptions="Start"
+                            IsVisible="{OnPlatform Android=True, Default=False}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{OnPlatform WinUI=True, Default=False}">
+                        <Label Text="{Binding ExportFolder, TargetNullValue='Geen doelmap gekozen'}"
+                               Style="{StaticResource MutedLabel}" VerticalOptions="Center" LineBreakMode="CharacterWrap" />
+                        <Button Grid.Column="1" Text="Doelmap kiezen" Command="{Binding ChooseFolderCommand}" />
+                    </Grid>
+                    <BoxView Style="{StaticResource Divider}" IsVisible="{OnPlatform WinUI=True, Default=False}" />
+                    <Label Text="Bestandstype" Style="{StaticResource GroupTitle}" IsVisible="{OnPlatform WinUI=True, Default=False}" />
                     <HorizontalStackLayout Spacing="8">
                         <CheckBox IsChecked="{Binding ExportWord}" SemanticProperties.Description="Word exporteren" />
-                        <Label Text="Word (.docx)" VerticalOptions="Center" />
+                        <Label Text="Word (.docx)" VerticalOptions="Center" Margin="{OnPlatform WinUI='0,0,24,0', Default=0}" />
                         <CheckBox IsChecked="{Binding ExportPdf}" SemanticProperties.Description="PDF exporteren" />
                         <Label Text="PDF" VerticalOptions="Center" />
                     </HorizontalStackLayout>
@@ -245,7 +318,7 @@
                         <CheckBox IsChecked="{Binding Overwrite}" SemanticProperties.Description="Bestaande bestanden overschrijven" />
                         <Label Text="Bestaande bestanden overschrijven" VerticalOptions="Center" />
                     </HorizontalStackLayout>
-                    <FlexLayout Wrap="Wrap">
+                    <FlexLayout Wrap="Wrap" IsVisible="{OnPlatform WinUI=False, Default=True}">
                         <Button Text="Terug naar document" Command="{Binding CloseExportCommand}" Margin="0,0,8,4" />
                         <Button Text="Bestanden exporteren" Command="{Binding ExportCommand}" Style="{StaticResource PrimaryButton}" />
                     </FlexLayout>
@@ -259,8 +332,13 @@
                             <Button Text="PDF delen" Command="{Binding SharePdfCommand}" IsVisible="{Binding HasPdf}" />
                         </HorizontalStackLayout>
                     </FlexLayout>
-                 </VerticalStackLayout>
+                </VerticalStackLayout>
             </ScrollView>
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" IsVisible="{OnPlatform WinUI={Binding ShowsExport}, Default=False}">
+                <Button Text="← Document" SemanticProperties.Description="Terug naar document" Command="{Binding CloseExportCommand}"
+                        Style="{StaticResource MenuButton}" HorizontalOptions="Start" />
+                <Button Grid.Column="1" Text="Bestanden exporteren" Command="{Binding ExportCommand}" Style="{StaticResource PrimaryButton}" />
+            </Grid>
         </Grid>
     </Grid>
 </ContentView>

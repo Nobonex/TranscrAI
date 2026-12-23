@@ -6,6 +6,39 @@
     xmlns:local="using:TranscrAI.WinUI">
     <maui:MauiWinUIApplication.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#972D5D" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#972D5D" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#972D5D" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#972D5D" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#972D5D" />
+                    <SolidColorBrush x:Key="ControlStrongStrokeColorDefaultBrush" Color="#9E7C8D" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#972D5D" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F3E5ED" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#EBD5E1" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#681B40" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#681B40" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="AccentButtonBackground" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="ControlStrongStrokeColorDefaultBrush" Color="#927B88" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#E6A0C2" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#452F3E" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#553A4D" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F3E7EE" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#F3E7EE" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+                <Setter Property="MinWidth" Value="32" />
+                <Setter Property="CornerRadius" Value="4" />
+            </Style>
             <DataTemplate x:Key="NotebookDestination">
                 <TextBlock Text="{Binding Path=Path}" TextWrapping="Wrap" Margin="0,6" />
             </DataTemplate>

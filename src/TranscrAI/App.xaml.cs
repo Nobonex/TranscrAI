@@ -13,8 +13,8 @@ public partial class App : Application
     public App(ThemePreferences theme, IServiceProvider services)
     {
         InitializeComponent();
-#if ANDROID
         Resources.Add(new Style(typeof(Button)) { BasedOn = (Style)Resources["SecondaryButton"] });
+#if ANDROID
         AndroidSpecific.Application.SetWindowSoftInputModeAdjust(this, AndroidSpecific.WindowSoftInputModeAdjust.Resize);
 #endif
         _theme = theme;

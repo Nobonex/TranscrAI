@@ -261,6 +261,16 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     public partial string? AudioStatus { get; private set; }
 
     [ObservableProperty]
+    public partial bool AudioOptionsExpanded { get; private set; }
+
+    [RelayCommand]
+    private void ToggleAudioOptions()
+    {
+        if (!Busy && HasTranscript)
+            AudioOptionsExpanded = !AudioOptionsExpanded;
+    }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTranscript), nameof(Breadcrumb))]
     public partial bool ShowsDocuments { get; private set; }
 
@@ -343,6 +353,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         foreach (var segment in _saved?.Segments ?? [])
             Passages.Add(new EditablePassage(segment, MarkEdited));
         HasEdits = false;
+        AudioOptionsExpanded = !HasTranscript || HasInterruptions;
 #if ANDROID
         RefreshTransfer();
 #endif

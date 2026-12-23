@@ -75,6 +75,7 @@ public partial class MainPage : ContentPage
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
+        NavigationItems.Spacing = height < 580 ? 0 : 4;
         LayoutWorkspace(width);
     }
 
@@ -83,18 +84,21 @@ public partial class MainPage : ContentPage
         if (WorkspaceContent is null || ViewModel is null || width <= 0)
             return;
 
-        var menuWidth = width < 1240 ? 178 : 196;
-        var padding = width < 1240 ? 20 : 32;
-        var columnWidth = Math.Clamp(width * .21, 212, 304);
-        var list = ViewModel.ShowsSessions || (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments) ||
+        var menuWidth = width < 1160 ? 200 : 224;
+        var padding = width < 1160 ? 24 : width < 1400 ? 32 : 48;
+        var columnWidth = Math.Clamp(width * .21, 232, 304);
+        // The overview is always reachable through Sessies. Give the manuscript
+        // priority over the duplicate list in narrow windows.
+        var remaining = width - menuWidth - columnWidth - 2 * padding - 2;
+        var list = (ViewModel.ShowsDetail && !ViewModel.Detail.ShowsDocuments && remaining >= 540) ||
             (ViewModel.ShowsRecording && ViewModel.Capture.ShowsLive &&
-             width - menuWidth - 1 - columnWidth - 2 * padding >= Views.WindowsNotebookView.LiveSplitWidth);
+             remaining >= Views.WindowsNotebookView.LiveSplitWidth);
         MenuColumn.Width = menuWidth;
         var projects = ViewModel.ShowsNotebook && ViewModel.ProjectsVisible;
         SessionsColumn.Width = projects ? Math.Clamp(width * .23, 244, 330) : list ? columnWidth : 0;
         ProjectList.IsVisible = projects;
         SessionList.IsVisible = list;
-        WorkspaceContent.Padding = new Thickness(padding, 24);
+        WorkspaceContent.Padding = new Thickness(padding, Height < 580 ? 14 : width < 1160 ? 20 : 28);
     }
 
     private void AddShortcuts(object? sender, EventArgs e)

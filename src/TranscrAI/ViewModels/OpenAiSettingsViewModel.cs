@@ -18,7 +18,10 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
     private const string InvalidSignInAddress = "Kopieer het volledige 127.0.0.1-adres van deze aanmelding uit je browser en plak het opnieuw.";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccounts))]
     public partial AccountChoice[]? Accounts { get; private set; }
+
+    public bool HasAccounts => Accounts is { Length: > 0 };
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SignInAgainCommand), nameof(SignOutCommand))]
@@ -35,6 +38,7 @@ public partial class OpenAiSettingsViewModel(OpenAiConnections connections, Docu
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RemoveKeyCommand))]
+    [NotifyPropertyChangedFor(nameof(HasKey))]
     public partial string? KeyLabel { get; private set; }
 
     public bool HasKey { get; private set; }

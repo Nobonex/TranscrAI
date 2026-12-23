@@ -1,0 +1,93 @@
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:TranscrAI.Views"
+             xmlns:vm="clr-namespace:TranscrAI.ViewModels"
+             x:Class="TranscrAI.Views.WindowsConnectionsView" x:DataType="vm:WorkspaceViewModel">
+    <ScrollView>
+        <VerticalStackLayout MaximumWidthRequest="840" Spacing="24" Padding="0,0,0,16">
+            <Label Text="Koppelingen" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+            <VerticalStackLayout Spacing="12" BindingContext="{Binding Transfer, x:DataType=vm:WorkspaceViewModel}"
+                                 x:DataType="vm:WindowsTransferViewModel">
+                <Label Text="Van telefoon" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource Inset}">
+                    <VerticalStackLayout Spacing="8">
+                        <FlexLayout Wrap="Wrap">
+                            <Button Text="Telefoon koppelen" Command="{Binding InviteCommand}" IsVisible="{Binding CanInvite}" Margin="0,0,8,4" />
+                            <Button Text="Telefoon ontkoppelen" Command="{Binding UnlinkCommand}" IsVisible="{Binding Paired}" Margin="0,0,8,4" />
+                            <Button Text="Koppelen annuleren" Command="{Binding CancelInviteCommand}" IsVisible="{Binding Inviting}" Margin="0,0,8,4" />
+                            <Button Text="Sessie importeren" Command="{Binding ImportCommand}" Margin="0,0,8,4" />
+                            <Button Text="Import annuleren" Command="{Binding CancelImportCommand}" IsVisible="{Binding ImportCommand.IsRunning}" />
+                        </FlexLayout>
+                        <Image Source="{Binding Code}" IsVisible="{Binding Inviting}" WidthRequest="252" HeightRequest="252"
+                               SemanticProperties.Description="QR-code voor TranscrAI op Android" HorizontalOptions="Start" />
+                        <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" IsVisible="{Binding HasStatus}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasImportStatus}">
+                            <Label Text="{Binding LastImport}" Style="{StaticResource MutedLabel}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Sessie openen" IsVisible="{Binding CanOpenReceived}"
+                                    Command="{Binding OpenReceivedSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+            <VerticalStackLayout BindingContext="{Binding Connections, x:DataType=vm:WorkspaceViewModel}"
+                                 x:DataType="vm:OpenAiSettingsViewModel" Spacing="24">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="ChatGPT-abonnement" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Inset}">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+                                <Label Text="&#xE77B;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Column="1" Text="{Binding AccountStatus}" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="Continue with ChatGPT" Command="{Binding AddAccountCommand}" />
+                            </Grid>
+                            <VerticalStackLayout Spacing="12" IsVisible="{Binding HasAccounts}">
+                                <Picker ItemsSource="{Binding Accounts}" SelectedItem="{Binding Account}"
+                                        SemanticProperties.Description="ChatGPT-account" />
+                                <FlexLayout Wrap="Wrap">
+                                    <Button Text="{Binding SignInAgainLabel}" Command="{Binding SignInAgainCommand}" Margin="0,0,8,4" />
+                                    <Button Text="Uitloggen" Command="{Binding SignOutCommand}" Margin="0,0,8,4" />
+                                    <Button Text="Gebruik beheren" Command="{Binding ManageUsageCommand}" Margin="0,0,8,4" />
+                                </FlexLayout>
+                            </VerticalStackLayout>
+                            <Button Text="Aanmeldadres plakken" Command="{Binding PasteSignInAddressCommand}"
+                                    HorizontalOptions="Start" IsVisible="{Binding ShowsSignInAddress}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="OpenAI API-sleutel" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Inset}">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+                                <Label Text="&#xE8D7;" Style="{StaticResource Symbol}" />
+                                <Label Grid.Column="1" Text="{Binding KeyLabel}" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="Sleutel verwijderen" Command="{Binding RemoveKeyCommand}"
+                                        Style="{StaticResource MenuButton}" IsVisible="{Binding HasKey}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Entry Text="{Binding KeyInput}" IsPassword="True" Placeholder="Eigen OpenAI API-sleutel"
+                                       SemanticProperties.Description="OpenAI API-sleutel" />
+                                <Button Grid.Column="1" Text="Controleren en opslaan" Command="{Binding SaveKeyCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Grid.Triggers>
+                        <MultiTrigger TargetType="Grid">
+                            <MultiTrigger.Conditions>
+                                <BindingCondition Binding="{Binding Busy}" Value="False" />
+                                <BindingCondition Binding="{Binding Message}" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter Property="IsVisible" Value="False" />
+                        </MultiTrigger>
+                    </Grid.Triggers>
+                    <ActivityIndicator IsVisible="{Binding Busy}" IsRunning="{Binding Busy}" WidthRequest="20" HeightRequest="20" />
+                    <Label Grid.Column="1" Text="{Binding Message}" VerticalOptions="Center" />
+                    <Button Grid.Column="2" Text="Annuleren" Command="{Binding CancelConnectionCommand}" IsVisible="{Binding Busy}" />
+                </Grid>
+            </VerticalStackLayout>
+            <views:WindowsMcpView BindingContext="{Binding Sharing}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentView>
