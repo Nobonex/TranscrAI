@@ -476,11 +476,14 @@ test('NarrowEditorAndTheme', async () => {
     const key = await open({ markdown: 'Een heel lang woord: ' + 'x'.repeat(240) +
         '\n\n```mermaid\nflowchart LR\n A[Afspraak] --> B[Besluit]\n```' });
     await preview();
+    // The background visible through the rounded toolbar corners must match the Windows surface.
+    const background = () => page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor);
+    assert.equal(await background(), 'rgb(255, 255, 255)');
     const old = await page.locator('.diagram img').getAttribute('src');
     assert.ok(await page.evaluate(id => window.transcrai.configure(id, false, true), key));
     await page.waitForFunction(url => document.querySelector('.diagram img').src !== url, old);
     await preview();
-    assert.equal(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(21, 20, 22)');
+    assert.equal(await background(), 'rgb(30, 29, 32)');
     for (const width of [300, 314, 376, 496, 603, 806]) {
         await page.setViewportSize({ width, height: 400 });
         const overflow = await page.evaluate(() => ['toolbar', 'sheet'].map(id => {
