@@ -161,6 +161,28 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 #if WINDOWS
     public DictionaryViewModel Dictionary { get; } = new(vocabulary);
 
+    private Task<NotebookProject?> VocabularyProjectAsync() =>
+        ProjectVocabulary.ForSessionAsync(_session!.Folder, _manifest?.VocabularyProjectId);
+
+    internal async Task<DictionaryViewModel?> SessionDictionaryAsync()
+    {
+        // Adding a word from a transcript always targets that recording. The
+        // dictionary screen may still be showing an unrelated project.
+        var target = new DictionaryViewModel(vocabulary);
+        try
+        {
+            await target.SelectAsync(await VocabularyProjectAsync());
+            if (!target.HasError)
+                return target;
+        }
+        catch (Exception ex) when (NotebookStore.IsStorageError(ex)) { }
+        Status = ProjectVocabulary.ReadError;
+        return null;
+    }
+
+    private async Task<Vocabulary> SessionWordsAsync() =>
+        await vocabulary.ForRecordingAsync((await VocabularyProjectAsync())?.Id);
+
     internal void WordSaved() => Status = "Woord opgeslagen in het woordenboek.";
 
     internal async Task<TranscriptDocument?> PrepareChatAsync()
@@ -368,7 +390,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         Busy = true;
         try
         {
-            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text, cancellation.Token);
+            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text,
+                cancellation.Token, await SessionWordsAsync());
             if (result is { Changed: > 0 })
             {
                 for (var index = 0; index < result.Segments.Length; index++)
@@ -377,6 +400,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 HasEdits = true;
             }
             Status = message;
+        }
+        catch (Exception ex) when (NotebookStore.IsStorageError(ex) || ex is ArgumentException)
+        {
+            Status = ProjectVocabulary.ReadError;
         }
         finally
         {
@@ -489,13 +516,22 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 savedTracks.Length < _manifest.Intervals.Sum(interval => interval.Tracks.Count(track => track.File is not null)))
                 throw new InvalidOperationException("Audiofragmenten ontbreken. Het huidige transcript is behouden.");
             var speakers = preferences.Get(SpeakerSettingsViewModel.Key, false);
+            Vocabulary? words = null;
+#if WINDOWS
+            try { words = await SessionWordsAsync(); }
+            catch (Exception ex) when (NotebookStore.IsStorageError(ex) || ex is ArgumentException)
+            {
+                Status = ProjectVocabulary.ReadError;
+                return;
+            }
+#endif
             await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token,
-                conversation: OperatingSystem.IsWindows() && speakers);
+                conversation: OperatingSystem.IsWindows() && speakers, words: words);
             var final = TranscriptSpeakers.Order(segments);
             if (speakers)
             {
                 Status = OperatingSystem.IsWindows() ? "Sprekers en tekst controleren…" : "Sprekers onderscheiden…";
-                final = await analysis.LabelAsync(final, tracks, option, language, token);
+                final = await analysis.LabelAsync(final, tracks, option, language, token, words);
             }
             if (final.Length == 0)
                 throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");

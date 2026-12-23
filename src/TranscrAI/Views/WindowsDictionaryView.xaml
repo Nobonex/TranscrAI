@@ -4,7 +4,12 @@
              xmlns:services="clr-namespace:TranscrAI.Services"
              x:Class="TranscrAI.Views.WindowsDictionaryView" x:DataType="vm:DictionaryViewModel">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12" MaximumWidthRequest="800">
-        <Label Text="Woordenboek" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Label Text="Woordenboek" Style="{StaticResource Heading}" SemanticProperties.HeadingLevel="Level1" />
+            <Button Grid.Column="1" Text="{Binding Scope}" Style="{StaticResource MenuButton}" HorizontalOptions="End"
+                    Command="{Binding ChooseScopeCommand}" ToolTipProperties.Text="Woordenboek kiezen"
+                    SemanticProperties.Description="{Binding Scope, StringFormat='Woordenboek kiezen: {0}'}" />
+        </Grid>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <SearchBar Text="{Binding Search}" Placeholder="Zoek op woord of herkenning"
                        SemanticProperties.Description="Zoek in woordenboek" />

@@ -182,7 +182,11 @@ Na **Stoppen** rondt de app het transcript af. Via **Naar opname** kun je tijden
 
 ### Persoonlijk woordenboek (Windows)
 
-Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. Gebruik voor dezelfde herkenning steeds één schrijfwijze. De lijst staat lokaal in `woordenboek.json` in de appgegevens.
+Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. De algemene lijst staat lokaal in `woordenboek.json` in de appgegevens.
+
+Kies via **Algemeen** een bestaand project voor vaktermen, bijvoorbeeld `pull request` bij de herkenning `poll request`. Kies dat woordenboek ook bij **Nieuwe opname**. De projectregels hebben voorrang op de algemene regels. De keuze geldt voor de opname en de nacontrole. Ze koppelt de opname niet aan het project en wijzigt geen MCP-toegang. Automatische Teams-opnamen gebruiken het algemene woordenboek.
+
+Bij opnieuw transcriberen, grammatica controleren of een woord toevoegen vanuit een transcript gebruikt TranscrAI het gekoppelde project. Zonder koppeling geldt de oorspronkelijke woordenboekkeuze. Projectwoorden staan in `woordenboek.<project-id>.json`. Een project verwijderen wist ook die lijst. Eerdere transcripties blijven bewaard.
 
 Selecteer in een transcript het verkeerd herkende woord en kies **Woord toevoegen**. Pas de schrijfwijze aan. Met **Ook deze selectie vervangen** corrigeer je meteen die ene vermelding. Andere passages en bestaande opnames worden niet automatisch herschreven. Via **Origineel** kun je een gecorrigeerde passage bekijken en terugzetten.
 

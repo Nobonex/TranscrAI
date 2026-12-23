@@ -83,6 +83,30 @@ try
     var corrected = segment.Correct(first.Apply(segment.Text));
     Check(corrected.OriginalText == segment.Text && corrected.Text == "TranscrAI." &&
         corrected.Correct("TranscrAI!").Correct(segment.Text) == segment, "RecoverOriginalAndMetadata");
+    var developer = Guid.NewGuid();
+    var research = Guid.NewGuid();
+    var general = new PersonalDictionary(Path.Combine(temp.FullName, "general.json"));
+    await general.UpdateAsync(null, new("TranscrAI", "trans kraai"));
+    await general.UpdateAsync(null, new("poll request"));
+    await general.UpdateAsync(null, new("Git", "git app"));
+    var project = general.ForProject(developer);
+    await project.UpdateAsync(null, new("pull request", "poll request"));
+    await project.UpdateAsync(null, new("GIT", "giet"));
+    await general.ForProject(research).UpdateAsync(null, new("poll request", "pull request"));
+    const string transcript = "Trans kraai: poll request.";
+    var scoped = await general.ForRecordingAsync(developer);
+    Check(scoped.Apply(transcript) == "TranscrAI: pull request." &&
+        scoped.Apply("giet en git") == "GIT en GIT" && scoped.WhisperPrompt!.StartsWith("GIT, pull request, TranscrAI"),
+        "ProjectOverridesGlobalAndPrioritizesHints");
+    Check((await general.ForRecordingAsync(research)).Apply("pull request") == "poll request" &&
+        (await general.ForRecordingAsync(null)).Apply(transcript) == "TranscrAI: poll request." &&
+        (await general.ForRecordingAsync(Guid.NewGuid())).Apply("pull request") == "pull request" &&
+        !(await File.ReadAllTextAsync(Path.Combine(temp.FullName, "general.json"))).Contains("pull request"),
+        "NoCrossProjectOrGlobalLeak");
+    await project.UpdateAsync(new("pull request", "poll request"), null);
+    Check(scoped.Apply("poll request") == "pull request" &&
+        (await general.ForRecordingAsync(developer)).Apply("poll request") == "poll request", "SnapshotThroughRecordingAndReview");
+    await Reject<ArgumentException>(() => general.ForRecordingAsync(Guid.Empty), "RejectInvalidProject");
     var before = dictionary.Current;
     await File.WriteAllTextAsync(file, "{");
     await Reject<JsonException>(() => dictionary.UpdateAsync(null, new("Nieuw")), "CorruptFileRejected");

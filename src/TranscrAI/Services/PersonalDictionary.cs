@@ -96,6 +96,20 @@ internal sealed class Vocabulary
     internal IEnumerable<string> Matches(string text) =>
         _terms is null ? [] : _terms.Matches(text).Select(match => match.Value);
 
+    // Project-specific meanings and Whisper hints take precedence. Drop a
+    // conflicting global alias instead of chaining it through a project term.
+    internal Vocabulary WithProject(Vocabulary project)
+    {
+        if (project.Entries.Count == 0)
+            return this;
+        if (Entries.Count == 0)
+            return project;
+        var terms = project._spellings;
+        return new Vocabulary([.. project.Entries, .. Entries.Where(entry =>
+            !terms.ContainsKey(entry.HeardAs ?? entry.Word) &&
+            (!terms.TryGetValue(entry.Word, out var spelling) || spelling == entry.Word))]);
+    }
+
     internal bool LooksLikeEcho(string text)
     {
         if (WhisperPrompt is null)
@@ -112,6 +126,20 @@ public sealed class PersonalDictionary(string path)
     private readonly SemaphoreSlim _changes = new(1, 1);
     private volatile Vocabulary _current = Vocabulary.Empty;
     internal Vocabulary Current => _current;
+
+    // Keep scoped words out of the global file, also when opening an older build.
+    internal PersonalDictionary ForProject(Guid id) => id == Guid.Empty
+        ? throw new ArgumentException("Kies een geldig project.")
+        : new PersonalDictionary(Path.ChangeExtension(path, $"{id:N}.json"));
+
+    internal async Task<Vocabulary> ForRecordingAsync(Guid? project)
+    {
+        if (project is null)
+            return Current;
+        var local = ForProject(project.Value);
+        await local.LoadAsync();
+        return Current.WithProject(local.Current);
+    }
 
     internal async Task LoadAsync()
     {

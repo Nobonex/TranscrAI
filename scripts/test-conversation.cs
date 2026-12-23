@@ -248,13 +248,13 @@ try
                     meeting.AddRange(samples.Skip(81_600).Take(61_520));
                     meeting.AddRange(Reply(temp.FullName, "No."));
                     var meetingTrack = Track("Korte reacties", meeting.ToArray());
+                    const string expected = $"{nl} Not yet. Please check the pull request before merging. {en} No.";
                     foreach (var mode in new[] { false, true })
                     {
                         var draft = new List<TranscriptSegment>();
                         await engine.ReadAvailableAsync(option, "auto", [meetingTrack], [], draft.Add, conversation: mode);
                         var result = mode ? await analysis.LabelAsync(draft.ToArray(), [meetingTrack], option, "auto", default)
                             : draft.ToArray();
-                        const string expected = $"{nl} Not yet. Please check the pull request before merging. {en} No.";
                         Console.WriteLine($"Meeting mode {mode}: {Errors(expected, Join(result))} word edits in {expected.Split(' ').Length} words.");
                         foreach (var line in result)
                             Console.WriteLine($"{line.Label}: {line.Text} {line.OverlapSuggestion} {line.ReplacementSuggestion}");
@@ -262,6 +262,18 @@ try
                             Check(result.Any(s => ConversationReview.Same(s.Text, "Not yet")) &&
                                 result.Any(s => ConversationReview.Same(s.Text, "No")), "QuietAndShortAnswers");
                     }
+                    var personal = new PersonalDictionary(Path.Combine(temp.FullName, "terms.json"));
+                    var projectId = Guid.NewGuid();
+                    await personal.ForProject(projectId).UpdateAsync(null, new("pull request", "poll request"));
+                    var vocabulary = await personal.ForRecordingAsync(projectId);
+                    var scoped = new List<TranscriptSegment>();
+                    await engine.ReadAvailableAsync(option, "auto", [meetingTrack], [], scoped.Add,
+                        conversation: true, words: vocabulary);
+                    var correctedMeeting = await analysis.LabelAsync(scoped.ToArray(), [meetingTrack], option,
+                        "auto", default, vocabulary);
+                    Check(Errors(expected, Join(correctedMeeting)) == 0 &&
+                        correctedMeeting.Any(s => s.Text.Contains("pull request") && s.OriginalText?.Contains("poll request") == true),
+                        "ProjectTermAndQuietReplyPreserveOriginal");
                     var separate = Track("Microfoon", answer) with { Offset = At(1.5) };
                     var playing = track with { Source = RecordingSource.OutputLabel };
                     var channels = new List<TranscriptSegment>();

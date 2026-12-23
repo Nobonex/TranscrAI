@@ -37,6 +37,13 @@
                         <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Model.Languages}" SelectedIndex="{Binding Model.LanguageIndex}"
                                 IsEnabled="{Binding Model.CanSelectModel}" SemanticProperties.Description="Transcriptietaal" />
                     </Grid>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" IsVisible="{Binding IsPreparingNew}">
+                        <Label Text="Woordenboek" Style="{StaticResource Field}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="{Binding VocabularyLabel}" Style="{StaticResource MenuButton}"
+                                HorizontalOptions="Start" Command="{Binding ChooseVocabularyCommand}"
+                                ToolTipProperties.Text="Projecttermen gebruiken zonder de opname te koppelen"
+                                SemanticProperties.Description="{Binding VocabularyLabel, StringFormat='Woordenboek kiezen: {0}'}" />
+                    </Grid>
                     <BoxView Style="{StaticResource Divider}" />
                     <!-- Keep each two-way picker bound to its own devices. WinUI writes its
                          current selection back while swapping a picker's binding context. -->

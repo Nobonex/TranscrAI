@@ -275,6 +275,8 @@ public partial class WorkspaceViewModel(
 #if WINDOWS
         if (ShowsModels)
             Models.InstalledModels.Refresh();
+        if (ShowsDictionary)
+            await Dictionary.LoadAsync();
         if (ShowsNotebook)
             await Book.ReloadAsync(ActiveFolder);
         if (ShowsAccounts)

@@ -8,7 +8,7 @@ public sealed partial class ModelsViewModel : ObservableObject
 {
     private readonly LocalSpeechModel _files;
     private readonly IPreferences _preferences;
-    private readonly PersonalDictionary _dictionary;
+    internal PersonalDictionary Dictionary { get; }
     private const string AssistantKey = "assistant.model";
     private const string ChatKey = "assistant.chat";
     private const string GrammarKey = "assistant.grammar";
@@ -24,7 +24,7 @@ public sealed partial class ModelsViewModel : ObservableObject
         Speech = speech;
         _files = files;
         _preferences = preferences;
-        _dictionary = dictionary;
+        Dictionary = dictionary;
         // Keep chat visible on upgrade. Skipping first-run setup leaves all optional features off.
         var upgrade = !preferences.ContainsKey("setup.completed") &&
             (preferences.Get("advice.presented", false) || preferences.ContainsKey("local-transcription-model"));
@@ -121,7 +121,7 @@ public sealed partial class ModelsViewModel : ObservableObject
     partial void OnGrammarEnabledChanged(bool value) => _preferences.Set(GrammarKey, value);
 
     internal async Task<(GrammarResult? Result, string Message)> CorrectAsync(
-        TranscriptSegment[] input, string language, Action<string> status, CancellationToken token)
+        TranscriptSegment[] input, string language, Action<string> status, CancellationToken token, Vocabulary? words = null)
     {
         if (AssistantBusy)
             return (null, "Het lokale model is in gebruik. Probeer de correctie later opnieuw.");
@@ -129,7 +129,7 @@ public sealed partial class ModelsViewModel : ObservableObject
             return (null, "Kies of download eerst een taalmodel onder Modellen → Chat en grammatica.");
         var path = ModelPath;
         var model = Assistant;
-        var words = _dictionary.Current;
+        words ??= Dictionary.Current;
         var active = true;
         AssistantBusy = true;
         try

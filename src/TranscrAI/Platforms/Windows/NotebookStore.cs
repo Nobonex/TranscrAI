@@ -23,6 +23,8 @@ internal sealed class NotebookIndex
     internal Guid Parent(Guid page) => Parents.GetValueOrDefault(page);
     internal int Rank(Guid page) => PageOrder.GetValueOrDefault(page, -1);
     internal NotebookProject? RecordingProject(Guid recording) => Project(RecordingProjects.GetValueOrDefault(recording));
+    internal NotebookProject? VocabularyProject(Guid recording, Guid? selected) =>
+        RecordingProject(recording) ?? Project(selected.GetValueOrDefault());
 
     internal Guid ProjectId(Guid id)
     {
@@ -235,8 +237,19 @@ internal sealed partial class NotebookStore(string appData)
         var index = await ReadIndexAsync();
         if (index.Project(id) is null)
             throw new NotebookException("Project niet gevonden.");
+        var terms = Path.Combine(AppData, $"woordenboek.{id:N}.json");
+        var original = Exists(terms) ? await ReadIndexAsync() : null;
         index.Remove(id);
         await WriteIndexAsync(index);
+        if (original is not null)
+        {
+            try { File.Delete(terms); }
+            catch (Exception ex) when (IsStorageError(ex))
+            {
+                await WriteIndexAsync(original);
+                throw;
+            }
+        }
         return true;
     });
 
