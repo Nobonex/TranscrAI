@@ -10,8 +10,8 @@ internal sealed record ModelAdvice(SpeechModelOption Speech, SpeechModelOption A
             return new(SpeechModelCatalog.Small, assistant,
                 "Whisper Small vraagt minder geheugen en opslag.");
         if (automaticLanguage)
-            return new(SpeechModelCatalog.Parakeet, assistant,
-                "Parakeet verwerkt live spraak snel en herkent de taal automatisch.");
+            return new(SpeechModelCatalog.ParakeetUltra, assistant,
+                "Parakeet Ultra ondersteunt 25 talen, waaronder Nederlands en Engels.");
         if (memoryGb >= 16 && threads >= 8)
             return new(SpeechModelCatalog.Large, assistant,
                 "Voor een vaste taal heeft deze pc voldoende geheugen en rekenkracht voor Whisper large-v3.");

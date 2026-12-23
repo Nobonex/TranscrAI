@@ -12,7 +12,7 @@ internal abstract class LocalSpeechEngine : IDisposable
         if (option == SpeechModelCatalog.Voxtral)
             return new VoxtralEngine(Path.Combine(folder, option.Files[0].Name), token);
 #endif
-        return option == SpeechModelCatalog.Parakeet ? new ParakeetEngine(folder) : new WhisperEngine(option, folder);
+        return option.IsParakeet ? new ParakeetEngine(folder) : new WhisperEngine(option, folder);
     }
 
     public static void CheckRuntime(SpeechModelOption option)
@@ -24,7 +24,7 @@ internal abstract class LocalSpeechEngine : IDisposable
             return;
         }
 #endif
-        if (option == SpeechModelCatalog.Parakeet)
+        if (option.IsParakeet)
         {
             ParakeetRecognizer.CheckRuntime();
             return;
