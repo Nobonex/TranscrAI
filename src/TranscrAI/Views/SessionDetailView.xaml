@@ -100,10 +100,10 @@
                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}"
                                     IsEnabled="{Binding CanEdit, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}">
                                 <VerticalStackLayout Spacing="6">
-                                    <Label Text="Mogelijke tweede stem · controleer vóór toevoegen" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding SuggestionHeading}" FontFamily="OpenSansSemibold" />
                                     <Label Text="{Binding Suggestion}" FontFamily="Caladea" FontSize="20" />
                                     <FlexLayout Wrap="Wrap">
-                                        <Button Text="Toevoegen" Command="{Binding AddSuggestionCommand}" Margin="0,0,8,4" />
+                                        <Button Text="{Binding SuggestionAction}" Command="{Binding AddSuggestionCommand}" Margin="0,0,8,4" />
                                         <Button Text="Negeren" Command="{Binding DismissSuggestionCommand}" />
                                     </FlexLayout>
                                 </VerticalStackLayout>

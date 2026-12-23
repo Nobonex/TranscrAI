@@ -60,12 +60,73 @@ internal static class SpeakerDiarization
             }
 
             var turns = engine.Process(samples, token);
+            if (continuity is not null)
+                AlignChanges(turns, samples);
             if (embedding is not null)
                 continuity!.Match(turns, samples, embedding.Extract, token);
             foreach (var turn in turns)
                 yield return new SpeakerTurn(offset + turn.Start, offset + turn.End, speakerBase + turn.Speaker);
             if (embedding is null && turns.Length != 0)
                 speakerBase += turns.Max(turn => turn.Speaker);
+        }
+    }
+
+    // A sliding diarization window can put a hand-off in the middle of a word.
+    // Only move adjacent, non-overlapping turns to a unique, deep pause with
+    // audible speech on both sides. Leave short replies and overlaps intact.
+    internal static void AlignChanges(SpeakerTurn[] turns, float[] samples)
+    {
+        const int frame = Rate / 100;
+        var margin = TimeSpan.FromSeconds(1.4);
+        for (var i = 1; i < turns.Length; i++)
+        {
+            var left = turns[i - 1];
+            var right = turns[i];
+            var gap = right.Start - left.End;
+            if (left.Speaker == right.Speaker || gap < TimeSpan.Zero || gap.TotalSeconds > .15 ||
+                left.End - left.Start < margin || right.End - right.Start < margin ||
+                (i > 1 && turns[i - 2].End > left.Start) ||
+                (i + 1 < turns.Length && turns[i + 1].Start < right.End))
+                continue;
+            var center = left.End + gap / 2;
+            var start = (int)((center - margin).TotalSeconds * Rate);
+            var span = samples.AsSpan(start, 280 * frame);
+            // Estimate the noise threshold from both voices, so that a quiet
+            // speaker does not count as a pause after a loud one.
+            static double Power(ReadOnlySpan<float> audio)
+            {
+                double sum = 0;
+                foreach (var sample in audio)
+                    sum += sample * sample;
+                return sum / audio.Length;
+            }
+            var quiet = Math.Min(Power(span[..(30 * frame)]), Power(span[^(30 * frame)..])) / 100;
+            if (quiet < 1e-10)
+                continue;
+            int run = 0, pause = -1;
+            for (var j = 0; j < 280; j++)
+            {
+                if (Power(span.Slice(j * frame, frame)) <= quiet)
+                {
+                    run++;
+                    continue;
+                }
+                if (run >= 22 && j - run >= 15 && j <= 265)
+                {
+                    if (pause != -1)
+                    {
+                        pause = -1;
+                        break;
+                    }
+                    pause = j - run / 2;
+                }
+                run = 0;
+            }
+            if (pause < 0 || Math.Abs(140 - pause) > 105)
+                continue;
+            var boundary = TimeSpan.FromSeconds((start + pause * frame) / (double)Rate);
+            turns[i - 1] = left with { End = boundary };
+            turns[i] = right with { Start = boundary };
         }
     }
 

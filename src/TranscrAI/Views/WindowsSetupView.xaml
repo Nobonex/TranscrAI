@@ -64,8 +64,9 @@
                     </Grid>
                     <BoxView Style="{StaticResource Divider}" Margin="0,4" />
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Sprekers onderscheiden na afloop" Style="{StaticResource Field}" />
-                        <Switch Grid.Column="1" IsToggled="{Binding Speakers}" SemanticProperties.Description="Sprekers onderscheiden na afloop" />
+                        <Label Text="Gesprekken met meerdere sprekers" Style="{StaticResource Field}" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Speakers}" SemanticProperties.Description="Gesprekken met meerdere sprekers"
+                                ToolTipProperties.Text="Sprekers en tekst controleren na afloop" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Teams-gesprekken automatisch opnemen" Style="{StaticResource Field}" />

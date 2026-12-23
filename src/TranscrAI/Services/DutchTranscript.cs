@@ -10,6 +10,12 @@ internal static class DutchTranscript
         return words >= 4 && english >= 3 && english >= words / 4 && english > 2 * dutch;
     }
 
+    internal static bool HasLanguageSwitch(string text)
+    {
+        var (_, dutch, english) = Count(text);
+        return dutch >= 1 && english >= 2;
+    }
+
     internal static bool PreferRetry(string original, string retry)
     {
         var before = Count(original);

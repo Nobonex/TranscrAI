@@ -39,7 +39,8 @@ internal abstract class LocalSpeechEngine : IDisposable
     }
 
     public abstract Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0);
+        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0,
+        bool conversation = false);
 
     public virtual string FinishTrack(long trackId, CancellationToken token) => "";
 
@@ -64,7 +65,8 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override async Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0,
+            bool conversation = false)
         {
             if (language is not ("nl" or "en" or "auto"))
                 throw new InvalidOperationException("Kies een geldige transcriptietaal.");
@@ -81,7 +83,7 @@ internal abstract class LocalSpeechEngine : IDisposable
             {
                 throw new InvalidOperationException("Whisper kon dit audiofragment niet transcriberen.", ex);
             }
-            if (language == "nl" && segments.Any(s => DutchTranscript.LooksEnglish(s.Text)))
+            if (!conversation && language == "nl" && segments.Any(s => DutchTranscript.LooksEnglish(s.Text)))
             {
                 var original = string.Join(" ", segments.Select(s => s.Text));
                 // Retry only suspicious windows. Full encoder context and beam search are
@@ -139,7 +141,8 @@ internal abstract class LocalSpeechEngine : IDisposable
         }
 
         public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0)
+            Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0,
+            bool conversation = false)
         {
             token.ThrowIfCancellationRequested();
             if (language != "auto")
@@ -150,7 +153,7 @@ internal abstract class LocalSpeechEngine : IDisposable
             token.ThrowIfCancellationRequested();
             var result = stream.Result;
             var duration = TimeSpan.FromSeconds((double)samples.Length / LocalTranscription.SampleRate);
-            ParakeetPassages.Publish(result.Text, result.Tokens, result.Timestamps, duration, publish);
+            ParakeetPassages.Publish(result.Text, result.Tokens, result.Timestamps, duration, publish, conversation);
             return Task.CompletedTask;
         }
 

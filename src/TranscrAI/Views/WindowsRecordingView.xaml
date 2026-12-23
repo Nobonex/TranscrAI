@@ -54,9 +54,9 @@
                                     ToolTipProperties.Text="{StaticResource KeepAudioHint}" SemanticProperties.Hint="{StaticResource KeepAudioHint}" />
                         </HorizontalStackLayout>
                         <HorizontalStackLayout Grid.Column="1" Spacing="12" IsVisible="{Binding Model.Speakers.Ready}">
-                            <Label Text="Sprekers onderscheiden" Style="{StaticResource Field}" />
-                            <Switch IsToggled="{Binding Model.Speakers.Enabled}" SemanticProperties.Description="Sprekers onderscheiden na afloop"
-                                    ToolTipProperties.Text="Sprekers onderscheiden na afloop" />
+                            <Label Text="Meerdere sprekers" Style="{StaticResource Field}" />
+                            <Switch IsToggled="{Binding Model.Speakers.Enabled}" SemanticProperties.Description="Meerdere sprekers"
+                                    ToolTipProperties.Text="Sprekers en tekst controleren na afloop" />
                         </HorizontalStackLayout>
                     </Grid>
                     <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}" Style="{StaticResource MutedLabel}" />
@@ -171,7 +171,7 @@
                     <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}" MinimumWidthRequest="104" Style="{StaticResource SecondaryButton}" />
                     <Button Text="Stoppen" Command="{Binding StopCommand}" MinimumWidthRequest="108" Style="{StaticResource PrimaryButton}" />
                 </HorizontalStackLayout>
-                <Button Grid.Column="1" Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
+                <Button Grid.Column="1" Text="Controle overslaan" Command="{Binding SkipSpeakersCommand}"
                         IsVisible="{Binding AnalyzingSpeakers}" />
                 <Button Grid.Column="1" Text="Grammatica overslaan" Command="{Binding SkipGrammarCommand}"
                         IsVisible="{Binding CorrectingGrammar}" />

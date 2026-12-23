@@ -16,7 +16,7 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 {
     public TimeSpan Offset => segment.Offset;
     public string Source => segment.Source;
-    public string Label => segment.Label;
+    public string Label => (segment with { ReplacementSuggestion = ReplacesPassage ? Suggestion : null }).Label;
     [ObservableProperty]
     public partial bool IsMatch { get; internal set; }
 
@@ -34,10 +34,13 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     } = segment.Text;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSuggestion))]
-    public partial string? Suggestion { get; private set; } = segment.OverlapSuggestion;
+    [NotifyPropertyChangedFor(nameof(HasSuggestion), nameof(Label))]
+    public partial string? Suggestion { get; private set; } = segment.ReplacementSuggestion ?? segment.OverlapSuggestion;
 
     public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
+    private bool ReplacesPassage => segment.ReplacementSuggestion is not null;
+    public string SuggestionHeading => ReplacesPassage ? "Alternatieve transcriptie" : "Mogelijke tweede stem";
+    public string SuggestionAction => ReplacesPassage ? "Vervangen" : "Toevoegen";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOriginal))]
@@ -69,7 +72,10 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     {
         if (!HasSuggestion)
             return;
-        Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
+        if (ReplacesPassage)
+            ApplyCorrection(Suggestion!);
+        else
+            Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
         DismissSuggestion();
     }
 
@@ -84,7 +90,8 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     {
         Text = Text.Trim(),
         OriginalText = OriginalText == Text.Trim() ? null : OriginalText,
-        OverlapSuggestion = Suggestion,
+        OverlapSuggestion = ReplacesPassage ? null : Suggestion,
+        ReplacementSuggestion = ReplacesPassage ? Suggestion : null,
         CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
     };
 }
@@ -307,7 +314,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (HasInterruptions && (_manifest is not null || HasAudio))
             Status = "De opname bevat een onderbreking. Controleer het transcript en de beschikbare audio.";
         else if (Passages.Any(p => p.HasSuggestion))
-            Status = "Zoek op ‘overlap’ om mogelijke aanvullingen te controleren. Alleen toegevoegde tekst gaat mee in documenten.";
+            Status = "Er zijn voorstellen voor de gemarkeerde passages.";
         else if (_saved?.Segments.Any(s => s.CheckLanguage) == true)
             Status = "Mogelijk Engels herkend. Zoek op ‘controleer taal’ om de passages na te lopen.";
         else if (HasTranscript && Passages.Count == 0)
@@ -481,15 +488,17 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             if (HasTranscript && _manifest is not null &&
                 savedTracks.Length < _manifest.Intervals.Sum(interval => interval.Tracks.Count(track => track.File is not null)))
                 throw new InvalidOperationException("Audiofragmenten ontbreken. Het huidige transcript is behouden.");
-            await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token);
-            if (segments.Count == 0)
-                throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");
+            var speakers = preferences.Get(SpeakerSettingsViewModel.Key, false);
+            await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token,
+                conversation: OperatingSystem.IsWindows() && speakers);
             var final = TranscriptSpeakers.Order(segments);
-            if (preferences.Get(SpeakerSettingsViewModel.Key, false))
+            if (speakers)
             {
-                Status = "Sprekers onderscheiden…";
+                Status = OperatingSystem.IsWindows() ? "Sprekers en tekst controleren…" : "Sprekers onderscheiden…";
                 final = await analysis.LabelAsync(final, tracks, option, language, token);
             }
+            if (final.Length == 0)
+                throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");
             token.ThrowIfCancellationRequested();
             var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final)
                 { SpeechModelId = option.Id };

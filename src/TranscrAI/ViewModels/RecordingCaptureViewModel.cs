@@ -34,7 +34,7 @@ public partial class RecordingCaptureViewModel : ObservableObject
         if (_speakerCancellation is null)
             return;
         _speakerCancellation.Cancel();
-        TranscriptStatus = "Sprekeranalyse stoppen…";
+        TranscriptStatus = "Analyse stoppen…";
     }
     private bool _canOpenFolder;
     private bool _keepAudio;
@@ -517,43 +517,51 @@ public partial class RecordingCaptureViewModel : ObservableObject
                     try
                     {
                         var final = TranscriptSpeakers.Order(_segments);
-                        if (final.Length == 0)
-                        {
-                            TranscriptStatus = "Geen tekst herkend. Audio blijft beschikbaar. Probeer opnieuw via Sessies of verwijder de audio.";
-                            return;
-                        }
                         var document = new TranscriptDocument(SessionTitle!, _language!, Guid.NewGuid(), final)
                             { SpeechModelId = _sessionModel!.Id };
-                        await _recordings.SaveTranscriptAsync(Folder, document);
-                        TranscriptStatus = "Transcript opgeslagen in Sessies.";
+                        if (final.Length > 0)
+                        {
+                            await _recordings.SaveTranscriptAsync(Folder, document);
+                            TranscriptStatus = "Transcript opgeslagen in Sessies.";
+                        }
                         if (_labelSpeakers)
                         {
                             using var cancellation = _speakerCancellation = new CancellationTokenSource();
                             AnalyzingSpeakers = true;
-                            TranscriptStatus = "Transcript opgeslagen. Sprekers onderscheiden…";
+                            TranscriptStatus = OperatingSystem.IsWindows()
+                                ? "Sprekers en tekst controleren…" : "Sprekers onderscheiden…";
                             try
                             {
                                 final = await _analysis.LabelAsync(final, CompletedTracks(), _sessionModel!, _language!, cancellation.Token);
-                                await _recordings.SaveTranscriptAsync(Folder, document with { Segments = final });
-                                TranscriptStatus = final.Any(segment => segment.Overlap)
-                                    ? "Transcript opgeslagen. Controleer de sprekerlabels bij overlap."
+                                cancellation.Token.ThrowIfCancellationRequested();
+                                var reviewed = document with { Revision = Guid.NewGuid(), Segments = final };
+                                if (final.Length > 0)
+                                    await _recordings.SaveTranscriptAsync(Folder, reviewed);
+                                document = reviewed;
+                                TranscriptStatus = final.Any(segment => segment.Overlap || segment.ReplacementSuggestion is not null)
+                                    ? "Transcript opgeslagen met gemarkeerde passages."
                                     : "Transcript opgeslagen in Sessies.";
                             }
                             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                             {
                                 final = document.Segments;
-                                TranscriptStatus = "Transcript opgeslagen zonder sprekerlabels.";
+                                TranscriptStatus = "Controle overgeslagen. Het eerste transcript is bewaard.";
                             }
                             catch (Exception ex) when (TranscriptAnalysis.IsUnavailable(ex))
                             {
                                 final = document.Segments;
-                                TranscriptStatus = "Transcript opgeslagen zonder sprekerlabels. Controleer de sprekermodellen.";
+                                TranscriptStatus = "Controle mislukt. Het eerste transcript is bewaard. Controleer de sprekermodellen.";
                             }
                             finally
                             {
                                 _speakerCancellation = null;
                                 AnalyzingSpeakers = false;
                             }
+                        }
+                        if (final.Length == 0)
+                        {
+                            TranscriptStatus = "Geen tekst herkend. Audio blijft beschikbaar. Probeer opnieuw via Sessies of verwijder de audio.";
+                            return;
                         }
 #if WINDOWS
                         // Keep a complete transcript on disk even when the optional model fails or is cancelled.
@@ -619,7 +627,8 @@ public partial class RecordingCaptureViewModel : ObservableObject
         var additions = new List<TranscriptSegment>();
         try
         {
-            await _transcription.ReadAvailableAsync(_sessionModel!, _language!, tracks, _positions, additions.Add);
+            await _transcription.ReadAvailableAsync(_sessionModel!, _language!, tracks, _positions, additions.Add,
+                conversation: OperatingSystem.IsWindows() && _labelSpeakers);
             if (active is not null)
                 TranscriptStatus = null;
             return true;

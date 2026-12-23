@@ -20,9 +20,18 @@ public sealed class LiveTranscript : ObservableCollection<TranscriptSegment>
 
     internal void ApplyFinal(TranscriptSegment[] segments)
     {
-        // Speaker attribution and grammar correction keep the same passage order.
+        // Review can split a mixed passage, recover a reply or remove a confirmed echo.
+        // Preserve unchanged rows and avoid resetting the list while someone is reading.
         for (var i = 0; i < segments.Length; i++)
-            if (this[i] != segments[i])
+        {
+            while (i < Count && this[i].Offset < segments[i].Offset)
+                RemoveAt(i);
+            if (i == Count || segments[i].Offset < this[i].Offset)
+                Insert(i, segments[i]);
+            else if (this[i] != segments[i])
                 this[i] = segments[i];
+        }
+        while (Count > segments.Length)
+            RemoveAt(Count - 1);
     }
 }

@@ -11,9 +11,10 @@ internal readonly record struct SpeechWindow(int Consumed, int Start, int End)
     private const int LongPhrase = 8 * SampleRate / FrameSize;
     private const int BriefBreak = 5; // 160 ms
 
-    internal static SpeechWindow Select(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final)
+    internal static SpeechWindow Select(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final,
+        bool conversation = false)
     {
-        var window = Locate(samples, probabilities, final);
+        var window = Locate(samples, probabilities, final, conversation);
         if (window.End == 0)
             return window;
 
@@ -26,8 +27,10 @@ internal readonly record struct SpeechWindow(int Consumed, int Start, int End)
         return new(window.Consumed, 0, 0);
     }
 
-    private static SpeechWindow Locate(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final)
+    private static SpeechWindow Locate(ReadOnlySpan<float> samples, ReadOnlySpan<float> probabilities, bool final,
+        bool conversation)
     {
+        var required = conversation ? 3 : MinSpeech;
         var frames = Math.Min(probabilities.Length, MaxSamples / FrameSize);
         var first = -1;
         var last = 0;
@@ -37,17 +40,17 @@ internal readonly record struct SpeechWindow(int Consumed, int Start, int End)
         for (var i = 0; i < frames; i++)
         {
             run = probabilities[i] >= (run == 0 ? .5f : .35f) ? run + 1 : 0;
-            if (run >= MinSpeech)
+            if (run >= required)
             {
                 var onset = i + 1 - run;
                 if (first < 0)
                     first = onset;
-                else if (run == MinSpeech && onset - last >= BriefBreak && last - first >= 3 * SampleRate / FrameSize)
+                else if (run == required && onset - last >= BriefBreak && last - first >= 3 * SampleRate / FrameSize)
                 {
                     // A much louder reply can drown out a soft voice in the same
                     // recognizer input. Separate them only at a detected break.
                     var middle = (last + onset) / 2 * FrameSize;
-                    if (LouderReply(samples, middle))
+                    if (LevelChange(samples, middle, conversation))
                         return new(middle, Math.Max(0, first - Padding) * FrameSize, middle);
                 }
                 last = i + 1;
@@ -97,14 +100,15 @@ internal readonly record struct SpeechWindow(int Consumed, int Start, int End)
         return new(cut, 0, cut);
     }
 
-    private static bool LouderReply(ReadOnlySpan<float> samples, int middle)
+    private static bool LevelChange(ReadOnlySpan<float> samples, int middle, bool conversation)
     {
         const int length = 3 * SampleRate / 2;
         if (samples.Length - middle < length)
             return false;
         var before = Power(samples.Slice(middle - length, length));
         var after = Power(samples.Slice(middle, length));
-        return after > 16 * before; // 12 dB over 1.5 seconds
+        // In meetings also isolate a quiet reply following a louder speaker.
+        return after > 16 * before || (conversation && after > 0 && before > 16 * after);
     }
 
     private static double Power(ReadOnlySpan<float> samples)

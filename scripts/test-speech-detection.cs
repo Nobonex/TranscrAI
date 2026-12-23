@@ -36,8 +36,10 @@ float[] Measure(float[] input)
 
 void NoSpeech(float[] input, string scenario)
 {
-    var window = SpeechWindow.Select(input, Measure(input), true);
-    Check(window == new SpeechWindow(input.Length, 0, 0), scenario);
+    var scores = Measure(input);
+    var window = SpeechWindow.Select(input, scores, true);
+    Check(window == new SpeechWindow(input.Length, 0, 0) &&
+        SpeechWindow.Select(input, scores, true, conversation: true) == window, scenario);
 }
 var noise = new float[5 * rate + 37];
 NoSpeech(noise, "Silence including a partial frame");
