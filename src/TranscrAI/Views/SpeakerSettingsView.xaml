@@ -4,9 +4,11 @@
              x:Class="TranscrAI.Views.SpeakerSettingsView" x:DataType="vm:SpeakerSettingsViewModel">
     <VerticalStackLayout Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
-            <Label Text="Sprekers onderscheiden na afloop" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+            <Label Text="{OnPlatform WinUI='Gesprekken met meerdere sprekers', Default='Sprekers onderscheiden na afloop'}"
+                   FontFamily="OpenSansSemibold" VerticalOptions="Center" />
             <Switch Grid.Column="1" IsVisible="{Binding Ready}" IsToggled="{Binding Enabled}"
-                    SemanticProperties.Description="Sprekers onderscheiden na afloop" />
+                    SemanticProperties.Description="{OnPlatform WinUI='Gesprekken met meerdere sprekers', Default='Sprekers onderscheiden na afloop'}"
+                    ToolTipProperties.Text="{OnPlatform WinUI='Na afloop worden sprekers en tekst gecontroleerd. De controle gebruikt Parakeet Ultra als dit is geïnstalleerd.'}" />
         </Grid>
         <Label Text="{Binding Status}" Style="{StaticResource MutedLabel}" />
         <Button Text="Downloaden en inschakelen" Command="{Binding InstallCommand}" HorizontalOptions="Start">

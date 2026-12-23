@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NAudio.Wave;
 using static TranscrAI.Services.LocalJson;
 
@@ -7,7 +8,11 @@ namespace TranscrAI.Services;
 
 public sealed record RecordingManifest(
     string Title, string Language, DateTimeOffset CreatedAt, bool Finished, CaptureResult[] Intervals,
-    bool KeepAudio = true, string? SpeechModelId = null);
+    bool KeepAudio = true, string? SpeechModelId = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? VocabularyProjectId { get; init; }
+}
 
 public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, TimeSpan Duration, string Status, string Folder)
 {
@@ -17,7 +22,7 @@ public sealed record LocalRecording(string Title, DateTimeOffset CreatedAt, Time
 
 public sealed class LocalRecordings
 {
-    private static string Root => Path.Combine(FileSystem.AppDataDirectory, "Opnames");
+    internal static string Root => Path.Combine(FileSystem.AppDataDirectory, "Opnames");
 
     public string NewFolder() => Path.Combine(Root, Guid.NewGuid().ToString("N"));
 

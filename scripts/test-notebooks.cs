@@ -195,7 +195,13 @@ try
     Check(await Refused(() => store.AssignRecordingAsync(meetings, null, project)) &&
         await Refused(() => store.AssignRecordingAsync(blocked.Id, null, separateProject)),
         "RejectStaleProjectRightsAndNonRecordings");
+    var localIndex = await store.ReadIndexAsync();
+    Check(localIndex.VocabularyProject(meetings, separateProject.Id) == separateProject &&
+        localIndex.RecordingProject(meetings) is null && localIndex.VocabularyProject(meetings, null) is null,
+        "VocabularyDoesNotGrantRecordingAccess");
     await store.AssignRecordingAsync(meetings, null, separateProject);
+    Check((await store.ReadIndexAsync()).VocabularyProject(meetings, project.Id) == separateProject,
+        "UseLinkedProjectOnReprocessing");
     try
     {
         await store.DeleteAsync(meetings, meetingNote, _ => throw new IOException("Vergrendeld"));
@@ -225,8 +231,28 @@ try
     await store.AssignRecordingAsync(meetings, separateProject, null);
     Check((await store.ReadIndexAsync()).RecordingProject(meetings) is null, "DetachRecordingWithoutPage");
     await store.AssignRecordingAsync(meetings, null, separateProject);
+    var termsPath = Path.Combine(root, $"woordenboek.{separateProject.Id:N}.json");
+    var globalPath = Path.Combine(root, "woordenboek.json");
+    await File.WriteAllTextAsync(termsPath, "[]");
+    await File.WriteAllTextAsync(globalPath, "[]");
+    if (OperatingSystem.IsWindows())
+    {
+        using var locked = File.Open(termsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            await store.DeleteProjectAsync(separateProject.Id);
+            throw new Exception("Deleted a project while its vocabulary was locked.");
+        }
+        catch (IOException)
+        {
+            Check((await store.ReadIndexAsync()).RecordingProject(meetings) == separateProject && File.Exists(termsPath),
+                "KeepProjectWhenVocabularyCannotBeDeleted");
+        }
+    }
     await store.DeleteProjectAsync(separateProject.Id);
-    Check(!(await store.ReadIndexAsync()).RecordingProjects.ContainsKey(meetings) &&
+    Check(!File.Exists(termsPath) && File.Exists(globalPath), "RemoveOnlyDeletedProjectVocabulary");
+    Check((await store.ReadIndexAsync()).VocabularyProject(meetings, separateProject.Id) is null &&
+        !(await store.ReadIndexAsync()).RecordingProjects.ContainsKey(meetings) &&
         File.Exists(Path.Combine(meetingFolder, "transcript.json")), "DeleteProjectKeepsRecording");
 
     await book.NewAsync(Guid.Empty);

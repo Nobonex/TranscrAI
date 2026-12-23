@@ -121,7 +121,8 @@ try
     wizard.Open(firstRun: true);
     wizard.ModelsReady();
     Check(wizard.ShowsSpeech && wizard.UsingAdvice && wizard.LanguageIndex == 0 &&
-        wizard.SpeechIndex == 6 && wizard.AssistantIndex == 2 && !wizard.Chat && !wizard.Grammar &&
+        wizard.SpeechIndex == SpeechModelCatalog.IndexOf(SpeechModelCatalog.ParakeetUltra) &&
+        wizard.AssistantIndex == 2 && !wizard.Chat && !wizard.Grammar &&
         !wizard.Speakers && !wizard.Teams && !wizard.CanGoBack, "FirstRunAdviceAndOptIns");
     wizard.LanguageIndex = 1;
     Check(wizard.SpeechIndex == 5 && wizard.Recommended == "Whisper large-v3", "FixedLanguageUpdatesAdvice");
@@ -130,6 +131,9 @@ try
     Check(wizard.SpeechIndex == 1 && !wizard.UsingAdvice, "ManualWhisperSurvivesLanguageChange");
     wizard.SpeechIndex = 6;
     Check(wizard.LanguageIndex == 0, "ParakeetRequiresAutomatic");
+    wizard.LanguageIndex = 1;
+    wizard.SpeechIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.ParakeetUltra);
+    Check(wizard.LanguageIndex == 0 && wizard.UsingAdvice, "UltraRequiresAutomatic");
     wizard.LanguageIndex = 2;
     wizard.SpeechIndex = SpeechModelCatalog.IndexOf(SpeechModelCatalog.Voxtral);
     Check(wizard.LanguageIndex == 0 && !wizard.UsingAdvice, "VoxtralRequiresAutomatic");
@@ -288,6 +292,11 @@ try
     Check(reopened.SelectedModel == SpeechModelCatalog.Voxtral && reopened.Language == "auto", "RememberVoxtralSelection");
     reopened.LanguageIndex = 0;
     Check(reopened.SelectedModel == SpeechModelCatalog.Medium && reopened.Language == "nl", "VoxtralKeepsPreviousWhisper");
+    models.Speech.SelectForLanguage(SpeechModelCatalog.ParakeetUltra, 2, prepared: true);
+    reopened = new SpeechModelViewModel(files, new LocalTranscription(files), preferences);
+    Check(reopened.SelectedModel == SpeechModelCatalog.ParakeetUltra && reopened.Language == "auto", "RememberUltraSelection");
+    reopened.LanguageIndex = 1;
+    Check(reopened.SelectedModel == SpeechModelCatalog.Medium && reopened.Language == "en", "UltraKeepsPreviousWhisper");
 }
 finally { Directory.Delete(root, recursive: true); }
 

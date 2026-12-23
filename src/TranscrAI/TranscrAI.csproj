@@ -33,11 +33,14 @@
 		<MauiAsset Include="Resources\Raw\Caladea-OFL.txt" LogicalName="Caladea-OFL.txt" />
 		<MauiAsset Include="Resources\Raw\OpenSans-Apache-2.0.txt" LogicalName="OpenSans-Apache-2.0.txt" />
 		<MauiAsset Include="Resources\Raw\LocalSpeech-Notices.txt" LogicalName="LocalSpeech-Notices.txt" />
+		<MauiAsset Include="Resources\Raw\Transfer-Notices.txt" LogicalName="Transfer-Notices.txt" />
 		<MauiAsset Include="Resources\Raw\silero_vad.onnx" LogicalName="silero_vad.onnx" />
 		<MauiAsset Include="Resources\Fonts\Caladea-*.ttf" LogicalName="%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="QRCoder" Version="1.10.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
+		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Semver" Version="3.0.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<PackageReference Include="Velopack" Version="1.2.161" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />
 		<PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'" />

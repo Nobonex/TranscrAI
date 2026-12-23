@@ -21,7 +21,7 @@ internal sealed class SpeechCursor
     internal long Position { get; private set; }
 
     internal async Task ReadAsync(WaveFileReader reader, bool complete, SpeechDetector detector,
-        Func<TimeSpan, ReadOnlyMemory<float>, Task> recognize, CancellationToken token)
+        Func<TimeSpan, ReadOnlyMemory<float>, Task> recognize, CancellationToken token, bool conversation = false)
     {
         var format = reader.WaveFormat;
         var bytes = (long)format.SampleRate * format.BlockAlign;
@@ -44,7 +44,7 @@ internal sealed class SpeechCursor
                 _measured = frames;
             }
 
-            var window = SpeechWindow.Select(_samples.AsSpan(0, _count), _scores.AsSpan(0, frames), final);
+            var window = SpeechWindow.Select(_samples.AsSpan(0, _count), _scores.AsSpan(0, frames), final, conversation);
             if (window.Consumed != 0)
             {
                 if (window.End > window.Start)

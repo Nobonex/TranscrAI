@@ -12,22 +12,24 @@
                     Command="{Binding CopyConfigurationCommand}" />
         </Grid>
         <Border Style="{StaticResource Inset}">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
-            <Grid ColumnDefinitions="24,*" ColumnSpacing="12">
-                <Label Text="&#xE8F1;" Style="{StaticResource Symbol}" />
-                <Label Grid.Column="1" Text="Lokale kennisbank · Multilingual E5 Base" FontFamily="OpenSansSemibold" />
-            </Grid>
-            <Label Grid.Row="1" Text="{Binding Knowledge.Status}" Margin="36,0,0,0" Style="{StaticResource MutedLabel}" />
-            <Button Grid.Column="1" Grid.RowSpan="2" Text="{Binding Knowledge.ActionLabel}"
-                    Style="{StaticResource SecondaryButton}" Command="{Binding Knowledge.RefreshCommand}"
-                    IsVisible="{Binding Knowledge.Idle}" />
-            <Button Grid.Column="1" Grid.RowSpan="2" Text="Stoppen" Style="{StaticResource SecondaryButton}"
-                    Command="{Binding Knowledge.CancelCommand}" IsVisible="{Binding Knowledge.Busy}" />
-            <Button Grid.Column="2" Grid.RowSpan="2" Text="Verwijderen" Style="{StaticResource SecondaryButton}"
-                    SemanticProperties.Description="Lokale kennisbank verwijderen"
-                    Command="{Binding Knowledge.RemoveCommand}" IsVisible="{Binding Knowledge.HasFiles}"
-                    IsEnabled="{Binding Knowledge.Idle}" />
-        </Grid>
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+                    <Label Text="&#xE8F1;" Style="{StaticResource Symbol}" />
+                    <Label Grid.Column="1" Text="{Binding Knowledge.Heading}" FontFamily="OpenSansSemibold" />
+                    <Label Grid.Column="2" Text="{Binding Knowledge.Advice}" Style="{StaticResource MutedLabel}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <Picker ItemsSource="{Binding Knowledge.ModelNames}" SelectedIndex="{Binding Knowledge.ModelIndex}"
+                            IsEnabled="{Binding Knowledge.Idle}" SemanticProperties.Description="Zoekmodel voor de lokale kennisbank" />
+                    <Button Grid.Column="1" Text="{Binding Knowledge.ActionLabel}" Command="{Binding Knowledge.RefreshCommand}"
+                            IsVisible="{Binding Knowledge.Idle}" />
+                    <Button Grid.Column="1" Text="Stoppen" Command="{Binding Knowledge.CancelCommand}" IsVisible="{Binding Knowledge.Busy}" />
+                    <Button Grid.Column="2" Text="Verwijderen" Command="{Binding Knowledge.RemoveCommand}"
+                            SemanticProperties.Description="Lokale kennisbank verwijderen"
+                            IsVisible="{Binding Knowledge.HasFiles}" IsEnabled="{Binding Knowledge.Idle}" />
+                </Grid>
+                <Label Text="{Binding Knowledge.Status}" Style="{StaticResource MutedLabel}" />
+            </VerticalStackLayout>
         </Border>
         <Label Text="{Binding Message}" IsVisible="{Binding HasMessage}" Style="{StaticResource MutedLabel}" />
         <Grid ColumnDefinitions="*,184" Margin="4,8,4,0">

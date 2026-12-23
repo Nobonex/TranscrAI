@@ -47,7 +47,7 @@ public partial class WindowsDictionaryView : ContentView
         content.Children.Add(error);
         var dialog = new Native.ContentDialog
         {
-            Title = existing is null ? "Toevoegen aan woordenboek" : "Woord bewerken",
+            Title = $"{(existing is null ? "Woord toevoegen" : "Woord bewerken")} · {dictionary.Scope}",
             XamlRoot = root, RequestedTheme = view.ActualTheme, Content = content,
             PrimaryButtonText = "Opslaan", CloseButtonText = "Annuleren", DefaultButton = Native.ContentDialogButton.Primary
         };

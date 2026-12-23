@@ -31,8 +31,16 @@
                                         SemanticProperties.Description="Sessie verwijderen"
                                         Command="{Binding DeleteSessionCommand, Source={RelativeSource AncestorType={x:Type vm:WorkspaceViewModel}}, x:DataType=vm:WorkspaceViewModel}" />
                             </Grid>
-                            <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
-                                   SemanticProperties.Description="Sessietitel" IsVisible="{Binding HasTranscript}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasTranscript}">
+                                <Entry Text="{Binding Title}" Placeholder="Naam van de opname" IsReadOnly="{Binding Busy}"
+                                       SemanticProperties.Description="Sessietitel" />
+                                <Button Grid.Column="1" Text="Naar pc" Command="{Binding TransferCommand}"
+                                        IsEnabled="{Binding CanEdit}" />
+                            </Grid>
+                            <Label Text="{Binding TransferStatus}" Style="{StaticResource MutedLabel}"
+                                   IsVisible="{Binding HasTransferStatus}" FontSize="14" />
+                            <Button Text="Overdracht annuleren" IsVisible="{Binding TransferCommand.IsRunning}"
+                                    Command="{Binding CancelTransferCommand}" />
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{OnPlatform WinUI=False, Default=True}">
                             <Label Text="{Binding AudioStatus}" Style="{StaticResource MutedLabel}"
@@ -127,10 +135,10 @@
                                     BackgroundColor="{AppThemeBinding Light={StaticResource LightTint}, Dark={StaticResource DarkTint}}"
                                     IsEnabled="{Binding CanEdit, Source={RelativeSource AncestorType={x:Type vm:SessionDetailViewModel}}, x:DataType=vm:SessionDetailViewModel}">
                                 <VerticalStackLayout Spacing="6">
-                                    <Label Text="Mogelijke tweede stem · controleer vóór toevoegen" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding SuggestionHeading}" FontFamily="OpenSansSemibold" />
                                     <Label Text="{Binding Suggestion}" FontFamily="Caladea" FontSize="20" />
                                     <FlexLayout Wrap="Wrap">
-                                        <Button Text="Toevoegen" Command="{Binding AddSuggestionCommand}" Margin="0,0,8,4" />
+                                        <Button Text="{Binding SuggestionAction}" Command="{Binding AddSuggestionCommand}" Margin="0,0,8,4" />
                                         <Button Text="Negeren" Command="{Binding DismissSuggestionCommand}" />
                                     </FlexLayout>
                                 </VerticalStackLayout>

@@ -29,13 +29,18 @@
                                SemanticProperties.HeadingLevel="Level1" ToolTipProperties.Text="{Binding SessionTitle}" />
                         <Label Grid.Column="1" Text="{Binding Status}" Style="{StaticResource Field}" />
                     </Grid>
-                    <Grid ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="8"
+                    <Grid ColumnDefinitions="3*,2*,228" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8"
                           IsVisible="{Binding IsPreparingNew}">
                         <Label Text="Titel" Style="{StaticResource Field}" />
                         <Entry Grid.Row="1" Text="{Binding ManualSetup.Title}" Placeholder="Naam van de opname" SemanticProperties.Description="Titel" />
                         <Label Grid.Column="1" Text="Taal" Style="{StaticResource Field}" />
                         <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Model.Languages}" SelectedIndex="{Binding Model.LanguageIndex}"
                                 IsEnabled="{Binding Model.CanSelectModel}" SemanticProperties.Description="Transcriptietaal" />
+                        <Label Grid.Column="2" Text="Woordenboek" Style="{StaticResource Field}" />
+                        <Button Grid.Row="1" Grid.Column="2" Text="{Binding VocabularyLabel, StringFormat='{0}  ›'}"
+                                LineBreakMode="TailTruncation" Command="{Binding ChooseVocabularyCommand}"
+                                ToolTipProperties.Text="Projecttermen gebruiken zonder de opname te koppelen"
+                                SemanticProperties.Description="{Binding VocabularyLabel, StringFormat='Woordenboek kiezen: {0}'}" />
                     </Grid>
                     <!-- Keep each two-way picker bound to its own devices. WinUI writes its
                          current selection back while swapping a picker's binding context. -->
@@ -54,9 +59,9 @@
                         </Grid>
                         <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12" IsVisible="{Binding Model.Speakers.Ready}">
                             <Label Text="&#xE716;" Style="{StaticResource Symbol}" />
-                            <Label Grid.Column="1" Text="Sprekers onderscheiden" Style="{StaticResource Field}" />
-                            <Switch Grid.Column="2" IsToggled="{Binding Model.Speakers.Enabled}" SemanticProperties.Description="Sprekers onderscheiden na afloop"
-                                    ToolTipProperties.Text="Sprekers onderscheiden na afloop" />
+                            <Label Grid.Column="1" Text="Meerdere sprekers" Style="{StaticResource Field}" />
+                            <Switch Grid.Column="2" IsToggled="{Binding Model.Speakers.Enabled}" SemanticProperties.Description="Meerdere sprekers"
+                                    ToolTipProperties.Text="Sprekers en tekst controleren na afloop" />
                         </Grid>
                     </VerticalStackLayout>
                     <Label Text="{Binding SessionModelName}" IsVisible="{Binding IsSelectingSources}" Style="{StaticResource MutedLabel}" />
@@ -173,7 +178,7 @@
                     <Button Text="{Binding TransportLabel}" Command="{Binding TogglePauseCommand}" MinimumWidthRequest="104" MinimumHeightRequest="48" Style="{StaticResource SecondaryButton}" />
                     <Button Text="Stoppen" Command="{Binding StopCommand}" MinimumWidthRequest="116" MinimumHeightRequest="48" Style="{StaticResource PrimaryButton}" />
                 </HorizontalStackLayout>
-                <Button Grid.Column="1" Text="Sprekerlabels overslaan" Command="{Binding SkipSpeakersCommand}"
+                <Button Grid.Column="1" Text="Controle overslaan" Command="{Binding SkipSpeakersCommand}"
                         IsVisible="{Binding AnalyzingSpeakers}" />
                 <Button Grid.Column="1" Text="Grammatica overslaan" Command="{Binding SkipGrammarCommand}"
                         IsVisible="{Binding CorrectingGrammar}" />

@@ -57,7 +57,8 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
     });
 
     internal Task ReadAvailableAsync(SpeechModelOption option, string language, IReadOnlyList<TranscriptTrack> tracks,
-        Dictionary<string, SpeechCursor?> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default) =>
+        Dictionary<string, SpeechCursor?> positions, Action<TranscriptSegment> publish, CancellationToken cancellationToken = default,
+        bool conversation = false, Vocabulary? words = null) =>
         Task.Run(async () =>
         {
             await _processing.WaitAsync(cancellationToken);
@@ -65,7 +66,7 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
             {
                 var detector = _detector ??= await LoadDetectorAsync(cancellationToken);
                 var engine = GetEngine(option, cancellationToken);
-                var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
+                var vocabulary = words ?? CurrentVocabulary;
                 foreach (var track in tracks)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -105,10 +106,10 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
                                     CheckLanguage = language == "nl" && DutchTranscript.LooksEnglish(corrected)
                                 }.Correct(corrected));
                             }
-                        }, cancellationToken, cursor.TrackId);
+                        }, cancellationToken, cursor.TrackId, conversation);
                         foreach (var segment in segments)
                             publish(segment);
-                    }, cancellationToken);
+                    }, cancellationToken, conversation);
                     if (track.Complete)
                     {
                         var tail = cursor.LastSpeechEnd == TimeSpan.Zero ? "" :
@@ -144,32 +145,32 @@ public sealed class LocalTranscription(LocalSpeechModel model, PersonalDictionar
         }
     }
 
+    internal Vocabulary CurrentVocabulary => dictionary?.Current ?? Vocabulary.Empty;
+
     internal async Task<string> ReadOverlapAsync(SpeechModelOption option, string language,
-        TranscriptTrack track, TimeSpan start, TimeSpan end, CancellationToken token)
+        TranscriptTrack track, TimeSpan start, TimeSpan end, CancellationToken token, Vocabulary? review = null)
     {
         await _processing.WaitAsync(token);
         try
         {
-            using var reader = new WaveFileReader(track.File);
-            var format = reader.WaveFormat;
-            var first = Math.Max(0, (long)((start - track.Offset).TotalSeconds * format.SampleRate));
-            var last = Math.Min(reader.Length / format.BlockAlign,
-                (long)((end - track.Offset).TotalSeconds * format.SampleRate));
-            if (last - first < format.SampleRate / 2)
+            if (review is null && end - start > TimeSpan.FromSeconds(MaxOverlapSeconds))
+                end = start + TimeSpan.FromSeconds(MaxOverlapSeconds);
+            var samples = SpeechAudio.ReadClip(track.File, start - track.Offset, end - track.Offset);
+            if (samples.Length == 0 || (review is null && samples.Length < SampleRate / 2))
                 return "";
-            reader.Position = first * format.BlockAlign;
-            var frames = Math.Min(last - first, MaxOverlapSeconds * (long)format.SampleRate);
-            var buffer = new byte[checked((int)(frames * format.BlockAlign))];
-            reader.ReadExactly(buffer);
-            var samples = SpeechAudio.ToMono16k(buffer, format);
+            if (review is not null)
+                SpeechAudio.PrepareReview(samples);
             var pieces = new List<string>();
-            var vocabulary = dictionary?.Current ?? Vocabulary.Empty;
+            var vocabulary = review ?? CurrentVocabulary;
             await GetEngine(option, token).RecognizeAsync(samples, language, vocabulary, (_, _, text) =>
             {
                 if (IsSpeech(text.Trim()))
                     pieces.Add(text.Trim());
             }, token);
-            return vocabulary.Apply(string.Join(" ", pieces));
+            var text = string.Join(" ", pieces);
+            if (!option.AutomaticOnly && vocabulary.LooksLikeEcho(text))
+                return "";
+            return review is null ? vocabulary.Apply(text) : text;
         }
         finally { _processing.Release(); }
     }

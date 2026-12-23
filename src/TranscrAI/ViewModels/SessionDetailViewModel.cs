@@ -16,7 +16,7 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
 {
     public TimeSpan Offset => segment.Offset;
     public string Source => segment.Source;
-    public string Label => segment.Label;
+    public string Label => (segment with { ReplacementSuggestion = ReplacesPassage ? Suggestion : null }).Label;
     [ObservableProperty]
     public partial bool IsMatch { get; internal set; }
 
@@ -34,10 +34,13 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     } = segment.Text;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSuggestion))]
-    public partial string? Suggestion { get; private set; } = segment.OverlapSuggestion;
+    [NotifyPropertyChangedFor(nameof(HasSuggestion), nameof(Label))]
+    public partial string? Suggestion { get; private set; } = segment.ReplacementSuggestion ?? segment.OverlapSuggestion;
 
     public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
+    private bool ReplacesPassage => segment.ReplacementSuggestion is not null;
+    public string SuggestionHeading => ReplacesPassage ? "Alternatieve transcriptie" : "Mogelijke tweede stem";
+    public string SuggestionAction => ReplacesPassage ? "Vervangen" : "Toevoegen";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOriginal))]
@@ -69,7 +72,10 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     {
         if (!HasSuggestion)
             return;
-        Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
+        if (ReplacesPassage)
+            ApplyCorrection(Suggestion!);
+        else
+            Text = $"{Text.TrimEnd()}\n{Suggestion}".Trim();
         DismissSuggestion();
     }
 
@@ -84,7 +90,8 @@ public sealed partial class EditablePassage(TranscriptSegment segment, Action ch
     {
         Text = Text.Trim(),
         OriginalText = OriginalText == Text.Trim() ? null : OriginalText,
-        OverlapSuggestion = Suggestion,
+        OverlapSuggestion = ReplacesPassage ? null : Suggestion,
+        ReplacementSuggestion = ReplacesPassage ? Suggestion : null,
         CheckLanguage = segment.CheckLanguage && DutchTranscript.LooksEnglish(Text)
     };
 }
@@ -94,6 +101,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
 #if WINDOWS
     PersonalDictionary vocabulary,
     ModelsViewModel models,
+#elif ANDROID
+    PhoneTransferViewModel transfer,
 #endif
     IPreferences preferences) : ObservableObject
 {
@@ -151,8 +160,39 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         $"{item.Model.Name} · {item.Language switch { "en" => "Engels", "auto" => "Automatisch", _ => "Nederlands" }}").ToArray();
     public DocumentViewModel Documents { get; } = documents;
     public bool HasTranscript => _saved is not null;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTransferStatus))]
+    public partial string? TransferStatus { get; private set; }
+    public bool HasTransferStatus => !string.IsNullOrEmpty(TransferStatus);
+
+#if ANDROID
+    internal void RefreshTransfer() => TransferStatus = !HasEdits && _saved is { } document
+        ? transfer.ProgressFor(document.Revision) : null;
+#endif
 #if WINDOWS
     public DictionaryViewModel Dictionary { get; } = new(vocabulary);
+
+    private Task<NotebookProject?> VocabularyProjectAsync() =>
+        ProjectVocabulary.ForSessionAsync(_session!.Folder, _manifest?.VocabularyProjectId);
+
+    internal async Task<DictionaryViewModel?> SessionDictionaryAsync()
+    {
+        // Adding a word from a transcript always targets that recording. The
+        // dictionary screen may still be showing an unrelated project.
+        var target = new DictionaryViewModel(vocabulary);
+        try
+        {
+            await target.SelectAsync(await VocabularyProjectAsync());
+            if (!target.HasError)
+                return target;
+        }
+        catch (Exception ex) when (NotebookStore.IsStorageError(ex)) { }
+        Status = ProjectVocabulary.ReadError;
+        return null;
+    }
+
+    private async Task<Vocabulary> SessionWordsAsync() =>
+        await vocabulary.ForRecordingAsync((await VocabularyProjectAsync())?.Id);
 
     internal void WordSaved() => Status = "Woord opgeslagen in het woordenboek.";
 
@@ -207,6 +247,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (HasTranscript && !Busy && !HasEdits)
         {
             HasEdits = true;
+            TransferStatus = null;
             Status = "Gewijzigd · wordt bewaard bij het verlaten van het transcript.";
         }
     }
@@ -313,12 +354,15 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             Passages.Add(new EditablePassage(segment, MarkEdited));
         HasEdits = false;
         AudioOptionsExpanded = !HasTranscript || HasInterruptions;
+#if ANDROID
+        RefreshTransfer();
+#endif
         LoadAudioFiles();
         NotifyTranscript();
         if (HasInterruptions && (_manifest is not null || HasAudio))
             Status = "De opname bevat een onderbreking. Controleer het transcript en de beschikbare audio.";
         else if (Passages.Any(p => p.HasSuggestion))
-            Status = "Zoek op ‘overlap’ om mogelijke aanvullingen te controleren. Alleen toegevoegde tekst gaat mee in documenten.";
+            Status = "Er zijn voorstellen voor de gemarkeerde passages.";
         else if (_saved?.Segments.Any(s => s.CheckLanguage) == true)
             Status = "Mogelijk Engels herkend. Zoek op ‘controleer taal’ om de passages na te lopen.";
         else if (HasTranscript && Passages.Count == 0)
@@ -372,7 +416,8 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         Busy = true;
         try
         {
-            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text, cancellation.Token);
+            var (result, message) = await models.CorrectAsync(input, _saved.Language, text => Status = text,
+                cancellation.Token, await SessionWordsAsync());
             if (result is { Changed: > 0 })
             {
                 for (var index = 0; index < result.Segments.Length; index++)
@@ -381,6 +426,10 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
                 HasEdits = true;
             }
             Status = message;
+        }
+        catch (Exception ex) when (NotebookStore.IsStorageError(ex) || ex is ArgumentException)
+        {
+            Status = ProjectVocabulary.ReadError;
         }
         finally
         {
@@ -492,20 +541,32 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             if (HasTranscript && _manifest is not null &&
                 savedTracks.Length < _manifest.Intervals.Sum(interval => interval.Tracks.Count(track => track.File is not null)))
                 throw new InvalidOperationException("Audiofragmenten ontbreken. Het huidige transcript is behouden.");
-            await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token);
-            if (segments.Count == 0)
-                throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");
-            var final = TranscriptSpeakers.Order(segments);
-            if (preferences.Get(SpeakerSettingsViewModel.Key, false))
+            var speakers = preferences.Get(SpeakerSettingsViewModel.Key, false);
+            Vocabulary? words = null;
+#if WINDOWS
+            try { words = await SessionWordsAsync(); }
+            catch (Exception ex) when (NotebookStore.IsStorageError(ex) || ex is ArgumentException)
             {
-                Status = "Sprekers onderscheiden…";
-                final = await analysis.LabelAsync(final, tracks, option, language, token);
+                Status = ProjectVocabulary.ReadError;
+                return;
             }
+#endif
+            await speech.ReadAvailableAsync(option, language, tracks, [], segments.Add, token,
+                conversation: OperatingSystem.IsWindows() && speakers, words: words);
+            var final = TranscriptSpeakers.Order(segments);
+            if (speakers)
+            {
+                Status = OperatingSystem.IsWindows() ? "Sprekers en tekst controleren…" : "Sprekers onderscheiden…";
+                final = await analysis.LabelAsync(final, tracks, option, language, token, words);
+            }
+            if (final.Length == 0)
+                throw new InvalidOperationException("Geen tekst herkend. De audio en eventuele eerdere tekst zijn behouden.");
             token.ThrowIfCancellationRequested();
             var transcript = new TranscriptDocument(Title ?? _session.Title, language, Guid.NewGuid(), final)
                 { SpeechModelId = option.Id };
             await recordings.SaveTranscriptAsync(folder, transcript);
             _saved = transcript;
+            TransferStatus = null;
             SearchText = null;
             Passages.Clear();
             foreach (var segment in transcript.Segments)
@@ -642,6 +703,65 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
     private bool CanExportAudio() => ShowsAudioExport && !Busy;
 
     [RelayCommand]
+    private void CancelTransfer() => TransferCommand.Cancel();
+
+    [RelayCommand]
+    private async Task TransferAsync(CancellationToken token)
+    {
+#if ANDROID
+        if (!CanSave() || _session is not { } session || (HasEdits && !await TrySaveAsync()))
+            return;
+        Busy = true;
+        try
+        {
+            var page = Application.Current!.Windows.First().Page!;
+            const string text = "Alleen transcript", withAudio = "Transcript en audio", file = "Sessie als bestand opslaan";
+            var destination = transfer.Paired
+                ? await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null,
+                    HasAudio ? new[] { text, withAudio, file } : new[] { text, file })
+                : await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null, "Pc koppelen", file);
+            if (destination == "Pc koppelen")
+            {
+                await transfer.PairCommand.ExecuteAsync(null);
+                if (!transfer.Paired)
+                {
+                    Status = transfer.Status;
+                    return;
+                }
+                destination = await page.DisplayActionSheetAsync("Naar pc", "Annuleren", null,
+                    HasAudio ? new[] { text, withAudio } : new[] { text });
+            }
+            if (destination == file)
+            {
+                var selection = HasAudio
+                    ? await page.DisplayActionSheetAsync("Sessiebestand · onversleuteld", "Annuleren", null, text, withAudio)
+                    : await page.DisplayAlertAsync("Sessiebestand opslaan?", "Het bestand bevat het onversleutelde transcript.",
+                        "Opslaan", "Annuleren") ? text : null;
+                if (selection is not (text or withAudio))
+                    return;
+                var name = FormattableString.Invariant($"TranscrAI-{session.CreatedAt:yyyyMMdd-HHmmss}.transcrai");
+                var revision = _saved!.Revision;
+                var saved = await AndroidAudioExport.SaveAsync(name, "application/octet-stream",
+                    (stream, ct) => SessionPackage.WriteAsync(session.Folder, revision, selection == withAudio, stream, ct), token);
+                if (saved is not null)
+                    Status = $"Opgeslagen: {saved}";
+                return;
+            }
+            if (destination is not (text or withAudio))
+                return;
+            token.ThrowIfCancellationRequested();
+            await transfer.QueueAsync(session.Folder, _saved!.Revision, destination == withAudio);
+        }
+        catch (OperationCanceledException) { Status = "Overdracht geannuleerd."; }
+        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (Exception) { Status = "Overdracht mislukt. Controleer de sessie en probeer opnieuw."; }
+        finally { Busy = false; }
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
+    [RelayCommand]
     private void CancelAudioExport() => ExportAudioCommand.Cancel();
 
     [RelayCommand(CanExecute = nameof(CanExportAudio))]
@@ -740,12 +860,19 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         if (_session is null || Busy || !HasAudio)
             return;
         var page = Application.Current!.Windows.First().Page!;
-        if (!await page.DisplayAlertAsync("Audio verwijderen?", "Terugluisteren en opnieuw transcriberen zijn daarna niet mogelijk.",
-                "Audio verwijderen", "Annuleren"))
+        var message = "Terugluisteren en opnieuw transcriberen zijn daarna niet mogelijk.";
+#if ANDROID
+        if (transfer.Pending)
+            message += " Wachtende overdrachten met deze audio vervallen.";
+#endif
+        if (!await page.DisplayAlertAsync("Audio verwijderen?", message, "Audio verwijderen", "Annuleren"))
             return;
         ClosePlayback();
         try
         {
+#if ANDROID
+            await transfer.ForgetAsync(_session.Folder, audioOnly: true);
+#endif
             recordings.RemoveTemporaryAudio(_session.Folder);
             LoadAudioFiles();
             Status = "Audio verwijderd.";
@@ -759,7 +886,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             SessionUpdated?.Invoke();
 #endif
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { Status = "Audio kon niet volledig worden verwijderd."; }
     }
 
@@ -778,6 +905,9 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
         }
         else
             message = "De lokale audio, het transcript, je notities en de concepten worden verwijderd. Subpagina’s en geëxporteerde bestanden buiten de sessiemap blijven staan.";
+#elif ANDROID
+        if (transfer.Pending)
+            message += " Wachtende overdrachten van deze sessie vervallen.";
 #endif
         if (!await page.DisplayAlertAsync(title, message, "Verwijderen", "Annuleren"))
             return false;
@@ -794,6 +924,7 @@ public partial class SessionDetailViewModel(LocalRecordings recordings, LocalTra
             var store = NotebookStore.ForFolder(_session.Folder);
             await store.DeleteAsync(NotebookStore.Id(_session.Folder), Notes?.LastSaved, recordings.DeleteSession);
 #else
+            await transfer.ForgetAsync(_session.Folder);
             recordings.DeleteSession(_session.Folder);
 #endif
             return true;

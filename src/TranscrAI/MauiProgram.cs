@@ -1,6 +1,9 @@
 using Microsoft.Maui.LifecycleEvents;
 using TranscrAI.Services;
 using TranscrAI.ViewModels;
+#if ANDROID
+using ZXing.Net.Maui.Controls;
+#endif
 
 namespace TranscrAI;
 
@@ -20,6 +23,8 @@ public static class MauiProgram
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton<ThemePreferences>();
 #if ANDROID
+        builder.UseBarcodeReader();
+        builder.Services.AddSingleton<PhoneTransferViewModel>();
         builder.Services.AddSingleton<IAudioDevices, AndroidAudioDevices>();
         builder.Services.AddSingleton<IAudioCapture, AndroidAudioCapture>();
         // The foreground service outlives a recreated activity. Its controls and

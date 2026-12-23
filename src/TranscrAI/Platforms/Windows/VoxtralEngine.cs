@@ -29,7 +29,8 @@ internal sealed class VoxtralEngine : LocalSpeechEngine
     }
 
     public override Task RecognizeAsync(ReadOnlyMemory<float> samples, string language, Vocabulary vocabulary,
-        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0)
+        Action<TimeSpan, TimeSpan, string> publish, CancellationToken token, long trackId = 0,
+        bool conversation = false)
     {
         if (language != "auto")
             throw new InvalidOperationException("Voxtral herkent de taal automatisch.");

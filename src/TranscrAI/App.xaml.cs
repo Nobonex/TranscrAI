@@ -29,6 +29,7 @@ public partial class App : Application
         var window = new Window(page) { Title = "TranscrAI" };
         window.Resumed += async (_, _) =>
         {
+            _ = page.ViewModel.Transfer.DeliverAsync();
             _ = page.ViewModel.Updates.CheckWhenActiveAsync();
             await page.ViewModel.Capture.Setup.RefreshRecordingAccessAsync();
         };
@@ -48,6 +49,7 @@ public partial class App : Application
         window.Destroying += (_, _) =>
         {
             tray.RemoveIcon();
+            page.ViewModel.Transfer.Close();
             page.FloatingMenu?.Dispose();
             page.ViewModel.Teams.Stop();
             page.ViewModel.Sharing.Knowledge.Close();
@@ -65,6 +67,8 @@ public partial class App : Application
         window.Created += (_, _) =>
         {
             _ = Task.Run(() => NoteDictation.RemoveAbandoned(FileSystem.CacheDirectory));
+            page.ViewModel.Transfer.SessionsChanged += () => _ = page.ViewModel.ReloadSessionsAsync();
+            _ = page.ViewModel.Transfer.StartAsync();
             page.ViewModel.Sharing.Knowledge.Start();
             _ = page.ViewModel.Updates.CheckCommand.ExecuteAsync(null);
             if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window native)

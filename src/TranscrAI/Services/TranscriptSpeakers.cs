@@ -81,11 +81,14 @@ internal static class TranscriptSpeakers
         return interruptions;
     }
 
-    internal static bool AddsWords(string original, string alternative)
+    internal static bool AddsWords(string original, string alternative, bool shortReply = false)
     {
         static string[] Words(string value) => value.ToLowerInvariant()
             .Split([' ', '\t', '\n', '\r', ',', '.', '!', '?', ':', ';'], StringSplitOptions.RemoveEmptyEntries);
         var candidate = Words(alternative);
+        if (shortReply && candidate.Length is 1 or 2)
+            return candidate.All(word => word.Any(char.IsLetterOrDigit)) &&
+                !candidate.Intersect(Words(original)).Any();
         return candidate.Length >= 3 && candidate.Except(Words(original)).Count() >= Math.Max(2, candidate.Length / 3);
     }
 }

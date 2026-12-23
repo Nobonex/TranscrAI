@@ -15,6 +15,12 @@ public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Te
     public string? OverlapSuggestion { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReplacementSuggestion { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Recovered { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OriginalText { get; init; }
 
     internal TranscriptSegment Correct(string text) => text == Text ? this : this with
@@ -29,5 +35,6 @@ public sealed record TranscriptSegment(TimeSpan Offset, string Source, string Te
     [JsonIgnore]
     public string DisplaySource => Source +
         (MultipleSpeakers ? " · meerdere sprekers" : Speaker is { } id ? $" · Spreker {id}" : "") +
-        (Overlap ? " · overlap" : "") + (CheckLanguage ? " · controleer taal" : "");
+        (Overlap ? " · overlap" : "") + (CheckLanguage ? " · controleer taal" : "") +
+        (Recovered ? " · herkende reactie" : "") + (ReplacementSuggestion is null ? "" : " · alternatief");
 }

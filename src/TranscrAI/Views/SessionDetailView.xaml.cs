@@ -46,7 +46,8 @@ public partial class SessionDetailView : ContentView
                 $"Selecteer maximaal {Services.VocabularyEntry.Limit} tekens op één regel.", "Sluiten");
             return;
         }
-        if (await WindowsDictionaryView.EditAsync(this, detail.Dictionary, selection: selection, passage: passage))
+        if (await detail.SessionDictionaryAsync() is { } target &&
+            await WindowsDictionaryView.EditAsync(this, target, selection: selection, passage: passage))
             detail.WordSaved();
 #else
         await Task.CompletedTask;

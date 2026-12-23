@@ -61,4 +61,55 @@ internal static class SpeechAudio
         }
         return output;
     }
+
+    // Review reads the original WAV rather than replaying the live VAD decisions.
+    // Even a long turn or an invalid timestamp must never allocate a whole recording.
+    internal static float[] ReadClip(string file, TimeSpan start, TimeSpan end)
+    {
+        using var reader = new WaveFileReader(file);
+        var format = reader.WaveFormat;
+        if (format.BlockAlign <= 0 || format.SampleRate <= 0 ||
+            (long)format.BlockAlign * format.SampleRate > 16 * 1024 * 1024)
+            throw new InvalidDataException("Ongeldig audioformaat.");
+        var first = Math.Max(0, (long)(start.TotalSeconds * format.SampleRate));
+        var last = Math.Min(reader.Length / format.BlockAlign, (long)(end.TotalSeconds * format.SampleRate));
+        if (last - first < format.SampleRate / 5)
+            return [];
+        reader.Position = first * format.BlockAlign;
+        var frames = Math.Min(last - first, SpeechWindow.MaxSamples * (long)format.SampleRate / SampleRate);
+        var buffer = new byte[checked((int)(frames * format.BlockAlign))];
+        reader.ReadExactly(buffer);
+        return ToMono16k(buffer, format);
+    }
+
+    // Only the independent review pass sees this filtered copy. Attenuate rumble
+    // below ~65 Hz and smooth the gain through quiet 20 ms frames, never hard-gate.
+    internal static void PrepareReview(Span<float> samples)
+    {
+        const int frame = SampleRate / 50;
+        if (samples.Length == 0)
+            return;
+        float low = 0, peak = 0;
+        var levels = new float[(samples.Length + frame - 1) / frame];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            low += .025f * (samples[i] - low);
+            samples[i] -= low;
+            peak = Math.Max(peak, Math.Abs(samples[i]));
+            levels[i / frame] += samples[i] * samples[i];
+        }
+        if (peak == 0)
+            return;
+        var sorted = levels.ToArray();
+        Array.Sort(sorted);
+        var floor = Math.Min(sorted[sorted.Length / 10], sorted[^1] / 100);
+        var gain = Math.Clamp(.35f / peak, 1, 12);
+        float envelope = 1;
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var target = levels[i / frame] <= 2 * floor ? .6f : 1f;
+            envelope += (target - envelope) * (target > envelope ? .025f : .002f);
+            samples[i] = Math.Clamp(samples[i] * gain * envelope, -1, 1);
+        }
+    }
 }

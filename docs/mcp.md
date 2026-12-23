@@ -48,13 +48,20 @@ Een opnamenotitie en het bijbehorende transcript hebben elk een eigen projectkeu
 
 ## Lokale kennisbank
 
-Open **Koppelingen → MCP → Lokale kennisbank** op Windows en kies **Downloaden**. TranscrAI haalt [Multilingual E5 Base](https://huggingface.co/intfloat/multilingual-e5-base/tree/d128750597153bb5987e10b1c3493a34e5a4502a/onnx) en de bijbehorende tokenizer op (samen 1,13 GB, MIT). De app controleert beide bestanden op grootte en SHA-256. Daarna werken indexeren en zoeken offline. Voor MCP is geen Qwen-model nodig. De eerste vraag kan enkele seconden duren. De app en de MCP-server houden E5 elk tot twee minuten na het laatste gebruik in het geheugen. Voor een woordzoekopdracht in een bijgewerkte index hoeft E5 niet te starten.
+Open **Koppelingen → MCP → Lokale kennisbank** op Windows. Kies een zoekmodel en bevestig met **Downloaden**:
+
+- **Licht · [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small/tree/ccc66d3bcd826f577e26b9a4072cc5fe3a7ad6a3/onnx)** (487 MB). Gebruikt minder geheugen en kan bij een complexe vraag een relevante passage missen.
+- **Standaard · [Multilingual E5 Base](https://huggingface.co/intfloat/multilingual-e5-base/tree/d128750597153bb5987e10b1c3493a34e5a4502a/onnx)** (1,13 GB). De app adviseert Base vanaf 16 GB RAM én 8 logische processors. Anders adviseert ze Small, ook als het geheugen onbekend is.
+
+Het advies bepaalt de eerste selectie. Een bestaande installatie houdt haar model. De downloadgrootte omvat het model en de bijbehorende tokenizer (MIT). De app controleert beide bestanden op grootte en SHA-256. Daarna werken indexeren en zoeken offline. Voor MCP is geen Qwen-model nodig. De eerste vraag kan enkele seconden duren. De app en de MCP-server houden E5 elk tot twee minuten na het laatste gebruik in het geheugen. Voor een woordzoekopdracht in een bijgewerkte index hoeft E5 niet te starten.
+
+**Model wisselen.** Kies het andere model en bevestig de wissel. TranscrAI bouwt eerst een aparte index op. Hiervoor is tijdelijk ruimte nodig voor beide modellen en beide indexen. Na afloop gebruikt ook een draaiende MCP-server van deze versie bij de volgende zoekopdracht het nieuwe model. De app verwijdert dan het vorige model. Bij annuleren of een mislukte wissel blijft de oude index actief. Een voltooide download kan bij een volgende poging worden hergebruikt.
 
 **Wat wordt geïndexeerd?** De lokale chat mag ook privéprojecten en losse notities en opnames gebruiken. De kennisbank verwerkt daarom alle opgeslagen notitietekst en definitieve transcriptpassages. De MCP-server beperkt de zoekruimte vóór het rangschikken tot de op dat moment gedeelde bronnen en controleert de gevonden passages opnieuw bij het uitlezen. De koppeling van de opname en die van de notitie blijven onafhankelijk. Een externe AI-dienst kan tekst ontvangen via je MCP-client.
 
 **Beheer.** Bij het starten van de Windows-app en na opgeslagen wijzigingen werkt de app de index op de achtergrond bij. Tijdens een opname wacht de automatische taak. Met **Index bijwerken** voer je zelf een volledige controle uit. TranscrAI berekent alleen ontbrekende vectoren. Ook bij zoeken controleert TranscrAI de actuele bronnen en vult het ontbrekende fragmenten aan, zodat je bij een gesloten app via MCP kunt zoeken. Verouderde fragmenten doen direct niet meer mee en verdwijnen bij de volgende volledige controle uit de index.
 
-Het bestand `knowledge.db` in de appgegevens bevat vectoren en een woordindex. Behandel het als gevoelige informatie. De database is niet afzonderlijk versleuteld. **Verwijderen** verwijdert de index en het E5-model en laat de bronbestanden en projectrechten staan. De gewone zoekfuncties blijven bruikbaar.
+Het bestand `knowledge.db` in de appgegevens bevat vectoren en een woordindex. Behandel het en de tijdelijke `knowledge.db.next` als gevoelige informatie. De database is niet afzonderlijk versleuteld. **Verwijderen** verwijdert de index, tijdelijke index en gedownloade E5-modellen en laat de bronbestanden en projectrechten staan. De gewone zoekfuncties blijven bruikbaar.
 
 ### Vragen stellen via MCP
 
@@ -78,7 +85,7 @@ Controleer een treffer via `get_page(pageId)` of `get_transcript(recordingId, of
 
 ### Werking en tests
 
-De app splitst notities en afzonderlijke transcriptpassages in stukken van maximaal 560 UTF-16-code-eenheden, bij voorkeur op witruimte. Herhaalde identieke fragmenten met dezelfde spreker binnen een bron leveren één treffer op. E5 verwerkt maximaal 512 tokens met de voorvoegsels `query: ` en `passage: `. De database combineert SQLite FTS5 (BM25) en exacte cosinusvergelijking over 768 genormaliseerde waarden per fragment met Reciprocal Rank Fusion. BM25 gebruikt de woordfrequenties en de gemiddelde fragmentlengte in E5-tokens binnen de toegestane bronselectie. De zoektijd groeit met de omvang van de gekozen bronnen.
+De app splitst notities en afzonderlijke transcriptpassages in stukken van maximaal 560 UTF-16-code-eenheden, bij voorkeur op witruimte. Herhaalde identieke fragmenten met dezelfde spreker binnen een bron leveren één treffer op. E5 verwerkt maximaal 512 tokens met de voorvoegsels `query: ` en `passage: `. De database combineert SQLite FTS5 (BM25) en exacte cosinusvergelijking over 384 (Small) of 768 (Base) genormaliseerde waarden per fragment met Reciprocal Rank Fusion. BM25 gebruikt de woordfrequenties en de gemiddelde fragmentlengte in E5-tokens binnen de toegestane bronselectie. De zoektijd groeit met de omvang van de gekozen bronnen.
 
 Voer vanuit de repomap uit met .NET 11.
 
@@ -88,7 +95,7 @@ dotnet run --file scripts/test-knowledge.cs
 dotnet run --file scripts/test-recording-chat.cs
 ```
 
-Geef voor de Nederlandse proef met het echte model aan de tweede opdracht ook `-- "<map met model.onnx en tokenizer.json>"` mee. De scripts downloaden zelf geen model.
+Geef voor de Nederlandse proef met Small of Base aan de tweede opdracht ook `-- "<map met model.onnx en tokenizer.json>"` mee. Geef aan de eerste opdracht `-- "<map Base>" "<map Small>"` mee voor een aparte proef met een draaiende MCP-server. Die proef meet het privégeheugen van beide testprocessen na een zoekopdracht met elk model. De scripts gebruiken tijdelijke kopieën en downloaden zelf geen model.
 
 ## Gereedschappen
 

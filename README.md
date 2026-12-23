@@ -118,7 +118,9 @@ De eerste keer opent de installatiewizard. Je kunt zonder account doorgaan, **Ov
 
 Onder **Modellen** kun je de keuzes voor transcriptie, chat, grammatica en sprekers aanpassen. Hier staan ook de processor, het geïnstalleerde geheugen en de grafische kaarten. Het advies gebruikt de taalvoorkeur, het RAM en het aantal logische processors. De lokale modellen draaien op de CPU. **Advies toepassen** selecteert de modellen. Je start downloads zelf. Controleer de wizard en adviesregels met `dotnet run --file scripts/test-setup.cs` en `dotnet run --file scripts/test-model-advice.cs`.
 
-Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** (32 MB), **Base** (60 MB), **Small** (190 MB), **Medium** (539 MB), **large-v3 Turbo** (574 MB), **large-v3** (1,08 GB), **NVIDIA Parakeet TDT 0.6B v3** (671 MB) of **Mistral Voxtral Mini 4B Realtime** (2,83 GB). Whisper ondersteunt Nederlands, Engels en automatische taalherkenning per fragment. Bij korte fragmenten is een vaste taal vaak betrouwbaarder. Parakeet en Voxtral werken uitsluitend met **Automatisch**. Alle combinaties zijn ook beschikbaar bij opnieuw transcriberen. Op Android staan Small, large-v3 en Parakeet onder **Instellingen** en gebruikt alleen Parakeet automatische taalherkenning. Download elk gewenst model eenmalig. Daarna werkt transcriptie lokaal zonder account. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
+Kies via **Modellen** op Windows een lokaal transcriptiemodel: **Whisper Tiny** (32 MB), **Base** (60 MB), **Small** (190 MB), **Medium** (539 MB), **large-v3 Turbo** (574 MB), **large-v3** (1,08 GB), **NVIDIA Parakeet TDT 0.6B v3** (671 MB), **Parakeet Ultra** (671 MB) of **Mistral Voxtral Mini 4B Realtime** (2,83 GB). Whisper ondersteunt Nederlands, Engels en automatische taalherkenning per fragment. Bij korte fragmenten is een vaste taal vaak betrouwbaarder. Beide Parakeet-modellen en Voxtral werken uitsluitend met **Automatisch**. Alle combinaties zijn ook beschikbaar bij opnieuw transcriberen. Op Android staan Small, large-v3 en Parakeet v3 onder **Instellingen** en gebruikt alleen Parakeet automatische taalherkenning. Download elk gewenst model eenmalig. Daarna werkt transcriptie lokaal zonder account. Zie de [licenties en herkomst van de modellen](src/TranscrAI/Resources/Raw/LocalSpeech-Notices.txt).
+
+**Parakeet Ultra (Windows).** Moondream heeft Parakeet v3 verder getraind voor 25 Europese talen, waaronder Nederlands, Engels en Duits. TranscrAI gebruikt de INT8-versie van sherpa-onnx op de CPU. Bij automatische taalkeuze adviseert de wizard Ultra vanaf 8 GB RAM en vier logische processors. Je bestaande modelkeuze blijft behouden. Je kunt v3 en Ultra naast elkaar installeren en afzonderlijk verwijderen.
 
 **Voxtral (Windows 11 x64).** De Windows-build haalt de CPU/Vulkan-runtime van transcribe.cpp 0.6.0 op, controleert SHA-256 en pakt deze met `tar` uit. De map `Voxtral` hoort naast `TranscrAI.exe`. Het Q4_K_M-model wordt apart gedownload. TranscrAI gebruikt een lokaal hulpproces met Vulkan of, als dat niet lukt, de CPU. Op de CPU kan live tekst achterlopen. Twee actieve audiobronnen vragen meer videogeheugen dan één.
 
@@ -180,7 +182,11 @@ Na **Stoppen** rondt de app het transcript af. Via **Naar opname** kun je tijden
 
 ### Persoonlijk woordenboek (Windows)
 
-Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. Gebruik voor dezelfde herkenning steeds één schrijfwijze. De lijst staat lokaal in `woordenboek.json` in de appgegevens.
+Onder **Woordenboek** kun je woorden, namen en korte uitdrukkingen toevoegen, zoeken, aanpassen en verwijderen. Vul bij **Juiste schrijfwijze** bijvoorbeeld `TranscrAI` in en bij **Herkend als** eventueel `trans kraai`. Ook meerdere varianten van dezelfde naam zijn mogelijk, met één regel per variant. De algemene lijst staat lokaal in `woordenboek.json` in de appgegevens.
+
+Kies via **Algemeen** een bestaand project voor vaktermen, bijvoorbeeld `pull request` bij de herkenning `poll request`. Kies dat woordenboek ook bij **Nieuwe opname**. De projectregels hebben voorrang op de algemene regels. De keuze geldt voor de opname en de nacontrole. Ze koppelt de opname niet aan het project en wijzigt geen MCP-toegang. Automatische Teams-opnamen gebruiken het algemene woordenboek.
+
+Bij opnieuw transcriberen, grammatica controleren of een woord toevoegen vanuit een transcript gebruikt TranscrAI het gekoppelde project. Zonder koppeling geldt de oorspronkelijke woordenboekkeuze. Projectwoorden staan in `woordenboek.<project-id>.json`. Een project verwijderen wist ook die lijst. Eerdere transcripties blijven bewaard.
 
 Selecteer in een transcript het verkeerd herkende woord en kies **Woord toevoegen**. Pas de schrijfwijze aan. Met **Ook deze selectie vervangen** corrigeer je meteen die ene vermelding. Andere passages en bestaande opnames worden niet automatisch herschreven. Via **Origineel** kun je een gecorrigeerde passage bekijken en terugzetten.
 
@@ -206,17 +212,27 @@ Schakel **Chat over notities en opnames** in via de wizard of onder **Modellen**
 
 ### Lokale kennisbank voor MCP en chat (Windows)
 
-Onder **Koppelingen → MCP** kun je [Multilingual E5 Base inschakelen](docs/mcp.md#lokale-kennisbank) (1,13 GB). Zo vindt TranscrAI ook passages die andere woorden gebruiken dan je vraag. De globale chat gebruikt deze zoekresultaten naast de bestaande bronselectie. MCP-clients krijgen via `search_knowledge` en `get_context` alleen fragmenten uit gedeelde projecten. De lokale index omvat ook privébronnen. Je kunt de index en het model samen verwijderen met behoud van de notities en opnames.
+Onder **Koppelingen → MCP → Lokale kennisbank** kies je [Multilingual E5 Small (487 MB) of Base (1,13 GB)](docs/mcp.md#lokale-kennisbank). Small vraagt minder geheugen. De app geeft advies voor je pc en behoudt je geïnstalleerde model bij updates. Met **Model wisselen** bouw je de index opnieuw op.
+
+Zo vindt TranscrAI ook passages die andere woorden gebruiken dan je vraag. De globale chat gebruikt deze zoekresultaten naast de bestaande bronselectie. MCP-clients krijgen via `search_knowledge` en `get_context` alleen fragmenten uit gedeelde projecten. De lokale index omvat ook privébronnen. Je kunt de index en de modellen samen verwijderen met behoud van de notities en opnames.
 
 ### Nederlands en meerdere sprekers
 
-TranscrAI gebruikt de meegeleverde Silero-spraakdetectie om stiltes over te slaan en zinnen bij elkaar te houden. Korte aarzelingen blijven in dezelfde passage. Bij aanhoudende spraak verwerkt de app maximaal 16 seconden tegelijk. Daardoor kan live tekst later verschijnen. Bij stoppen verwerkt de app alleen de resterende audio. De tijdmarkeringen blijven gekoppeld aan de oorspronkelijke opname.
+TranscrAI gebruikt de meegeleverde Silero-spraakdetectie om stiltes over te slaan en zinnen bij elkaar te houden. Bij aanhoudende spraak verwerkt de app maximaal 16 seconden tegelijk. Daardoor kan live tekst later verschijnen. Bij stoppen verwerkt de app de resterende audio en bewaart de eerste tekst vóór de optionele controles. De tijdmarkeringen blijven gekoppeld aan de oorspronkelijke opname.
 
-Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse functiewoorden een tweede keer. Losse Engelse termen blijven mogelijk. Zoek in het transcript op **controleer taal** om verdachte passages na te lopen. Als de app helemaal geen tekst vindt, blijft de audio beschikbaar voor herstel of verwijdering.
+Bij een Nederlandstalige opname probeert Whisper een fragment met veel Engelse functiewoorden een tweede keer. Op Windows vervalt deze voorkeur voor Nederlands bij **Meerdere sprekers**. Kies **Automatisch** voor gesprekken waarin de taal wisselt. Zoek in het transcript op **controleer taal** om gemarkeerde passages na te lopen. Als de app helemaal geen tekst vindt, blijft de audio beschikbaar voor herstel of verwijdering.
 
 Gebruik bij een online gesprek de microfoon én systeemgeluid met een hoofdtelefoon. Met **Online gesprek** selecteer je de twee standaardcommunicatieapparaten van Windows. Controleer of je vergaderapp dezelfde apparaten gebruikt. De twee sporen blijven gescheiden. Bij gelijktijdige tekst op beide sporen staat **overlap**. Pauzeren en stoppen kan ook tijdens het bekijken van andere schermen.
 
-Kies onder **Modellen → Sprekers onderscheiden na afloop** (Android: **Nieuwe opname**) eenmalig **Downloaden en inschakelen** (circa 33 MB). Bij volgende opnames en bij opnieuw transcriberen werkt deze optionele analyse lokaal. De app bewaart geen stemprofielen. De nummers zijn schattingen per audiobron en veranderen na een pauze en per blok van vijf minuten. Bij meerdere stemmen in één passage kan de app **meerdere sprekers** tonen. Bij door elkaar praten op één spoor kunnen woorden ontbreken. Bij een duidelijk invallende stem probeert TranscrAI het fragment vanaf die stem opnieuw te herkennen. Zoek in het transcript op **overlap** om mogelijke aanvullingen te controleren. Pas na **Toevoegen** gaat de extra tekst mee in een document. Kies **Audio bewaren** als je later wilt terugluisteren.
+Kies onder **Modellen → Gesprekken met meerdere sprekers** (Android: **Nieuwe opname → Sprekers onderscheiden na afloop**) eenmalig **Downloaden en inschakelen** (circa 33 MB). Bij volgende opnames en bij opnieuw transcriberen werkt deze optionele analyse lokaal. Windows vergelijkt per audiobron duidelijke stukjes spraak uit dezelfde opname om stemmen na een pauze en over blokken van vijf minuten heen hetzelfde nummer te geven. Bij weinig spraak of twijfel kan iemand een nieuw nummer krijgen. De app bewaart geen stemprofielen. Op Android begint de nummering per blok en na een pauze opnieuw met nieuwe nummers.
+
+Op Windows kun je **Meerdere sprekers** bij de opname aan- of uitzetten. Na afloop controleert TranscrAI gericht de audio rond sprekerwissels, ontbrekende reacties, taalwissels en woordenboektermen. Daarvoor gebruikt de app Parakeet Ultra als het is geïnstalleerd, anders het gekozen model. De controle kan bij lange gesprekken enkele minuten duren. **Controle overslaan** behoudt het eerste transcript. De keuze **Audio bewaren** blijft gelden; bij automatische Teams-opnamen blijft de audio tijdelijk.
+
+Een sprekerwissel kan een passage splitsen. Gelijke tekst op microfoon en systeemgeluid telt één keer als ook het geluidspatroon overeenkomt. Een ontbrekende **herkende reactie** vereist dezelfde woorden bij twee uitsneden van de audio. Ook die herkenning kan fouten bevatten. Bij een **alternatief** blijft de eerste tekst staan tot je **Vervangen** kiest.
+
+Bij meerdere stemmen in één passage kan de app **meerdere sprekers** tonen. Bij door elkaar praten op één spoor kunnen woorden ontbreken. Bij een duidelijk invallende stem probeert TranscrAI het fragment vanaf die stem opnieuw te herkennen. Zoek in het transcript op **overlap** om mogelijke aanvullingen te controleren. Pas na **Toevoegen** gaat de extra tekst mee in een document. Kies **Audio bewaren** als je later wilt terugluisteren.
+
+Test de beslisregels met `dotnet run --file scripts/test-conversation.cs`. Voor een lokale audioproef voeg je `-- <appgegevens> <FLEURS-nl_nl-dev> <test_wavs>` toe. Gebruik `15285589950436800967.wav` en [en.wav en de.wav uit de Ultra-export](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/tree/402e1190ce85b9793118ee223db21fb0d12f52db/test_wavs). Installeer vooraf Ultra en de sprekermodellen. Met `--replies` voegt de lokale Windows-stem Zira zachte en overlappende antwoorden toe. Met `--compare <Windows-buildmap>` vergelijkt de proef ook de geïnstalleerde Parakeet v3, Whisper large-v3 en Voxtral.
 
 ### Documenten controleren
 
@@ -239,6 +255,26 @@ TranscrAI zoekt via Windows UI Automation naar de ingeschakelde ophangknop in de
 **Let op** — TranscrAI neemt de microfoon ook op als je in Teams gedempt bent. De systeemopname bevat ook geluid van andere apps op dezelfde uitgang. Teams toont deelnemers geen melding van deze lokale opname. Informeer hen vooraf en vraag waar nodig toestemming.
 
 De logica is zonder Teams te testen met `dotnet run --file scripts/test-teams.cs`. Test op een interactief Windows-bureaublad ook de knopdetectie met `powershell -NoProfile -STA -File scripts/test-teams-window.ps1`. Controleer daarnaast een echt gesprek met een hoofdtelefoon, inclusief beide stemmen, dempen, zelf stoppen en opnieuw deelnemen.
+
+## Van Android naar Windows
+
+De overdracht werkt rechtstreeks via het lokale netwerk, zonder account, cloudopslag of internetverbinding. Houd TranscrAI op de pc open, eventueel in het systeemvak. Sluit beide apparaten aan op hetzelfde lokale IPv4-netwerk.
+
+1. Open op Windows **Koppelingen → Telefoon koppelen**. De QR-code is twee minuten geldig en kan één keer worden gebruikt.
+2. Kies op Android **Instellingen → Naar pc → QR-code scannen**. Geef zo nodig toegang tot de camera en het lokale netwerk. Met **QR-code uit afbeelding** kun je ook een lokaal opgeslagen afbeelding kiezen.
+3. Open een transcript en kies **Naar pc → Alleen transcript**. Met **Transcript en audio** stuur je ook de bewaarde WAV-fragmenten mee. Voor meerdere transcripties tegelijk kies je **Naar pc** in de sessielijst. Die selectie bevat geen audio.
+
+**Opgeslagen op pc** verschijnt na bevestiging door Windows. Open de laatst ontvangen sessie direct via **Koppelingen → Sessie openen**. Alle ontvangen transcripties staan onder **Sessies** met de oorspronkelijke datum, tijdmarkeringen, sprekerlabels en correcties. Concepten, accountgegevens en projecttoegang gaan niet mee. De telefoon behoudt het origineel. Hetzelfde pakket opnieuw versturen laat pc-bewerkingen intact. Een nieuwe versie of een pakket met een andere audiokeuze verschijnt apart.
+
+Onder **Instellingen → Naar pc** kun je nieuwe transcripties automatisch laten versturen. Dit staat standaard uit en verstuurt alleen tekst met sessiegegevens. Bij **Wacht op pc** blijft de opdracht op de telefoon staan. Android bepaalt wanneer de achtergrondtaak mag draaien. Terugkeren naar TranscrAI of **Opnieuw proberen** start ook een poging. Bewerk je intussen de sessie, verstuur de bijgewerkte versie dan opnieuw. **Wachtrij wissen** annuleert wachtende opdrachten en laat de sessies staan.
+
+De app koppelt één telefoon aan één pc. Het certificaat voor de versleutelde verbinding wordt gecontroleerd aan de hand van de QR-code. **Telefoon ontkoppelen** op Windows trekt de toegang in en stopt de ontvanger. **Pc ontkoppelen** op Android verwijdert de lokale koppeling en de wachtrij. Ontkoppel aan beide kanten voordat je opnieuw koppelt.
+
+**Geen verbinding?** Controleer of de apparaten elkaar mogen bereiken. Gastnetwerken blokkeren dit vaak. Sta TranscrAI alleen op een vertrouwd privénetwerk toe in de Windows-firewall (TCP 45731 voor overdracht, UDP 45731 voor terugvinden na een adreswijziging).
+
+**Via USB:** kies op Android in het transcript **Naar pc → Sessie als bestand opslaan**. Bewaar het bestand lokaal, kopieer het naar de pc en kies **Koppelingen → Sessie importeren**. Hiervoor is geen koppeling nodig. Het `.transcrai`-bestand is **onversleuteld** en bevat ook de audio als je die kiest.
+
+Test de overdracht met `dotnet run --file scripts/test-local-transfer.cs`. Zie [Android-acceptatie](docs/android-acceptatie.md) voor de toestelproeven.
 
 ## Android bouwen en installeren
 

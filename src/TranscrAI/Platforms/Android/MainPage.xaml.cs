@@ -21,6 +21,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         BindingContext = viewModel;
         viewModel.PropertyChanged += WorkspaceChanged;
+        viewModel.Transfer.ProgressChanged += viewModel.Detail.RefreshTransfer;
         viewModel.Capture.Passages.CollectionChanged += PassagesChanged;
         viewModel.Capture.PropertyChanged += CaptureChanged;
         ShowPhase();
@@ -29,6 +30,7 @@ public partial class MainPage : ContentPage
     internal void Detach()
     {
         ViewModel.PropertyChanged -= WorkspaceChanged;
+        ViewModel.Transfer.ProgressChanged -= ViewModel.Detail.RefreshTransfer;
         ViewModel.Capture.Passages.CollectionChanged -= PassagesChanged;
         ViewModel.Capture.PropertyChanged -= CaptureChanged;
         // The commands survive Android activity recreation. Retire the old native
@@ -39,6 +41,8 @@ public partial class MainPage : ContentPage
 
     private void WorkspaceChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(ViewModel.ShowsSessions) && !ViewModel.ShowsSessions)
+            ViewModel.Transfer.DismissNotice();
         if (args.PropertyName == nameof(ViewModel.ShowsRecording) && ViewModel.ShowsRecording)
             FollowLatest();
     }
@@ -136,19 +140,18 @@ public partial class MainPage : ContentPage
 
     private async void OpenModelSettings(object? sender, EventArgs e) => await OpenSettingsAsync(ModelSettings);
 
-    private async void OpenUpdateSettings(object? sender, EventArgs e) => await OpenSettingsAsync(null);
+    private async void OpenTransferSettings(object? sender, EventArgs e) => await OpenSettingsAsync(TransferSettings);
 
-    private async Task OpenSettingsAsync(Element? section)
+    private async void OpenUpdateSettings(object? sender, EventArgs e) => await OpenSettingsAsync(UpdateSettings);
+
+    private async Task OpenSettingsAsync(Element section)
     {
         if (!ViewModel.NavigateCommand.CanExecute(WorkspaceSection.Settings))
             return;
         await ViewModel.NavigateCommand.ExecuteAsync(WorkspaceSection.Settings);
         if (!IsLoaded || !ViewModel.ShowsSettings)
             return;
-        if (section is null)
-            await Settings.ScrollToAsync(0, 0, false);
-        else
-            await Settings.ScrollToAsync(section, ScrollToPosition.Start, false);
+        await Settings.ScrollToAsync(section, ScrollToPosition.Start, false);
     }
 
     protected override void OnPropertyChanged(string? propertyName = null)
@@ -202,6 +205,7 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
         MatchStatusBar();
+        _ = ViewModel.Transfer.DeliverAsync();
         _ = ViewModel.Updates.CheckWhenActiveAsync();
         if (ViewModel.ShowsSessions)
             await ViewModel.ReloadSessionsAsync();

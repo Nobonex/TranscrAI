@@ -162,7 +162,7 @@ public partial class WindowsNotebookTree : ContentView
             if (choice == "Project hernoemen")
                 await EditAsync(page, row);
             if (choice == "Project verwijderen" && await page.DisplayAlertAsync("Project verwijderen?",
-                $"De pagina’s van ‘{row.Title}’ gaan met hun subpagina’s naar Losse notities. Opnames worden losgekoppeld. MCP-toegang vervalt.",
+                $"De pagina’s van ‘{row.Title}’ gaan met hun subpagina’s naar Losse notities. Opnames worden losgekoppeld. Het projectwoordenboek wordt verwijderd. MCP-toegang vervalt.",
                 "Verwijderen", "Annuleren"))
                 await workspace.Book.DeleteProjectAsync(row.Id);
         });

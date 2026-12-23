@@ -29,6 +29,12 @@ Check(Select(100, true) == new SpeechWindow(100 * frame, 0, 0), "Isolated click"
 scores.AsSpan(10, 25).Fill(.65f);
 Check(Select(100, true) == new SpeechWindow(47 * frame, 0, 0), "Skip uncertain sound without consuming the next onset");
 Array.Clear(scores);
+scores.AsSpan(20, 3).Fill(.97f);
+Check(Select(100, true).End == 0 && SpeechWindow.Select(samples, scores, true, conversation: true).End == 35 * frame,
+    "Keep a brief confident reply in a conversation");
+scores[20] = scores[21] = .6f;
+Check(SpeechWindow.Select(samples, scores, true, conversation: true).End == 0, "One confident frame alone is insufficient");
+Array.Clear(scores);
 
 // Soft speech bracketed by louder non-speech. A short confident onset can
 // continue below the start threshold, including across a read boundary.
@@ -57,6 +63,10 @@ Check(Select(240) == default, "Keep a short pause between equally soft phrases")
 samples.AsSpan(158 * frame).Fill(.025f);
 Check(Select(240) == new SpeechWindow(154 * frame, 0, 154 * frame), "Protect a soft phrase before a much louder reply");
 Check(Select(180) == default, "Wait for evidence of a sustained level change");
+samples.AsSpan(0, 150 * frame).Fill(.025f);
+samples.AsSpan(150 * frame).Fill(.001f);
+Check(Select(240) == default && SpeechWindow.Select(samples, scores, false, conversation: true) ==
+    new SpeechWindow(154 * frame, 0, 154 * frame), "Separate a soft reply following a loud voice");
 
 Array.Fill(scores, .9f);
 Check(Select(240) == default, "Do not split on loudness alone");

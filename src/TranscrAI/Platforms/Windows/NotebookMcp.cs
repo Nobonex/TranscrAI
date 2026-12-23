@@ -27,7 +27,7 @@ internal sealed partial class NotebookMcp(NotebookStore store, KnowledgeBase kno
 
     internal static async Task RunAsync(NotebookStore store, CancellationToken cancellation = default, KnowledgeBase? knowledge = null)
     {
-        using var cache = new E5Cache(Path.Combine(store.AppData, "Models", E5Embedding.Model.Subfolder!));
+        using var cache = new E5Cache(model => Path.Combine(store.AppData, "Models", model.Option.Subfolder!));
         var tools = new NotebookMcp(store, knowledge ?? new KnowledgeBase(store, cache.Rent));
         var options = new McpServerOptions
         {

@@ -18,7 +18,8 @@ public sealed class SpeechModelOption
     public string Id { get; }
     public string Name { get; }
     public string Languages { get; }
-    internal bool AutomaticOnly => this == SpeechModelCatalog.Parakeet || this == SpeechModelCatalog.Voxtral;
+    internal bool IsParakeet => this == SpeechModelCatalog.Parakeet || this == SpeechModelCatalog.ParakeetUltra;
+    internal bool AutomaticOnly => IsParakeet || this == SpeechModelCatalog.Voxtral;
     public string License { get; }
     public long DownloadBytes { get; }
     public string DownloadSize => FormatSize(DownloadBytes);
@@ -68,6 +69,20 @@ public static class SpeechModelCatalog
         new SpeechModelFile("tokens.txt", 93_939,
             "D58544679EA4BC6AC563D1F545EB7D474BD6CFA467F0A6E2C1DC1C7D37E3C35D"));
 
+    // Moondream's post-trained v3 uses the same tokenizer and transducer layout, but different weights.
+    public static SpeechModelOption ParakeetUltra { get; } = new("parakeet-ultra", "Parakeet Ultra",
+        "Automatische taalherkenning · 25 talen", "Moondream / NVIDIA · CC BY 4.0 · ONNX-int8 door sherpa-onnx",
+        "parakeet-ultra-int8",
+        "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/",
+        new SpeechModelFile("encoder.int8.onnx", 652_282_345,
+            "B43072E1B721F18A3DF03FCFEB763FF7C4DEBDF29843598A3ABA2F703E2780A3"),
+        new SpeechModelFile("decoder.int8.onnx", 11_845_274,
+            "1FAB98FE6C12ADED87D2DA66272CC9E148D0A0044CE3850A12FE56302EC4A922"),
+        new SpeechModelFile("joiner.int8.onnx", 6_355_277,
+            "8A71AACCFDBA3D451775507A889AFD2257D2E754463FD81095A8C8F290F924C2"),
+        new SpeechModelFile("tokens.txt", 93_939,
+            "D58544679EA4BC6AC563D1F545EB7D474BD6CFA467F0A6E2C1DC1C7D37E3C35D"));
+
     public static SpeechModelOption Voxtral { get; } = new("voxtral-mini-4b-realtime-2602", "Mistral Voxtral Mini 4B Realtime",
         "Automatische taalherkenning", "Mistral AI · Apache 2.0 · GGUF Q4_K_M door Handy",
         "voxtral-mini-4b-realtime-2602",
@@ -76,7 +91,7 @@ public static class SpeechModelCatalog
             "39DC1F65539373A406EDEA7490505822D77C12EDFF521744678717EEF4DA4723"));
 
     private static readonly SpeechModelOption[] Available = OperatingSystem.IsAndroid()
-        ? [Small, Large, Parakeet] : [Tiny, Base, Small, Medium, Turbo, Large, Parakeet, Voxtral];
+        ? [Small, Large, Parakeet] : [Tiny, Base, Small, Medium, Turbo, Large, Parakeet, ParakeetUltra, Voxtral];
     public static IReadOnlyList<SpeechModelOption> Options { get; } = Array.AsReadOnly(Available);
 
     public static SpeechModelOption? Find(string? id) =>

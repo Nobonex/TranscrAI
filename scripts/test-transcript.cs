@@ -42,6 +42,9 @@ parts.Clear();
 ParakeetPassages.Publish("Wie? Wij.", [" Wie", "?", " Wij", "."], [.25f, 1, 4, 5], At(7), Publish);
 Check(parts.SequenceEqual([(At(.25), At(7), "Wie? Wij.")]), "Keep a short Parakeet passage intact");
 parts.Clear();
+ParakeetPassages.Publish("Wie? Wij.", [" Wie", "?", " Wij", "."], [.25f, 1, 4, 5], At(7), Publish, conversation: true);
+Check(parts.SequenceEqual([(At(.25), At(4), "Wie?"), (At(4), At(7), "Wij.")]), "TimedShortMeetingReply");
+parts.Clear();
 ParakeetPassages.Publish(response, [" Other", ".", " text"], [1, 3, 5], At(10), Publish);
 ParakeetPassages.Publish(response, tokens, null, At(10), Publish);
 times[3] = float.NaN;
@@ -64,6 +67,11 @@ Check(mixed[0] is { MultipleSpeakers: true, Overlap: true, Speaker: null }, "Sim
 Check(starts.Count == 1 && starts[0] == At(3), "Only retry at the distinct second onset");
 Check(TranscriptSpeakers.AddsWords("Meeting met de klant", "Zullen we om twee uur afspreken?"), "New question");
 Check(!TranscriptSpeakers.AddsWords("Meeting met de klant", "Meeting met de klant."), "Ignore duplicate");
+Check(TranscriptSpeakers.AddsWords("We gaan morgen live.", "Not yet.", shortReply: true) &&
+    TranscriptSpeakers.AddsWords("We gaan morgen live.", "Nee!", shortReply: true) &&
+    !TranscriptSpeakers.AddsWords("We gaan morgen live.", "Morgen live", shortReply: true) &&
+    !TranscriptSpeakers.AddsWords("We gaan morgen live.", "…", shortReply: true) &&
+    !TranscriptSpeakers.AddsWords("We gaan morgen live.", "Nee!"), "ShortBilingualInterruption");
 Check(mixed[1].Speaker is null, "Insufficient evidence");
 Check(mixed[2] is { MultipleSpeakers: true, Overlap: false, Speaker: null }, "Change of speaker");
 var legacy = JsonSerializer.Deserialize<TranscriptSegment>("""{"Offset":"00:00:01","Source":"Mic","Text":"Hoi"}""");
@@ -97,6 +105,14 @@ changes.Clear();
 live.ApplyFinal(final.Select(segment => segment with { }).ToArray());
 Check(changes.Count == 0 && ReferenceEquals(live[1], final[1]) && ReferenceEquals(live[3], later),
     "KeepEqualPassagesInPlace");
+var reply = new TranscriptSegment(At(11), "Microfoon", "Not yet.") { End = At(11.5), Recovered = true };
+live.ApplyFinal([earlier, final[1], final[2], reply, later]);
+Check(live.Count == 5 && live[3] == reply && ReferenceEquals(live[4], later), "InsertRecoveredReply");
+live.ApplyFinal([earlier, final[2], reply]);
+Check(live.SequenceEqual([earlier, final[2], reply]), "RemoveEchoAndTrailingSegment");
+var alternative = earlier with { ReplacementSuggestion = "Are you ready?" };
+Check(JsonSerializer.Deserialize<TranscriptSegment>(JsonSerializer.Serialize(alternative)) == alternative &&
+    alternative.Text == earlier.Text && alternative.Label.Contains("alternatief"), "PreserveUnconfirmedAlternative");
 live.Clear();
 live.AddRange([earlier]);
 Check(live is [{ Label: "00:00:01 / Systeemgeluid", Overlap: false }], "NewRecordingClearsLiveText");
