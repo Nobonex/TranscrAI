@@ -23,9 +23,10 @@ internal static class SpeakerDiarization
 
     internal static IReadOnlyList<SpeechModelOption> Models { get; } = Array.AsReadOnly(new[] { Segmentation, Embedding });
 
-    // Times are relative to the beginning of this file. Speaker numbers are local
-    // to the track. Never assume that a cluster ID means the same in another batch.
-    internal static IEnumerable<SpeakerTurn> AnalyzeTrack(string file, LocalSpeechModel model, CancellationToken token)
+    // Times are relative to the beginning of this file. Match voices only if
+    // a source actually spans more than one file or block.
+    internal static IEnumerable<SpeakerTurn> AnalyzeTrack(string file, LocalSpeechModel model, CancellationToken token,
+        SpeakerContinuity? continuity = null, bool multipleFiles = false)
     {
         token.ThrowIfCancellationRequested();
         using var reader = new WaveFileReader(file);
@@ -37,6 +38,8 @@ internal static class SpeakerDiarization
         var buffer = new byte[bytesPerSecond];
         var speakerBase = 0;
         using var engine = Open(model);
+        using var embedding = continuity is not null && (multipleFiles || reader.Length > MaxSeconds * bytesPerSecond)
+            ? SpeakerEmbedding.Open(ModelPath(model, Embedding)) : null;
         while (reader.Position < reader.Length)
         {
             var offset = TimeSpan.FromSeconds((double)reader.Position / bytesPerSecond);
@@ -57,9 +60,11 @@ internal static class SpeakerDiarization
             }
 
             var turns = engine.Process(samples, token);
+            if (embedding is not null)
+                continuity!.Match(turns, samples, embedding.Extract, token);
             foreach (var turn in turns)
                 yield return new SpeakerTurn(offset + turn.Start, offset + turn.End, speakerBase + turn.Speaker);
-            if (turns.Length != 0)
+            if (embedding is null && turns.Length != 0)
                 speakerBase += turns.Max(turn => turn.Speaker);
         }
     }
@@ -73,9 +78,9 @@ internal static class SpeakerDiarization
         return engine.Process(samples, token);
     }
 
-    private static SpeakerDiarizer Open(LocalSpeechModel model)
-    {
-        string ModelPath(SpeechModelOption option) => Path.Combine(model.ModelFolder(option), option.Files[0].Name);
-        return SpeakerDiarizer.Open(ModelPath(Segmentation), ModelPath(Embedding));
-    }
+    private static string ModelPath(LocalSpeechModel model, SpeechModelOption option) =>
+        Path.Combine(model.ModelFolder(option), option.Files[0].Name);
+
+    private static SpeakerDiarizer Open(LocalSpeechModel model) =>
+        SpeakerDiarizer.Open(ModelPath(model, Segmentation), ModelPath(model, Embedding));
 }

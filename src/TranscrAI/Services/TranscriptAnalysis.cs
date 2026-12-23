@@ -14,10 +14,12 @@ public sealed class TranscriptAnalysis(LocalSpeechModel models, LocalTranscripti
         foreach (var group in tracks.GroupBy(t => t.Source))
         {
             var turns = new List<SpeakerTurn>();
+            var continuity = OperatingSystem.IsWindows() ? new SpeakerContinuity() : null;
+            var sourceBase = speakerBase;
             foreach (var track in group.OrderBy(t => t.Offset))
             {
-                var previous = speakerBase;
-                foreach (var turn in SpeakerDiarization.AnalyzeTrack(track.File, models, token))
+                var previous = continuity is null ? speakerBase : sourceBase;
+                foreach (var turn in SpeakerDiarization.AnalyzeTrack(track.File, models, token, continuity, group.Count() > 1))
                 {
                     var id = previous + turn.Speaker;
                     turns.Add(new SpeakerTurn(track.Offset + turn.Start, track.Offset + turn.End, id));
